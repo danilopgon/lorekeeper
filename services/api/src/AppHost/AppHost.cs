@@ -4,7 +4,8 @@ var dbUser = builder.AddParameter("postgres-user", "lorekeeper");
 var dbPassword = builder.AddParameter("postgres-password", "lorekeeper_dev_password", secret: true);
 
 var postgres = builder.AddPostgres("postgres", dbUser, dbPassword)
-    .WithImageTag("17")
+    .WithImage("pgvector/pgvector")
+    .WithImageTag("pg17")
     .WithDataVolume("lorekeeper_postgres-data");
 var campaigns = postgres.AddDatabase("Campaigns", "lorekeeper");
 
