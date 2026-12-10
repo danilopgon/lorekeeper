@@ -9,12 +9,12 @@ A Lazy Lands experiment that turns campaign notes into searchable lore and answe
 - **Frontend:** Angular 22, TypeScript, Tailwind and pnpm.
 - **Backend:** ASP.NET Core/.NET 10, modular monolith, vertical slices and pragmatic CQRS.
 - **Data:** PostgreSQL 17, EF Core and pgvector where semantic retrieval is required.
-- **AI:** Notion ingestion, hybrid retrieval (full-text + vectors), RRF, reranking and grounded answers. NaN through backend provider adapters.
+- **AI:** Markdown, text and Notion ingestion, hybrid retrieval (full-text + vectors), RRF and grounded answers with citations. Cloudflare Workers AI in production and Ollama in development, behind backend provider ports (ADR-013).
 - **Quality:** Vitest, Angular Testing Library, xUnit, Testcontainers, Playwright and AI evals.
 
 ## Status
 
-Block 00 scaffold complete. The next implementation block is the first Angular → .NET → PostgreSQL campaign workspace slice.
+Block 04A (Sources) in progress toward the MVP defined in `PRODUCT.md`. Block status lives in [`docs/10-roadmap.md`](docs/10-roadmap.md).
 
 ## Local commands
 

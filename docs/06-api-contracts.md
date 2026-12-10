@@ -59,7 +59,7 @@ Rules:
 ## `GET /api/campaigns`
 
 **Purpose:** List campaigns available in the personal installation for `/campaigns` selection.  
-**Authorization:** Local personal installation only in the first slice; no account/tenant rule exists yet.
+**Authorization:** Local personal installation only; block 08 adds Cloudflare Access token validation on every request (ADR-014). No account/tenant rule exists.
 
 ### Request
 
@@ -87,7 +87,7 @@ No body.
 ## `POST /api/campaigns`
 
 **Purpose:** Create a campaign for the first workspace slice.  
-**Authorization:** Local personal installation only in the first slice; no account/tenant rule exists yet.
+**Authorization:** Local personal installation only; block 08 adds Cloudflare Access token validation on every request (ADR-014). No account/tenant rule exists.
 
 ### Request
 
@@ -121,7 +121,7 @@ Status: `201 Created`
 ## `GET /api/campaigns/{campaignId}`
 
 **Purpose:** Resolve the campaign named in `/campaigns/{campaignId}/chat` or `/campaigns/{campaignId}/sources`.  
-**Authorization:** Local personal installation only in the first slice; no account/tenant rule exists yet.
+**Authorization:** Local personal installation only; block 08 adds Cloudflare Access token validation on every request (ADR-014). No account/tenant rule exists.
 
 ### Request
 

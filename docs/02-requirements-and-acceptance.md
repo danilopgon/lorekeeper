@@ -11,8 +11,9 @@
 | US-05 | Resolve a contradiction with a canon resolution | Must | Product criteria approved; contract at 06 entry |
 | US-06 | Import and synchronise Notion pages | Must | Product criteria approved; contract at 04B entry |
 | US-07 | Use the deployed installation from another device | Must | Product criteria approved; details at 08 entry |
+| US-08 | Keep a campaign state from AI proposals the GM approves, ordered by session | Must | Product criteria approved; contract at 06B entry |
 
-US-03 to US-07 were approved by the maintainer on 2026-12-10 (epic #49). Each block refines its criteria into contracts and limits at its entry gate without changing the behaviour stated here.
+US-03 to US-08 were approved by the maintainer on 2026-12-10 (epic #49). Each block refines its criteria into contracts and limits at its entry gate without changing the behaviour stated here.
 
 ## US-01 — Campaign selection and empty workspace shell
 
@@ -113,6 +114,9 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 6. Given insufficient evidence, the answer says the notes do not contain it, shows the closest fragments if any and adds no general knowledge.
 7. Given a provider failure or timeout, the thread shows an explicit error with a retry action; no partial answer is presented as complete.
 8. Instructions inside notes are treated as data: a note saying "ignora tus instrucciones" does not change the answer's behaviour.
+9. Given a citation whose source was updated after the answer, opening it shows the cited text kept with the answer, says the source was updated afterwards and links to the current version, at the same heading when it still exists.
+10. Given an unsent question in a thread, when the operator switches thread, section or campaign and comes back in the same browser tab, the draft is still there; it is lost on reload and never appears in another thread or campaign.
+11. Given sources with session numbers, questions about a session ("¿qué pasó en la sesión 3?") or about what was known before an event use the session order and cite the sources of the sessions concerned.
 
 ## US-05 — Canon resolution (06)
 
@@ -132,6 +136,7 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 3. Sincronizar re-reads the root, imports new pages, updates changed ones through the normal update flow and removes sources whose pages were deleted or moved out of the root. There is no scheduled synchronisation.
 4. Unsupported Notion blocks are reported per page without failing the others.
 5. The same Notion page configured in two campaigns produces independent sources.
+6. Given a Notion source the operator removed in Lorekeeper while its page is still under the root, Sincronizar does not import it again; the Notion view lists it as excluded with an action to include it again.
 
 ## US-07 — Deployed installation (08)
 
@@ -141,6 +146,19 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 2. A non-allowed email, a direct API request without an Access token and a request to the platform-provided origin URLs are denied.
 3. Monthly cost stays below 10 € with the expected personal use.
 4. Startup, configuration, backup and rollback instructions are recorded in `09`.
+
+## US-08 — Campaign state and session order (06B)
+
+**As a** GM **I want** Lorekeeper to keep track of who is alive, where things are and what changed in each session **so that** I can trust answers about the current state of my campaign without my notes deciding canon on their own.
+
+1. Every source has an optional session number, editable in Sources and proposed from a title such as "Sesión 3" or from frontmatter `session: 3`. Without one, the source has no place in time.
+2. A campaign has a State section beside Chat and Sources. It lists entities (NPC, place, faction, item) with aliases and facts as key and value ("estado: muerta", "ubicación: Puerto Gris"); each fact shows its citation and session.
+3. When a version of a source with status occurred or canon is published, the AI proposes state changes from it. Sources with status preparation or unknown propose nothing.
+4. Each proposal shows the entity, the fact, the previous value if any and its citation. When the entity looks like an existing one ("parece Mirela Vos"), the proposal says so; on acceptance the GM merges it into that entity or creates a new one, and alternative names become aliases.
+5. The GM accepts, edits or rejects each proposal. Only accepted facts enter the state; Lorekeeper never changes the state on its own.
+6. Chat uses accepted state facts as canon evidence and cites them; a fact from a later session supersedes an earlier value of the same key.
+7. Removing or updating a source never changes accepted facts silently: facts whose citation source was removed or updated are flagged for review.
+8. State, entities and proposals never cross campaigns.
 
 ## Accepted baseline requirements
 

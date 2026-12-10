@@ -28,9 +28,13 @@ Approved by the maintainer on 2026-12-10 (epic #49). The MVP is the complete flo
 3. **Chat:** several conversation threads per campaign. Each answer cites the fragments it relies on and understands follow-up questions within its thread.
 4. **Canon:** answers say whether each claim comes from preparation, from what occurred in play or from a source of unknown status, and never present unknown status as canon. When sources contradict each other, the answer shows both versions with their citations without choosing; the GM resolves the contradiction by writing a canon resolution, which prevails from then on.
 5. **Limits:** with insufficient evidence the answer says the notes do not contain it and shows the closest fragments; it never fills gaps with general knowledge. Provider failures are shown, never hidden.
-6. **Deployment:** reachable from the operator's laptop at the table through Cloudflare Access, within a budget below 10 € a month.
+6. **Campaign state:** a State section keeps entities (NPCs, places, factions, items) and their facts, each with its citation and session. When a source of status occurred or canon is published, the AI proposes state changes; the GM accepts, edits or rejects each one, and only accepted facts enter the state. Chat uses the accepted state as canon.
+7. **Time:** sources carry an optional session number, so Chat answers questions about a session or about what was known before an event, and state facts record the session they come from.
+8. **Deployment:** reachable from the operator's laptop at the table through Cloudflare Access, within a budget below 10 € a month.
 
-Outside the MVP: the #17 craft pass, PDF/DOCX/ZIP import, scheduled Notion synchronisation and anything in [backlog](docs/11-backlog.md). The roadmap blocks and exit criteria are in [roadmap](docs/10-roadmap.md#mvp-exit-criteria).
+Outside the MVP: the #17 craft pass, PDF/DOCX/ZIP import, scheduled Notion synchronisation and anything in [backlog](docs/11-backlog.md). Decided on 2026-12-10, after the readiness review: campaign state and session order are inside the MVP.
+
+The roadmap blocks and exit criteria are in [roadmap](docs/10-roadmap.md#mvp-exit-criteria).
 
 ## Boundaries
 

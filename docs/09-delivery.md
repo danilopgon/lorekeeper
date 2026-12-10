@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Local | Development and automated integration tests with Docker Compose PostgreSQL 17 | Seeded/non-sensitive |
 | Staging | Contract, migration and smoke validation | Synthetic or protected |
-| Production | Real users | Least privilege and audited access |
+| Production | The operator, through Cloudflare Access | Allowed emails only; secrets in platform configuration |
 
 ## Configuration
 
@@ -18,7 +18,9 @@ Document variable names and purpose in `.env.example` or platform configuration.
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
-| `[NAME]` | Web/API | `[purpose]` |
+| `ConnectionStrings__Campaigns` | API, migrations | PostgreSQL connection string |
+
+Each block that adds a variable records it here.
 
 Block 03 adds the AI provider settings (`05`). Exact names are fixed in that block; they cover the OpenAI-compatible endpoint (locally Ollama at `http://localhost:11434/v1`), an optional API key, the embedding model and the chat model. The API key is never committed.
 
@@ -46,12 +48,12 @@ Internet
 Cloudflare Access
 (explicit email allowlist + OTP)
    ↓
-Cloudflare Tunnel / protected origin
+Protected origins (ADR-014)
    ├─ Angular web
    └─ ASP.NET Core API
 ```
 
-Cloudflare Tunnel is the preferred origin path so the deployment does not require a publicly reachable origin. If an origin can be reached outside the protected route, it must validate the Access token and reject bypass traffic. See ADR-002.
+The origins (Railway, Vercel) are publicly reachable through their platform URLs, so the API validates the Access token and rejects bypass traffic, and Vercel Deployment Protection closes its platform URLs. See ADR-002 and ADR-014.
 
 A separate Python/model service is not part of the baseline. Add one only when a measured local inference requirement cannot be served cleanly inside the existing deployment and the extra operational boundary is justified by an ADR.
 
@@ -61,7 +63,7 @@ CI runs on GitHub Actions. The block 00 scaffold establishes pnpm frontend insta
 
 ## Branch and pull request policy
 
-After the block 00 scaffold is committed, protect `main` and use feature branches plus pull requests for subsequent slices. Required checks should include the GitHub Actions workflow and Conventional Commit validation before merging.
+`main` is protected by a ruleset: changes arrive through pull requests, and the required checks are Conventional Commits, Frontend, Backend and Contract, with branches up to date. Merge authority is in `conventions/autonomous-delivery.md`.
 
 1. Restore/install from lockfiles.
 2. Run format, lint, typecheck, build and unit tests.
@@ -129,10 +131,19 @@ The access mechanism is **decided but not yet deployed**: ADR-002 selects Cloudf
 
 **Provisioning:** the maintainer creates accounts, resources, tokens and secrets in an assisted flow, with the agent driving the Railway and Vercel plugins under supervision. Internet exposure needs the maintainer's explicit approval.
 
+Provisioning schedule. Each item is a planned maintainer touchpoint, requested before the block that needs it:
+
+| Resource | Needed before |
+| --- | --- |
+| Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama with `bge-m3`, GPU, Playwright, `gh` with merge rights | 03 |
+| Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B |
+| Notion internal-integration token and a synthetic test workspace | 04B |
+| Railway, Vercel and Neon resources; a domain managed in Cloudflare; Access application and allowed email | 08 |
+
 Before any Internet exposure:
 
 - configure Access for both frontend and API;
-- prefer Cloudflare Tunnel and prevent direct-origin bypass;
+- validate the Access token in the API and close platform URLs to prevent direct-origin bypass;
 - verify an allowed email can use the complete flow;
 - verify a non-allowed email, direct API call and direct-origin request are denied;
 - record host, network/origin restrictions, secrets handling, storage/backups and smoke evidence here.
