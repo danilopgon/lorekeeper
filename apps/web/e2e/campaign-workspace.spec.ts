@@ -46,4 +46,5 @@ test('creates a campaign and moves between its unavailable workspace sections', 
 
   await page.getByRole('link', { name: 'Todas las campañas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Elige tu crónica' })).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'campaign list after returning');
 });
