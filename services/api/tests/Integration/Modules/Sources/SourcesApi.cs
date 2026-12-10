@@ -36,6 +36,13 @@ internal sealed class SourcesApi : IAsyncDisposable
             builder.UseSetting("ConnectionStrings:Campaigns", api._postgres.GetConnectionString());
             builder.UseSetting("Sources:Ingestion:PollInterval", "00:00:00.050");
             builder.UseSetting("Sources:Ingestion:RetryBaseDelay", "00:00:00");
+            if (useKestrel)
+            {
+                // An explicit dynamic port: without it Kestrel may fall back to 127.0.0.1:5000, and parallel test
+                // classes then collide on it.
+                builder.UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0");
+            }
+
             builder.UseSetting("Sources:Events:PingInterval", "00:00:00.100");
             builder.ConfigureTestServices(services =>
             {
@@ -50,7 +57,7 @@ internal sealed class SourcesApi : IAsyncDisposable
 
         if (useKestrel)
         {
-            api._factory.UseKestrel(0);
+            api._factory.UseKestrel();
             api._factory.StartServer();
         }
 
