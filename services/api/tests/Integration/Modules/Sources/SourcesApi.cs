@@ -15,8 +15,7 @@ namespace Integration.Modules.Sources;
 
 internal sealed class SourcesApi : IAsyncDisposable
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage(TestPostgres.Image)
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(TestPostgres.Image)
         .WithDatabase("lorekeeper_tests")
         .WithUsername("postgres")
         .WithPassword("postgres")
