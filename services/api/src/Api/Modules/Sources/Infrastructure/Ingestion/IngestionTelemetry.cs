@@ -56,7 +56,8 @@ public static class IngestionTelemetry
     }
 
     /// <summary>A job whose last attempt crashed and was failed when its lease expired; it has no span of its own.</summary>
-    public static void Exhausted() => Record("exhausted", TimeSpan.Zero);
+    /// <remarks>Counted only: it has no measured duration, so it stays out of the duration histogram.</remarks>
+    public static void Exhausted() => Jobs.Add(1, new KeyValuePair<string, object?>("lorekeeper.job.outcome", "exhausted"));
 
     private static void Record(string outcome, TimeSpan elapsed)
     {
