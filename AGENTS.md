@@ -102,6 +102,7 @@ Lorekeeper/
 | Deferred work and intentional non-goals | `docs/11-backlog.md` |
 | Architecture decisions | `docs/decisions/README.md` and related ADRs |
 | Documentation conventions | `docs/conventions/documentation.md` |
+| Autonomous MVP delivery (decision authority, merging, escalation) | `docs/conventions/autonomous-delivery.md` |
 | UI/UX visual direction | `DESIGN.md` and the nearest shipped screen |
 
 Read only the relevant route after the core documents.

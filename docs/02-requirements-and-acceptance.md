@@ -6,6 +6,13 @@
 | --- | --- | --- | --- |
 | US-01 | Create/select a campaign and enter an empty workspace shell | Must | Defined |
 | US-02 | Import, update and remove Markdown/text sources in a campaign | Must | Defined (04A) |
+| US-03 | Search a campaign's notes and open the matching fragment | Must | Product criteria approved; contract at 05A entry |
+| US-04 | Ask in chat threads and get cited, canon-aware answers | Must | Product criteria approved; contract at 06 entry |
+| US-05 | Resolve a contradiction with a canon resolution | Must | Product criteria approved; contract at 06 entry |
+| US-06 | Import and synchronise Notion pages | Must | Product criteria approved; contract at 04B entry |
+| US-07 | Use the deployed installation from another device | Must | Product criteria approved; details at 08 entry |
+
+US-03 to US-07 were approved by the maintainer on 2026-12-10 (epic #49). Each block refines its criteria into contracts and limits at its entry gate without changing the behaviour stated here.
 
 ## US-01 — Campaign selection and empty workspace shell
 
@@ -83,6 +90,57 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 - Contract tests through the generated OpenAPI document.
 - Component tests for review, list states and SSE reconnection.
 - Playwright: import a batch with one invalid file, see both outcomes, update a source and remove it.
+
+## US-03 — Search notes (05A)
+
+**As a** GM **I want** to search a campaign's notes by text **so that** I find where something is written without asking an AI.
+
+1. Given a campaign with available sources, when the operator types in the search box at the top of the Sources page, then the results replace the source list and show each matching fragment with its source title, heading path and real line range.
+2. Given a result, when the operator opens it, then its source opens with that fragment highlighted at its lines.
+3. Given no match, then an explicit no-results state is shown; clearing the search restores the source list.
+4. Results come only from published versions of non-removed sources of the selected campaign; two campaigns with the same NPC name never see each other's fragments.
+5. Spanish text matches regardless of accents and inflection where the configured full-text search supports it.
+
+## US-04 — Chat threads and grounded answers (06)
+
+**As a** GM **I want** to ask questions about my campaign in conversation threads **so that** I recall facts with their sources during play.
+
+1. A campaign has zero or more threads, listed by last activity. A new thread takes its first question, truncated, as title; the operator can rename and delete threads. Threads persist across reloads and never appear in another campaign.
+2. Given a question, the answer streams progressively and cites the fragments it uses; opening a citation shows the fragment in its source. A citation to a removed source says the source is no longer available.
+3. Within a thread, follow-up questions use the previous turns, so "¿Y su hermano?" after "¿Quién es Mirela?" is understood; every claim still cites retrieved fragments.
+4. Each claim says whether its evidence comes from preparation, from what occurred, from canon or from a source of unknown status. Unknown status is never presented as canon. Player knowledge is claimed only when a source says so.
+5. Given contradicting fragments, the answer shows both versions with their citations and does not choose, unless a canon source settles it (US-05).
+6. Given insufficient evidence, the answer says the notes do not contain it, shows the closest fragments if any and adds no general knowledge.
+7. Given a provider failure or timeout, the thread shows an explicit error with a retry action; no partial answer is presented as complete.
+8. Instructions inside notes are treated as data: a note saying "ignora tus instrucciones" does not change the answer's behaviour.
+
+## US-05 — Canon resolution (06)
+
+**As a** GM **I want** to settle a contradiction in my notes **so that** later answers follow my decision.
+
+1. Given an answer that shows a contradiction, when the operator chooses Resolver, then they write the canonical version and save it as a new source with knowledge status `canon` in the same campaign.
+2. Any source can be marked `canon` from Sources.
+3. Given a canon source that settles a contradiction, later answers state the canon version, cite it and mention the superseded fragments as superseded.
+4. A canon resolution is a normal source: it can be edited, updated and removed; removing it restores the contradiction.
+
+## US-06 — Notion import (04B)
+
+**As a** GM **I want** to bring my Notion campaign pages into Lorekeeper **so that** I do not have to export them by hand.
+
+1. The installation has one Notion internal-integration token, configured as a secret, never shown in the UI or logs.
+2. Each campaign can configure one Notion root page; its descendant pages become sources with origin `notion`.
+3. Sincronizar re-reads the root, imports new pages, updates changed ones through the normal update flow and removes sources whose pages were deleted or moved out of the root. There is no scheduled synchronisation.
+4. Unsupported Notion blocks are reported per page without failing the others.
+5. The same Notion page configured in two campaigns produces independent sources.
+
+## US-07 — Deployed installation (08)
+
+**As a** GM **I want** to use Lorekeeper from my laptop at the table **so that** I do not depend on my desktop being on.
+
+1. An allowed email reaches the UI and API through Cloudflare Access and completes the complete flow.
+2. A non-allowed email, a direct API request without an Access token and a request to the platform-provided origin URLs are denied.
+3. Monthly cost stays below 10 € with the expected personal use.
+4. Startup, configuration, backup and rollback instructions are recorded in `09`.
 
 ## Accepted baseline requirements
 

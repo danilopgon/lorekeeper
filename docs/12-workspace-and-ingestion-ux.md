@@ -73,11 +73,11 @@ Before **04A**: recorded on 2026-11-11 in `02` (US-02), `03` (Source), `06` (Sou
 
 Before **05A** also: what inspecting a source shows (text, fragments, locators) and its contract.
 
-Before **05A**: where search lives (Sources, Chat or its own route), result fragment and locator display, empty/no-match states and how results link to the source fragment.
+Before **05A**: search lives in a search box at the top of the Sources page; its results replace the source list while searching (decided 2026-12-10, US-03). Result fragment and locator display, and how a result opens its source, are 05A design decisions.
 
-Before **04B**: Notion credential/root configuration, traversal/preview, supported blocks, synchronisation and remote deletion semantics. No OAuth/multiuser subsystem is implied.
+Before **04B**: one installation token and one root page per campaign, manual Sincronizar, remote deletion removes the source (decided 2026-12-10, US-06). Traversal/preview and supported blocks remain 04B decisions. No OAuth/multiuser subsystem is implied.
 
-Before **06**: conversation persistence/reset policy, draft handling, response transport, source-fragment display and historical citation/version resolution. Final visual direction belongs in DESIGN.md.
+Before **06**: several persisted threads per campaign, titled by their first question, renamable and deletable; follow-up questions use the thread; Resolver creates a canon resolution from a contradiction (decided 2026-12-10, US-04/US-05). Draft handling, source-fragment display and historical citation/version resolution remain 06 decisions. Response transport is SSE (ADR-010). Final visual direction belongs in DESIGN.md.
 
 ## Roadmap mapping
 
