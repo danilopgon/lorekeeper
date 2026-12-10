@@ -67,22 +67,21 @@ public sealed class SourceEventHubTests
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await using var subscription = _hub.SubscribeAsync(Campaign, stop.Token).GetAsyncEnumerator(stop.Token);
         var first = subscription.MoveNextAsync();
-        for (var index = 0; index <= SourceEventHub.SubscriberCapacity + 1; index++)
+        _hub.Changed(new SourceKey(Campaign, Guid.NewGuid()));
+        (await first).Should().BeTrue();
+
+        for (var index = 0; index <= SourceEventHub.SubscriberCapacity; index++)
         {
             _hub.Changed(new SourceKey(Campaign, Guid.NewGuid()));
         }
 
-        var received = 0;
-        if (await first)
+        var buffered = 0;
+        while (await subscription.MoveNextAsync())
         {
-            received++;
-            while (await subscription.MoveNextAsync())
-            {
-                received++;
-            }
+            buffered++;
         }
 
-        received.Should().Be(SourceEventHub.SubscriberCapacity, "buffered signals are delivered, then the stream ends instead of skipping the overflow");
+        buffered.Should().Be(SourceEventHub.SubscriberCapacity, "buffered signals are delivered, then the stream ends instead of skipping the overflow");
         _hub.SubscriberCount(Campaign).Should().Be(0);
     }
 }
