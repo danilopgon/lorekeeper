@@ -57,7 +57,7 @@ Found in the readiness audit of 2026-12-10 (epic #49). Each is delivered no late
 
 | Guardrail | By |
 | --- | --- |
-| `Contract` job made a required status check (maintainer change to repository rules) | Before the next backend PR |
+| `Contract` job made a required status check (maintainer change to repository rules) | Done 2026-12-10 |
 | Playwright screenshots attached to UI PRs and automated accessibility checks on critical flows | 04A part 5 |
 | Eval harness: `tests/evals/` fixtures with expected sources, a repository runner and a CI job | 04A part 6 (fixtures), 05A (runner and lexical gate) |
 | pgvector-enabled PostgreSQL image in Testcontainers and CI | 05B |
