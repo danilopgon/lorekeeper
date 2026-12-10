@@ -12,8 +12,7 @@ namespace Integration.Modules.Campaigns;
 
 public sealed class CampaignsPersistenceTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage(TestPostgres.Image)
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(TestPostgres.Image)
         .WithDatabase("lorekeeper_tests")
         .WithUsername("postgres")
         .WithPassword("postgres")
