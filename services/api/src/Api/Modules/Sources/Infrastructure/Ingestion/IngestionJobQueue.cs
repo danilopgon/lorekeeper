@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
 using Api.Modules.Sources.Domain;
 using Api.Modules.Sources.Infrastructure.Persistence;
@@ -7,9 +8,10 @@ namespace Api.Modules.Sources.Infrastructure.Ingestion;
 
 public sealed class IngestionJobQueue(SourcesDbContext dbContext)
 {
-    public async Task<ClaimedIngestionJob?> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken)
+    /// <summary>Fails jobs whose last attempt crashed, then claims the next due job.</summary>
+    public async Task<IngestionClaim> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken)
     {
-        await FailExhaustedExpiredLeasesAsync(now, maxAttempts, cancellationToken);
+        var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, cancellationToken);
 
         var claimed = await dbContext.Database.SqlQuery<ClaimedRow>(
             $"""
@@ -27,17 +29,21 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",
-                lease_expires_at AS "LeaseExpiresAt"
+                lease_expires_at AS "LeaseExpiresAt",
+                (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken);
 
-        return claimed.Count == 0
+        var job = claimed.Count == 0
             ? null
-            : new ClaimedIngestionJob(claimed[0].JobId, claimed[0].CampaignId, claimed[0].SourceVersionId, claimed[0].Attempts, claimed[0].LeaseExpiresAt);
+            : new ClaimedIngestionJob(claimed[0].JobId, claimed[0].CampaignId, claimed[0].SourceId, claimed[0].SourceVersionId, claimed[0].Attempts,
+                claimed[0].LeaseExpiresAt);
+
+        return new IngestionClaim(job, exhausted);
     }
 
     /// <summary>A worker that crashed on its last attempt leaves the job processing; reclaiming it would exceed the retry limit.</summary>
-    private Task FailExhaustedExpiredLeasesAsync(DateTimeOffset now, int maxAttempts, CancellationToken cancellationToken) =>
-        dbContext.Database.ExecuteSqlInterpolatedAsync(
+    private async Task<IReadOnlyList<SourceKey>> FailExhaustedExpiredLeasesAsync(DateTimeOffset now, int maxAttempts, CancellationToken cancellationToken) =>
+        (await dbContext.Database.SqlQuery<SourceKeyRow>(
             $"""
             UPDATE source_ingestion_jobs
             SET state = 'failed',
@@ -45,14 +51,18 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 error_code = {SourceIngestionJob.UnavailableCode},
                 updated_at = {now}
             WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
-            """,
-            cancellationToken);
+            RETURNING campaign_id AS "CampaignId",
+                (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
+            """).ToListAsync(cancellationToken))
+        .Select(row => new SourceKey(row.CampaignId, row.SourceId))
+        .ToList();
 
-    public Task RecordFailureAsync(ClaimedIngestionJob job, IngestionFailureOutcome outcome, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <returns>Whether the failure was recorded; a stale claim records nothing.</returns>
+    public async Task<bool> RecordFailureAsync(ClaimedIngestionJob job, IngestionFailureOutcome outcome, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var state = outcome.State == IngestionJobState.Failed ? "failed" : "queued";
 
-        return dbContext.Database.ExecuteSqlInterpolatedAsync(
+        return await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
             UPDATE source_ingestion_jobs
             SET state = {state},
@@ -63,8 +73,14 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             WHERE id = {job.JobId} AND campaign_id = {job.CampaignId} AND state = 'processing' AND attempts = {job.Attempts}
                 AND lease_expires_at = {job.LeaseExpiresAt}
             """,
-            cancellationToken);
+            cancellationToken) > 0;
     }
 
-    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt);
+    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt, Guid SourceId);
+
+    private sealed record SourceKeyRow(Guid CampaignId, Guid SourceId);
 }
+
+/// <param name="Job">The claimed job, or null when none is due.</param>
+/// <param name="Exhausted">Sources whose job was failed because its last attempt crashed.</param>
+public sealed record IngestionClaim(ClaimedIngestionJob? Job, IReadOnlyList<SourceKey> Exhausted);

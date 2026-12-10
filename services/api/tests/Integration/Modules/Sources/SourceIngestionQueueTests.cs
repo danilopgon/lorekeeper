@@ -1,5 +1,6 @@
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.Modules.Sources.Infrastructure.Persistence;
 using Api.Modules.Sources.Infrastructure.Ingestion;
@@ -24,6 +25,7 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
             {
                 _processor.Real = new ProcessSourceVersionHandler(
                     provider.GetRequiredService<ISourceRepository>(),
+                    provider.GetRequiredService<ISourceEvents>(),
                     provider.GetRequiredService<TimeProvider>());
                 return _processor;
             });
@@ -100,9 +102,9 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         var now = DateTimeOffset.UtcNow;
 
         await using var transaction = await firstDb.Database.BeginTransactionAsync();
-        var claimedFirst = await new IngestionJobQueue(firstDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
-        var claimedSecond = await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
-        var claimedThird = await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
+        var claimedFirst = (await new IngestionJobQueue(firstDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+        var claimedSecond = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+        var claimedThird = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
 
         claimedFirst.Should().NotBeNull();
         claimedSecond.Should().NotBeNull();
@@ -118,9 +120,9 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         await using (var scope = _api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
-            var claimed = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
+            var claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
             claimed!.Attempts.Should().Be(1);
-            (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None))
+            (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job
                 .Should().BeNull("the lease is still valid");
             await db.Database.ExecuteSqlRawAsync("UPDATE source_ingestion_jobs SET lease_expires_at = now() - interval '1 second'");
         }

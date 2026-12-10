@@ -3,6 +3,7 @@ using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.ListSources;
 using Api.Modules.Sources.Application.PasteSource;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using FluentAssertions;
@@ -18,6 +19,7 @@ public sealed class SourceHandlerTests
     private readonly ICampaignQueries _campaigns = Substitute.For<ICampaignQueries>();
     private readonly ISourceRepository _repository = Substitute.For<ISourceRepository>();
     private readonly ISourceQueries _queries = Substitute.For<ISourceQueries>();
+    private readonly ISourceEvents _events = Substitute.For<ISourceEvents>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 18, 12, 0, 0, TimeSpan.Zero));
 
     public SourceHandlerTests()
@@ -44,6 +46,7 @@ public sealed class SourceHandlerTests
             Arg.Is<SourceVersion>(version => version.OriginalText == "Texto" && version.FileName == null),
             Arg.Is<SourceIngestionJob>(job => job.State == IngestionJobState.Queued));
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.Received(1).Changed(Arg.Is<SourceKey>(key => key.CampaignId == CampaignId));
     }
 
     [Fact]
@@ -109,6 +112,7 @@ public sealed class SourceHandlerTests
         work.Job.State.Should().Be(IngestionJobState.Succeeded);
         _repository.Received(1).ReplaceChunks(work, Arg.Is<IEnumerable<SourceChunk>>(chunks =>
             chunks.Single().Text == "Uno\n\nDos" && chunks.Single().SourceVersionId == work.Version.Id));
+        _events.Received(1).Changed(new SourceKey(CampaignId, work.Source.Id));
     }
 
     [Fact]
@@ -132,9 +136,10 @@ public sealed class SourceHandlerTests
         var outcome = await Process(work.Job);
 
         outcome.Should().Be(ProcessSourceVersionOutcome.Discarded);
+        _events.DidNotReceiveWithAnyArgs().Changed(default!);
     }
 
-    private PasteSourceHandler PasteHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _time);
+    private PasteSourceHandler PasteHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _events, _time);
 
     [Fact]
     public async Task AStaleClaimIsDiscardedWithoutTouchingChunksOrPublication()
@@ -192,9 +197,9 @@ public sealed class SourceHandlerTests
     private static readonly DateTimeOffset Lease = new(2026, 11, 18, 12, 5, 0, TimeSpan.Zero);
 
     private async Task<ProcessSourceVersionOutcome> Process(SourceIngestionJob job, int claimedAttempt = 1, DateTimeOffset? claimedLease = null) =>
-        (await new ProcessSourceVersionHandler(_repository, _time)
+        (await new ProcessSourceVersionHandler(_repository, _events, _time)
             .Handle(
-                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, job.SourceVersionId, claimedAttempt, claimedLease ?? Lease)),
+                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, Guid.NewGuid(), job.SourceVersionId, claimedAttempt, claimedLease ?? Lease)),
                 CancellationToken.None))
         .Value;
 

@@ -9,7 +9,7 @@ Apply the blocking Definition of Ready in `08-quality-strategy.md` before every 
 ## Current focus
 
 - **Done:** Definition, 00, 01, DS, 02, #18.
-- **In progress:** 04A Sources (#41), started 2026-11-18. Backend parts 1–3 are merged: pasted text through ingestion jobs (#43), file import (#46) and source lifecycle (#47), plus the Sources lookup architecture test (#48). Remaining: part 4 (SSE events, OpenTelemetry), parts 5–6 (Sources frontend, E2E, initial eval fixtures). It reuses the persistence pattern #18 set for Campaign (ADR-008) and the result and layout patterns of #44 (ADR-012).
+- **In progress:** 04A Sources (#41), started 2026-11-18. Backend parts 1–3 are merged: pasted text through ingestion jobs (#43), file import (#46) and source lifecycle (#47), plus the Sources lookup architecture test (#48). Part 4 adds the `GET /sources/events` stream (in-process fan-out; subscribers that fall behind are disconnected so the client reloads). Remaining: OpenTelemetry (rest of part 4), parts 5–6 (Sources frontend, E2E, initial eval fixtures). It reuses the persistence pattern #18 set for Campaign (ADR-008) and the result and layout patterns of #44 (ADR-012).
 - **Execution order after that:** 05A → 03 → 05B → 06 → 06B → 04B → 07 → 08. 03 runs after 05A because the first useful version needs no AI.
 - **First useful version target:** 05A — the operator can import Markdown/text notes into a campaign and search them with source-backed fragments, without an LLM.
 - **MVP target:** every block through 08, approved on 2026-12-10 in epic #49; see [MVP exit criteria](#mvp-exit-criteria). Delivery follows [autonomous delivery](conventions/autonomous-delivery.md).

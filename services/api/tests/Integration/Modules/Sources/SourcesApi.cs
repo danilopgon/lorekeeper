@@ -36,6 +36,7 @@ internal sealed class SourcesApi : IAsyncDisposable
             builder.UseSetting("ConnectionStrings:Campaigns", api._postgres.GetConnectionString());
             builder.UseSetting("Sources:Ingestion:PollInterval", "00:00:00.050");
             builder.UseSetting("Sources:Ingestion:RetryBaseDelay", "00:00:00");
+            builder.UseSetting("Sources:Events:PingInterval", "00:00:00.100");
             builder.ConfigureTestServices(services =>
             {
                 if (!runWorker)

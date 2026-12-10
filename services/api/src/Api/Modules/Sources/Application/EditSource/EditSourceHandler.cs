@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -8,6 +9,7 @@ public sealed class EditSourceHandler(
     SourceLookup lookup,
     ISourceRepository sources,
     ISourceQueries sourceQueries,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<EditSourceCommand, Result<SourceDto>>
 {
     public async Task<Result<SourceDto>> Handle(EditSourceCommand command, CancellationToken cancellationToken)
@@ -48,6 +50,7 @@ public sealed class EditSourceHandler(
         if (source.Edit(edited, timeProvider.GetUtcNow()))
         {
             await sources.SaveChangesAsync(cancellationToken);
+            events.Changed(key.Value);
         }
         else
         {

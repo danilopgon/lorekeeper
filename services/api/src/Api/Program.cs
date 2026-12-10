@@ -13,6 +13,7 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddSchemaTransformer<ProblemDetailsSchemaTransformer>();
     options.AddSchemaTransformer<NullableEnumSchemaTransformer>();
+    options.AddOperationTransformer<ServerSentEventsOperationTransformer>();
 });
 builder.Services.AddMediatR(configuration => configuration.RegisterServicesFromAssemblyContaining<Program>());
 builder.Services.AddCampaignsModule(builder.Configuration);

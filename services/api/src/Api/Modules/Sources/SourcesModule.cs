@@ -7,7 +7,10 @@ using Api.Modules.Sources.Application.PasteSource;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
 using Api.Modules.Sources.Application.UpdateSourceContent;
 using Api.Modules.Sources.Infrastructure.Persistence;
+using Api.Modules.Sources.Application.SourceEvents;
+using Api.Modules.Sources.Infrastructure.Events;
 using Api.Modules.Sources.Infrastructure.Ingestion;
+using Api.Modules.Sources.Presentation;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,6 +36,11 @@ public static class SourcesModule
         services.AddScoped<IValidator<ImportSourcesCommand>, ImportSourcesValidator>();
         services.AddScoped<IValidator<FindContentMatchesQuery>, FindContentMatchesValidator>();
         services.AddScoped<IValidator<UpdateSourceContentCommand>, UpdateSourceContentValidator>();
+
+        services.Configure<SourceEventsOptions>(configuration.GetSection(SourceEventsOptions.SectionName));
+        services.AddSingleton<SourceEventHub>();
+        services.AddSingleton<ISourceEvents>(provider => provider.GetRequiredService<SourceEventHub>());
+        services.AddSingleton<ISourceEventStream>(provider => provider.GetRequiredService<SourceEventHub>());
 
         services.Configure<SourceIngestionOptions>(configuration.GetSection(SourceIngestionOptions.SectionName));
         services.AddScoped<IngestionJobQueue>();

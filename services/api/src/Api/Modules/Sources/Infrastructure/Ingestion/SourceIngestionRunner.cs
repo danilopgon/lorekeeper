@@ -1,5 +1,7 @@
 using System.Net.Sockets;
+using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -21,23 +23,32 @@ public sealed class SourceIngestionOptions
 
 public sealed class SourceIngestionRunner(
     IServiceScopeFactory scopeFactory,
+    ISourceEvents events,
     IOptions<SourceIngestionOptions> options,
     TimeProvider timeProvider,
     ILogger<SourceIngestionRunner> logger)
 {
     public async Task<bool> RunNextAsync(CancellationToken cancellationToken)
     {
-        ClaimedIngestionJob? job;
+        IngestionClaim claim;
         await using (var claimScope = scopeFactory.CreateAsyncScope())
         {
             var queue = claimScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
-            job = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, cancellationToken);
+            claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, cancellationToken);
         }
 
-        if (job is null)
+        foreach (var exhausted in claim.Exhausted)
+        {
+            events.Changed(exhausted);
+        }
+
+        if (claim.Job is not { } job)
         {
             return false;
         }
+
+        var source = new SourceKey(job.CampaignId, job.SourceId);
+        events.Changed(source);
 
         try
         {
@@ -62,7 +73,10 @@ public sealed class SourceIngestionRunner(
 
             await using var failureScope = scopeFactory.CreateAsyncScope();
             var queue = failureScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
-            await queue.RecordFailureAsync(job, outcome, timeProvider.GetUtcNow(), cancellationToken);
+            if (await queue.RecordFailureAsync(job, outcome, timeProvider.GetUtcNow(), cancellationToken))
+            {
+                events.Changed(source);
+            }
         }
 
         return true;

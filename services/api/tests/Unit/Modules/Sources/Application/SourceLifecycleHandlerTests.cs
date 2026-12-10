@@ -4,6 +4,7 @@ using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.EditSource;
 using Api.Modules.Sources.Application.RemoveSource;
 using Api.Modules.Sources.Application.RetrySource;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Application.UpdateSourceContent;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
@@ -20,6 +21,7 @@ public sealed class SourceLifecycleHandlerTests
     private readonly ICampaignQueries _campaigns = Substitute.For<ICampaignQueries>();
     private readonly ISourceRepository _repository = Substitute.For<ISourceRepository>();
     private readonly ISourceQueries _queries = Substitute.For<ISourceQueries>();
+    private readonly ISourceEvents _events = Substitute.For<ISourceEvents>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero));
     private readonly Source _source;
 
@@ -148,6 +150,7 @@ public sealed class SourceLifecycleHandlerTests
         _source.UpdatedAt.Should().BeAfter(before);
         _source.Origin.Should().Be(SourceOrigin.Paste);
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.Received(1).Changed(Key);
     }
 
     [Fact]
@@ -198,6 +201,7 @@ public sealed class SourceLifecycleHandlerTests
         _source.Category.Should().BeNull();
         _source.KnowledgeStatus.Should().Be(KnowledgeStatus.Occurred);
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.Received(1).Changed(Key);
     }
 
     [Fact]
@@ -213,6 +217,7 @@ public sealed class SourceLifecycleHandlerTests
         same.IsSuccess.Should().BeTrue();
         _source.UpdatedAt.Should().Be(before);
         await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.DidNotReceiveWithAnyArgs().Changed(default!);
     }
 
     [Fact]
@@ -243,6 +248,7 @@ public sealed class SourceLifecycleHandlerTests
         result.IsSuccess.Should().BeTrue();
         failed.Job.Should().BeEquivalentTo(new { State = IngestionJobState.Queued, Attempts = 0, ErrorCode = (string?)null });
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.Received(1).Changed(Key);
     }
 
     [Theory]
@@ -257,6 +263,7 @@ public sealed class SourceLifecycleHandlerTests
 
         result.Error.Should().BeEquivalentTo(new { Code = "source_retry_unavailable", Kind = ErrorKind.Conflict });
         await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.DidNotReceiveWithAnyArgs().Changed(default!);
     }
 
     [Fact]
@@ -290,7 +297,11 @@ public sealed class SourceLifecycleHandlerTests
         _source.PublishedVersionId.Should().BeNull();
         _repository.Received(1).DeleteAllVersions(_source);
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        _events.Received(1).Removed(Key);
+        _events.DidNotReceiveWithAnyArgs().Changed(default!);
     }
+
+    private SourceKey Key => new(CampaignId, _source.Id);
 
     private void Lock(PendingVersion? pending = null, string? publishedText = null) =>
         _repository.LockAsync(CampaignId, _source.Id, Arg.Any<CancellationToken>())
@@ -317,13 +328,13 @@ public sealed class SourceLifecycleHandlerTests
     private EditSourceCommand Edit(FieldEdit? title = null, FieldEdit? category = null, FieldEdit? knowledgeStatus = null) =>
         new(CampaignId.ToString("D"), _source.Id.ToString("D"), title, category, knowledgeStatus);
 
-    private UpdateSourceContentHandler UpdateHandler() => new(new UpdateSourceContentValidator(), new SourceLookup(_campaigns), _repository, _queries, _time);
+    private UpdateSourceContentHandler UpdateHandler() => new(new UpdateSourceContentValidator(), new SourceLookup(_campaigns), _repository, _queries, _events, _time);
 
-    private EditSourceHandler EditHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _time);
+    private EditSourceHandler EditHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _events, _time);
 
-    private RetrySourceHandler RetryHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _time);
+    private RetrySourceHandler RetryHandler() => new(new SourceLookup(_campaigns), _repository, _queries, _events, _time);
 
-    private RemoveSourceHandler RemoveHandler() => new(new SourceLookup(_campaigns), _repository, _time);
+    private RemoveSourceHandler RemoveHandler() => new(new SourceLookup(_campaigns), _repository, _events, _time);
 
     private SourceDto Dto() => new(
         _source.Id.ToString("D"),
