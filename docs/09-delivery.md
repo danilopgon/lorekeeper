@@ -123,7 +123,11 @@ For AI changes, rollback must include model/provider configuration and any reran
 
 The initial installation serves one operator and several campaigns. Local-only development is permitted without application login. Block 00 does not scaffold accounts, teams, invitations or a Python runtime.
 
-The access mechanism is **decided but not yet deployed**: ADR-002 selects Cloudflare Access with explicit allowed emails and One-Time PIN authentication. Hosting, concrete hostnames, tunnel/origin configuration, backups, operational limits and rollback remain deployment-time decisions.
+The access mechanism is **decided but not yet deployed**: ADR-002 selects Cloudflare Access with explicit allowed emails and One-Time PIN authentication. Hosting is decided in ADR-014: API on Railway, web app on Vercel, PostgreSQL on Neon, with the API validating the Access JWT and Vercel Deployment Protection closing platform URLs. AI runs on Cloudflare Workers AI (ADR-013). Concrete hostnames, backups, operational limits and rollback are block 08 decisions.
+
+**Budget:** below 10 € a month in total for hosting and AI, as free as possible. Exceeding it is a stop condition (`conventions/autonomous-delivery.md`).
+
+**Provisioning:** the maintainer creates accounts, resources, tokens and secrets in an assisted flow, with the agent driving the Railway and Vercel plugins under supervision. Internet exposure needs the maintainer's explicit approval.
 
 Before any Internet exposure:
 

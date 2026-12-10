@@ -9,7 +9,9 @@ Demonstrate source-backed campaign recall over the operator's notes, with multip
 - Explicit campaign selection and campaign-scoped ingestion and queries.
 - Markdown/text files and pasted text first (04A), then Notion (04B), through canonical documents and traceable citations.
 - PostgreSQL lexical/vector retrieval, RRF and evaluated answer generation.
+- Chat threads per campaign, canon resolutions and explicit contradiction and insufficient-evidence handling (`PRODUCT.md`, MVP).
 - Repeatable evaluation fixtures and campaign-isolation checks.
+- Deployment to Railway, Vercel and Neon behind Cloudflare Access (ADR-014).
 
 ## Excluded
 
@@ -17,11 +19,11 @@ Accounts, teams, invitations, multiuser permissions, cross-campaign search, auto
 
 ## Open decisions
 
-Follow roadmap entry gates for exact first slice, source configuration, ingestion lifecycle, knowledge-status model, UI, provider settings and deployment access mechanism. Unknowns are not implementation permission.
+Product scope for the MVP was decided on 2026-12-10 (epic #49). Remaining technical settings are delegated to the agent under [autonomous delivery](conventions/autonomous-delivery.md) and resolved at each block's entry gate. Unknowns are not implementation permission.
 
 ## Completion
 
-The agreed end-to-end flow passes documented acceptance criteria and eval gates; no cross-campaign evidence is returned. Any remotely exposed deployment passes the access-control gate in `07-data-security-and-rls.md`.
+The MVP exit criteria in [roadmap](10-roadmap.md#mvp-exit-criteria) pass; no cross-campaign evidence is returned; the deployment passes the access-control gate in `07-data-security-and-rls.md`.
 
 ## Initial UI boundary
 

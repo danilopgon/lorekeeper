@@ -24,3 +24,5 @@ Create ADRs for provider/stack choices, architectural boundaries, public contrac
 - [ADR-010 — Server-Sent Events as the server-to-browser transport](ADR-010-server-sent-events-transport.md)
 - [ADR-011 — FluentValidation for request shape only](ADR-011-request-shape-validation.md)
 - [ADR-012 — Result type with typed errors, mapped to Problem Details in one place](ADR-012-result-type-and-central-error-mapping.md)
+- [ADR-013 — Cloudflare Workers AI in production, Ollama in development, `bge-m3` embeddings in both](ADR-013-cloudflare-workers-ai-and-bge-m3.md)
+- [ADR-014 — Railway for the API, Vercel for the web app and Neon for PostgreSQL](ADR-014-railway-vercel-neon-hosting.md)

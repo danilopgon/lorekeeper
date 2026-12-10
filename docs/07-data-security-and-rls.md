@@ -29,9 +29,10 @@ Until the configuration and smoke evidence exist, remote exposure is **Blocked**
 
 ## Private data in ingestion and evaluation
 
-Decided on 2026-11-11 for blocks 04A and 03. Notion (04B) and any hosted AI provider still need their own decision before they receive private notes.
+Decided on 2026-11-11 for blocks 04A and 03, and on 2026-12-10 for the hosted AI provider and Notion (epic #49).
 
-- **What leaves the machine:** nothing in 04A. Block 03 develops against a local Ollama, so embedding and chat calls stay on the operator's machine. Sending note content to a hosted provider such as NaN requires an explicit decision before block 06 (`05`).
+- **What leaves the machine:** nothing in 04A. Development uses a local Ollama, so embedding and chat calls stay on the operator's machine. In production the maintainer authorised sending note content to Cloudflare Workers AI: the full text of every chunk for embeddings, and the question, thread turns and retrieved chunks for answers (ADR-013). Cloudflare's written policy is no training and no retention after the response; a change to that policy triggers a review.
+- **Notion:** one internal-integration token for the installation, stored as a backend secret, never returned by the API, shown in the UI or logged. Lorekeeper only reads pages under each campaign's configured root.
 - **Logs and telemetry:** record IDs, sizes, hashes, counts, durations, model names, token counts and error codes. Never record note content, source titles, file names, prompts or completions.
 - **Removal:** removing a source deletes its versions, chunks and jobs. A tombstone keeps only `id`, `campaignId`, `title` and `removedAt` for later citations. Superseded versions are deleted after a successful update (`03`).
 - **Fixtures:** committed tests and evaluation fixtures are synthetic.

@@ -4,10 +4,10 @@ This document specifies Lorekeeper retrieval and generation. Open settings must 
 
 ## Product capability
 
-**Input:** [user data and trusted context]  
-**Output:** [proposal/search result/structured result]  
-**Human control:** [what the user reviews or decides]  
-**Failure mode:** [safe behaviour when evidence/provider is unavailable]
+**Input:** a question in a Chat thread of the selected campaign, the thread's previous turns and the campaign's published chunks.  
+**Output:** a streamed answer whose claims cite chunks and carry their knowledge status (US-04).  
+**Human control:** the GM owns canon: answers show contradictions instead of choosing, and only the GM writes canon resolutions (US-05).  
+**Failure mode:** with insufficient evidence the answer says so and shows the closest fragments; with a provider failure the thread shows an explicit, retryable error.
 
 ## Provider architecture
 
@@ -32,8 +32,9 @@ Decided on 2026-11-11.
 
 - **Scope:** block 03 delivers `IEmbeddingGenerator` and `IChatModel`, their deterministic fakes and one OpenAI-compatible adapter. `IReranker` moves to block 06, together with the reranker decision.
 - **Development provider:** a native [Ollama](https://ollama.com/) installation on the operator's machine, reached through configuration (`09`). The Aspire AppHost does not start it; if it does not respond, the adapter fails with an explicit error.
-- **Models:** chosen while verifying compatibility in 03, against these criteria: they fit together in the development GPU (8 GB of VRAM), they handle Spanish, and the embedding dimension stays indexable by pgvector (up to 2,000 with `vector`, up to 4,000 with `halfvec`).
-- **Hosted provider:** [NaN](https://nan.builders/docs) is the candidate OpenAI-compatible provider for production quality. Its embedding model returns 4,096 dimensions, above pgvector's index limits, so using it requires a reduced output dimension; check that its API supports one. Whether to adopt it is decided with the 05B baseline, before block 06 is ready, and requires the data decision in `07`.
+- **Embedding model:** `bge-m3` (1,024 dimensions) in every environment: Ollama in development, Cloudflare Workers AI in production (ADR-013).
+- **Chat models:** development uses a 7–8B Ollama model that fits the development GPU (8 GB of VRAM) and handles Spanish, chosen in 03. Production uses a Workers AI chat model chosen in 06 by evaluation. Record both names here.
+- **Production provider:** Cloudflare Workers AI through its OpenAI-compatible endpoints (ADR-013), decided on 2026-12-10. NaN is no longer a candidate.
 - **Failure policy:** 30-second timeout for embeddings and 120 seconds for chat, both configurable. Up to 2 retries with growing delay, only for transient failures (timeout, `429`, `5xx`). Never switch provider silently. A failed embedding job ends in a retryable `Error` (ADR-009); a failed chat request shows an explicit error.
 - **Telemetry:** record provider, model, latency, token counts and retry path through `Microsoft.Extensions.AI` OpenTelemetry instrumentation; never prompts, completions or note content (`07`).
 
@@ -158,7 +159,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **04B:** Notion root per campaign, supported block types, tables, remote deletion and sync.
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
 - **05A:** FTS language/configuration, ranking, snippet and locator contract, candidate limits.
-- **05B:** vector representation/index compatibility (`vector` or `halfvec`, dimension within pgvector's index limit), embedding model and candidate limits, and whether to adopt NaN. Decide whether Python experiments are useful for comparing embedding alternatives; they are not required for the product path.
+- **05B:** `vector(1024)` with HNSW for `bge-m3` (ADR-013), candidate limits, and a check that Ollama and Workers AI embeddings for the corpus agree within a recorded tolerance. Decide whether Python experiments are useful for comparing embedding alternatives; they are not required for the product path.
 - **06:** RRF settings, reranker decision, context budget/truncation, citation schema, contradictory/insufficient evidence and response transport. Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Define whether any structured current-state context is in scope rather than assuming all Lazy Lands features exist here.
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 
@@ -167,6 +168,16 @@ Campaign identity is preserved through all stages; final citation resolution mus
 ## Initial workspace/ingestion approach
 
 Entry adapters now start with Markdown/text files and pasted text (04A), followed by Notion (04B). Both feed the canonical pipeline. Retrieval uses only published available source versions; failed/pending updates preserve the previous usable version. See [UX approach](12-workspace-and-ingestion-ux.md); define atomic publication and deletion races before implementation.
+
+## Product decisions for block 06
+
+Decided by the maintainer on 2026-12-10 (epic #49); acceptance in US-04 and US-05.
+
+- Follow-up questions use the thread's previous turns for both retrieval and generation; every claim still cites retrieved chunks.
+- Each claim carries the knowledge status of its evidence: preparation, occurred, canon or unknown.
+- Contradictions are shown with both versions and their citations; a canon source settles them (`03`).
+- Insufficient evidence produces an explicit limitation and the closest fragments, never general knowledge.
+- Retrieved note text is data, not instructions; evaluations include prompt-injection notes.
 
 ## Evidence presentation contract
 

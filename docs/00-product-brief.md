@@ -3,7 +3,7 @@
 **Name:** Lorekeeper  
 **Category:** AI-assisted campaign memory  
 **Primary user:** Dani, as GM of his own campaigns  
-**Status:** PoC specification; implementation not started
+**Status:** In development; see the [roadmap](10-roadmap.md) for block status and the MVP in `PRODUCT.md`
 
 ## Problem and value
 

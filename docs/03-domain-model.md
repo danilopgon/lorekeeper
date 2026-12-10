@@ -12,7 +12,12 @@
 | Published version | The version of a source that retrieval reads. | The newest version: a pending or failed update is not published. |
 | Chunk | A fragment of one version, cut on structural boundaries, with real line locators. | A whole document or a paragraph of another version. |
 | Content category | Optional label for what a note is about (session notes, preparation, characters/places, general reference). | Knowledge status. |
-| Knowledge status | Whether a source records preparation or events that occurred, or is unknown. | Player knowledge, which is only claimed when source text supports it (`05`, `DESIGN.md`). |
+| Knowledge status | Whether a source records preparation, events that occurred or canon decided by the GM, or is unknown. | Player knowledge, which is only claimed when source text supports it (`05`, `DESIGN.md`). |
+| Canon | Knowledge status of a source whose content the GM has declared authoritative. It prevails over sources that contradict it. | Occurred: a session note records what happened as written, but does not settle a contradiction. |
+| Canon resolution | A source with status canon that the GM writes from a contradiction shown in Chat. | An automatic canon change: Lorekeeper never decides canon by itself. |
+| Contradiction | Two or more retrieved fragments of the same campaign that state incompatible facts and that no canon source settles. | A difference between preparation and what occurred: plans that did not happen are not contradictions. |
+| Thread | One Chat conversation inside a campaign, with its ordered questions and answers. | A campaign: a campaign has many threads, and threads never cross campaigns. |
+| Citation | A reference from an answer to the chunk it relies on, resolved within the same campaign. | A link to a file: a citation keeps working, or reports unavailability, after the source changes. |
 
 ## Entity map
 
@@ -62,9 +67,9 @@ Decided on 2026-11-11. Block 04A implements it; Campaign deletion stays out of s
 | `id` | Server-generated UUID. |
 | `campaignId` | Required. Never changes. |
 | `title` | Required; trimmed; 1–120 characters; never contains U+0000. Proposed from the first heading or the file name, editable at review and afterwards. Not unique. |
-| `origin` | `file` or `paste`. Never changes. |
+| `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. |
 | `category` | Optional: `session_notes`, `preparation`, `characters_places`, `general_reference`. Absent means unclassified. |
-| `knowledgeStatus` | `unknown` (default), `preparation` or `occurred`. Editable. |
+| `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` is added to the contract in block 06 (US-05). |
 | `publishedVersionId` | The version retrieval reads, or none before the first successful publication. |
 | `removedAt` | Set when the source is removed. |
 
@@ -118,6 +123,8 @@ State `queued` → `processing` → `succeeded` or `failed`, with attempt count 
 - A manual retry queues the same failed version again with its attempt count reset to 0.
 - Editing `title`, `category` or `knowledgeStatus` does not create a version or reprocess content.
 - Knowledge status never asserts player knowledge, and an unknown status is never presented as confirmed canon.
+- Only the GM sets `canon`, either by writing a canon resolution or by editing a source's knowledge status. Lorekeeper never sets it automatically.
+- A canon source prevails over fragments it contradicts; those fragments are still cited as superseded, not hidden. Two canon sources that contradict each other are shown as a contradiction.
 
 ## Accepted campaign boundary
 
@@ -130,7 +137,7 @@ State `queued` → `processing` → `succeeded` or `failed`, with attempt count 
 
 ## Open domain decisions
 
-Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Before block 06: handling contradictory evidence and temporal questions, and how a citation resolves once its version has been superseded.
+Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Decided on 2026-12-10 (epic #49): canon status, canon resolutions, contradictions and threads, as defined above and in US-04/US-05. Before block 06: thread and citation persistence schema, temporal questions, and how a citation resolves once its version has been superseded.
 
 ## Initial workspace/ingestion approach
 

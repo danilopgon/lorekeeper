@@ -17,7 +17,20 @@ The first implementation slice is narrower: create or select a campaign and ente
 
 The first useful version follows: import Markdown/text notes and pasted text into a campaign, then search them and open the matching source fragments, without AI-generated answers. Grounded answers in Chat build on that evidence.
 
-Exact screen design, API schemas, knowledge-status representation and generation acceptance criteria remain subject to their roadmap entry gates. This flow does not authorize additional features.
+Exact screen design, API schemas and generation acceptance criteria remain subject to their roadmap entry gates. This flow does not authorize additional features.
+
+## MVP
+
+Approved by the maintainer on 2026-12-10 (epic #49). The MVP is the complete flow, deployed behind Cloudflare Access:
+
+1. **Sources:** import Markdown/text files, pasted text and Notion pages into a campaign; update, edit, retry and remove them.
+2. **Search:** a search box on the Sources page finds note fragments by text and opens each in its source at its real lines, without AI.
+3. **Chat:** several conversation threads per campaign. Each answer cites the fragments it relies on and understands follow-up questions within its thread.
+4. **Canon:** answers say whether each claim comes from preparation, from what occurred in play or from a source of unknown status, and never present unknown status as canon. When sources contradict each other, the answer shows both versions with their citations without choosing; the GM resolves the contradiction by writing a canon resolution, which prevails from then on.
+5. **Limits:** with insufficient evidence the answer says the notes do not contain it and shows the closest fragments; it never fills gaps with general knowledge. Provider failures are shown, never hidden.
+6. **Deployment:** reachable from the operator's laptop at the table through Cloudflare Access, within a budget below 10 € a month.
+
+Outside the MVP: the #17 craft pass, PDF/DOCX/ZIP import, scheduled Notion synchronisation and anything in [backlog](docs/11-backlog.md). The roadmap blocks and exit criteria are in [roadmap](docs/10-roadmap.md#mvp-exit-criteria).
 
 ## Boundaries
 
