@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using Api.Modules.Sources.Application.ProcessSourceVersion;
 
 namespace Api.Modules.Sources.Infrastructure.Ingestion;
 
@@ -29,13 +30,20 @@ public static class IngestionTelemetry
             .SetTag("lorekeeper.source.id", sourceId)
             .SetTag("lorekeeper.job.attempt", attempt);
 
-    public static void Finished(Activity? activity, string outcome, TimeSpan elapsed)
+    public static void Finished(Activity? activity, ProcessSourceVersionOutcome result, TimeSpan elapsed)
     {
+        var outcome = result switch
+        {
+            ProcessSourceVersionOutcome.Published => "published",
+            ProcessSourceVersionOutcome.Discarded => "discarded",
+            _ => throw new ArgumentOutOfRangeException(nameof(result), result, "Unmapped ingestion outcome.")
+        };
         activity?.SetTag("lorekeeper.job.outcome", outcome);
         Record(outcome, elapsed);
     }
 
     /// <param name="retried">Whether the job was queued again rather than failed for good.</param>
+    /// <remarks>The outcome describes the attempt; a removal committed meanwhile means nothing is recorded for the job.</remarks>
     public static void Failed(Activity? activity, Exception exception, bool retried, string? errorCode, TimeSpan elapsed)
     {
         var outcome = retried ? "retry_scheduled" : "failed";
@@ -46,6 +54,9 @@ public static class IngestionTelemetry
             .SetStatus(ActivityStatusCode.Error);
         Record(outcome, elapsed);
     }
+
+    /// <summary>A job whose last attempt crashed and was failed when its lease expired; it has no span of its own.</summary>
+    public static void Exhausted() => Record("exhausted", TimeSpan.Zero);
 
     private static void Record(string outcome, TimeSpan elapsed)
     {

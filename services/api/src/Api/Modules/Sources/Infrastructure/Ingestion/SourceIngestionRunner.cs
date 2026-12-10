@@ -39,6 +39,7 @@ public sealed class SourceIngestionRunner(
 
         foreach (var exhausted in claim.Exhausted)
         {
+            IngestionTelemetry.Exhausted();
             events.Changed(exhausted);
         }
 
@@ -57,7 +58,7 @@ public sealed class SourceIngestionRunner(
             await using var processScope = scopeFactory.CreateAsyncScope();
             var sender = processScope.ServiceProvider.GetRequiredService<ISender>();
             var outcome = (await sender.Send(new ProcessSourceVersionCommand(job), cancellationToken)).Value;
-            IngestionTelemetry.Finished(activity, outcome.ToString().ToLowerInvariant(), timeProvider.GetElapsedTime(started));
+            IngestionTelemetry.Finished(activity, outcome, timeProvider.GetElapsedTime(started));
             logger.LogInformation("Ingestion job {JobId} finished as {Outcome} after {Attempts} attempt(s).", job.JobId, outcome, job.Attempts);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

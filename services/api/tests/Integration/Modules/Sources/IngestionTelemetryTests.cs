@@ -1,4 +1,10 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Api.Modules.Sources.Infrastructure.Ingestion;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -50,9 +56,44 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         database.Should().Contain(span => span.ParentSpanId == job.SpanId, "the job's database calls are traced inside it");
         database.Should().OnlyContain(span => span.ParentSpanId != default, "commands outside an operation, such as startup migrations or idle polling, are not traced");
 
+        TelemetryMustNotContain(marker);
+    }
+
+    [Fact]
+    public async Task ImportsAndEditsLeaveNoFileNamesTitlesOrTextInTelemetry()
+    {
+        var marker = Guid.NewGuid().ToString("N");
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes($"# Sesión\n\nTexto {marker}."));
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "files", $"sesion-{marker}.md");
+        form.Add(
+            new StringContent(JsonSerializer.Serialize(new[] { new { title = $"Importada {marker}", category = (string?)null, knowledgeStatus = "unknown" } }), Encoding.UTF8, "application/json"),
+            "metadata");
+        using var import = await _api.Client.PostAsync($"/api/campaigns/{campaignId}/sources/imports", form);
+        import.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var sourceId = (await import.Content.ReadFromJsonAsync<JsonObject>())!["items"]![0]!["source"]!["id"]!.GetValue<string>();
+
+        (await _api.Services.GetRequiredService<SourceIngestionRunner>().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        using var edit = await _api.Client.PatchAsync(
+            $"/api/campaigns/{campaignId}/sources/{sourceId}",
+            new StringContent(JsonSerializer.Serialize(new { title = $"Editada {marker}" }), Encoding.UTF8, "application/json"));
+        edit.StatusCode.Should().Be(HttpStatusCode.OK);
+        ForceFlush();
+
+        Snapshot(_spans)
+            .Where(span => span.Source.Name == IngestionTelemetry.Name && Equals(span.GetTagItem("lorekeeper.source.id")?.ToString(), sourceId))
+            .Should().ContainSingle("the imported file was processed as one job");
+        TelemetryMustNotContain(marker);
+    }
+
+    private void TelemetryMustNotContain(string marker)
+    {
         var telemetry = Snapshot(_spans).SelectMany(Strings).Concat(Snapshot(_logs).SelectMany(Strings)).ToList();
         telemetry.Should().NotBeEmpty();
-        telemetry.Should().NotContain(value => value.Contains(marker, StringComparison.Ordinal), "telemetry must not carry titles or text");
+        telemetry.Should().NotContain(value => value.Contains(marker, StringComparison.Ordinal), "telemetry must not carry file names, titles or text");
     }
 
     private void ForceFlush()

@@ -26,6 +26,7 @@ var app = builder.Build();
 if (args is [ModuleDatabases.MigrateCommand])
 {
     await app.Services.MigrateModuleDatabasesAsync();
+    await app.DisposeAsync(); // flushes buffered telemetry before the process exits
     return;
 }
 
