@@ -18,7 +18,7 @@ Selecting the mechanism does **not** unblock Internet exposure. The gate is sati
 
 - Cloudflare Access is configured for every public web/API hostname with deny-by-default policies and explicit allowed email addresses.
 - Both UI and API are protected; direct backend/origin access cannot bypass Access.
-- Cloudflare Tunnel is preferred for origin connectivity. Access token validation is enforced at the tunnel boundary where supported, or by the origin if traffic can otherwise reach it.
+- The origin validates the Access token on every request and rejects requests without a valid one, because Railway and Vercel expose platform URLs (ADR-014 implements ADR-002 this way instead of with Cloudflare Tunnel).
 - An unauthorised email is denied, an authorised email completes the end-to-end flow, and direct unauthenticated API/origin requests fail.
 - Database and secrets are not publicly exposed; provider credentials remain backend-only.
 - Deployment verification evidence is recorded in `09-delivery.md`.
@@ -31,7 +31,7 @@ Until the configuration and smoke evidence exist, remote exposure is **Blocked**
 
 Decided on 2026-11-11 for blocks 04A and 03, and on 2026-12-10 for the hosted AI provider and Notion (epic #49).
 
-- **What leaves the machine:** nothing in 04A. Development uses a local Ollama, so embedding and chat calls stay on the operator's machine. In production the maintainer authorised sending note content to Cloudflare Workers AI: the full text of every chunk for embeddings, and the question, thread turns and retrieved chunks for answers (ADR-013). Cloudflare's written policy is no training and no retention after the response; a change to that policy triggers a review.
+- **What leaves the machine:** nothing in 04A. Development uses a local Ollama, so embedding and chat calls stay on the operator's machine. In production the maintainer authorised sending note content to Cloudflare Workers AI: the full text of every chunk for embeddings, and the question, thread turns and retrieved chunks for answers (ADR-013). State proposals (US-08) also send published occurred and canon sources to it. Cloudflare's written policy is no training and no retention after the response; a change to that policy triggers a review. In development, only synthetic evaluation fixtures may be sent to Workers AI, never real notes (authorised 2026-12-10).
 - **Notion:** one internal-integration token for the installation, stored as a backend secret, never returned by the API, shown in the UI or logged. Lorekeeper only reads pages under each campaign's configured root.
 - **Logs and telemetry:** record IDs, sizes, hashes, counts, durations, model names, token counts and error codes. Never record note content, source titles, file names, prompts or completions.
 - **Removal:** removing a source deletes its versions, chunks and jobs. A tombstone keeps only `id`, `campaignId`, `title` and `removedAt` for later citations. Superseded versions are deleted after a successful update (`03`).

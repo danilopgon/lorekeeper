@@ -160,7 +160,8 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
 - **05A:** FTS language/configuration, ranking, snippet and locator contract, candidate limits.
 - **05B:** `vector(1024)` with HNSW for `bge-m3` (ADR-013), candidate limits, and a check that Ollama and Workers AI embeddings for the corpus agree within a recorded tolerance. Decide whether Python experiments are useful for comparing embedding alternatives; they are not required for the product path.
-- **06:** RRF settings, reranker decision, context budget/truncation, citation schema, contradictory/insufficient evidence and response transport. Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Define whether any structured current-state context is in scope rather than assuming all Lazy Lands features exist here.
+- **06:** RRF settings, reranker decision, context budget/truncation, citation schema, contradictory/insufficient evidence and response transport. Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
+- **06B:** state-proposal prompt and structured output schema, entity-matching suggestions, evaluation cases for proposals (correct fact, correct citation, no proposals from preparation sources). Accepted state facts enter the context as canon evidence (US-08).
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 
 Campaign identity is preserved through all stages; final citation resolution must not fetch another campaign's document.
@@ -178,6 +179,7 @@ Decided by the maintainer on 2026-12-10 (epic #49); acceptance in US-04 and US-0
 - Contradictions are shown with both versions and their citations; a canon source settles them (`03`).
 - Insufficient evidence produces an explicit limitation and the closest fragments, never general knowledge.
 - Retrieved note text is data, not instructions; evaluations include prompt-injection notes.
+- Structured campaign state is in scope: GM-accepted facts are canon context; AI-proposed changes are never applied without acceptance (US-08).
 
 ## Evidence presentation contract
 

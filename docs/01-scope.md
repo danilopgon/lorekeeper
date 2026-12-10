@@ -10,6 +10,7 @@ Demonstrate source-backed campaign recall over the operator's notes, with multip
 - Markdown/text files and pasted text first (04A), then Notion (04B), through canonical documents and traceable citations.
 - PostgreSQL lexical/vector retrieval, RRF and evaluated answer generation.
 - Chat threads per campaign, canon resolutions and explicit contradiction and insufficient-evidence handling (`PRODUCT.md`, MVP).
+- Campaign state maintained through AI proposals the GM approves, and session order for temporal questions (US-08).
 - Repeatable evaluation fixtures and campaign-isolation checks.
 - Deployment to Railway, Vercel and Neon behind Cloudflare Access (ADR-014).
 

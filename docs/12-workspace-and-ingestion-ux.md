@@ -77,7 +77,7 @@ Before **05A**: search lives in a search box at the top of the Sources page; its
 
 Before **04B**: one installation token and one root page per campaign, manual Sincronizar, remote deletion removes the source (decided 2026-12-10, US-06). Traversal/preview and supported blocks remain 04B decisions. No OAuth/multiuser subsystem is implied.
 
-Before **06**: several persisted threads per campaign, titled by their first question, renamable and deletable; follow-up questions use the thread; Resolver creates a canon resolution from a contradiction (decided 2026-12-10, US-04/US-05). Draft handling, source-fragment display and historical citation/version resolution remain 06 decisions. Response transport is SSE (ADR-010). Final visual direction belongs in DESIGN.md.
+Before **06**: several persisted threads per campaign, titled by their first question, renamable and deletable; follow-up questions use the thread; Resolver creates a canon resolution from a contradiction (decided 2026-12-10, US-04/US-05). Drafts persist per thread in the browser tab; citations keep their text and report later updates (US-04). Source-fragment display remains a 06 decision. A third section, State, arrives with block 06B (US-08). Response transport is SSE (ADR-010). Final visual direction belongs in DESIGN.md.
 
 ## Roadmap mapping
 

@@ -17,7 +17,12 @@
 | Canon resolution | A source with status canon that the GM writes from a contradiction shown in Chat. | An automatic canon change: Lorekeeper never decides canon by itself. |
 | Contradiction | Two or more retrieved fragments of the same campaign that state incompatible facts and that no canon source settles. | A difference between preparation and what occurred: plans that did not happen are not contradictions. |
 | Thread | One Chat conversation inside a campaign, with its ordered questions and answers. | A campaign: a campaign has many threads, and threads never cross campaigns. |
-| Citation | A reference from an answer to the chunk it relies on, resolved within the same campaign. | A link to a file: a citation keeps working, or reports unavailability, after the source changes. |
+| Citation | A reference from an answer to the chunk it relies on, resolved within the same campaign. It keeps the cited text, so it stays readable after the source changes. | A link to a file: a citation keeps working, or reports unavailability, after the source changes. |
+| Session number | Optional position of a source in the campaign's play order. | A date or a version: two sources can share a session number. |
+| Campaign state | The GM-approved set of entities and facts that describe the campaign as it stands. | The notes: notes are evidence; the state contains only what the GM accepted. |
+| Entity | A named thing tracked in the campaign state: NPC, place, faction or item, with aliases. | A source or a chunk. |
+| State fact | A key and value about one entity, with its citation and session, accepted by the GM. | A note sentence: a fact exists only after acceptance. |
+| State proposal | A state change the AI suggests from a published occurred or canon source, waiting for the GM to accept, edit or reject it. | A fact: a proposal changes nothing until accepted. |
 
 ## Entity map
 
@@ -70,6 +75,7 @@ Decided on 2026-11-11. Block 04A implements it; Campaign deletion stays out of s
 | `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. |
 | `category` | Optional: `session_notes`, `preparation`, `characters_places`, `general_reference`. Absent means unclassified. |
 | `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` is added to the contract in block 06 (US-05). |
+| `sessionNumber` | Optional non-negative integer, editable; proposed from the title or frontmatter. Added in block 06 (US-04, US-08). |
 | `publishedVersionId` | The version retrieval reads, or none before the first successful publication. |
 | `removedAt` | Set when the source is removed. |
 
@@ -133,11 +139,13 @@ State `queued` → `processing` → `succeeded` or `failed`, with attempt count 
 - Carry `campaignId` through ingestion, persistence, retrieval, context building, citations and any cached/retained query results.
 - Source identity/deduplication must include campaign scope; the same external identifier in another campaign must not cause collisions or overwrite data.
 - Database keys/foreign keys and application validation must prevent inconsistent campaign relationships. The source, version and chunk schema is defined above.
-- Query input requires an explicit campaign. Campaign deletion and source removal policies must be defined before implementing either operation.
+- Query input requires an explicit campaign. Source removal is defined above; campaign deletion must be defined before it is implemented.
+- Entities, state facts and state proposals carry the campaign of the sources that produced them; an entity never merges with one from another campaign.
+- Only the GM changes the campaign state, by accepting, editing or rejecting proposals or by editing facts. Removing or updating a cited source flags the affected facts for review; it never deletes or rewrites them silently.
 
 ## Open domain decisions
 
-Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Decided on 2026-12-10 (epic #49): canon status, canon resolutions, contradictions and threads, as defined above and in US-04/US-05. Before block 06: thread and citation persistence schema, temporal questions, and how a citation resolves once its version has been superseded.
+Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Decided on 2026-12-10 (epic #49): canon status, canon resolutions, contradictions and threads, as defined above and in US-04/US-05. Decided after the readiness review the same day: citations keep their cited text and report later updates; session numbers order sources; campaign state through approved proposals (US-04, US-08). Before block 06: thread and citation persistence schema. Before block 06B: entity, fact and proposal schema and the proposal job lifecycle.
 
 ## Initial workspace/ingestion approach
 

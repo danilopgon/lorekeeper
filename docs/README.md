@@ -2,7 +2,7 @@
 
 This folder contains the working documentation for **Lorekeeper**, structured for Spec-Driven Development.
 
-Lorekeeper is [one-paragraph product explanation].
+Lorekeeper is a personal campaign memory for a Game Master: it imports campaign notes, finds the fragments that answer a question and answers with citations, keeping preparation, what occurred and GM-decided canon apart. See `PRODUCT.md`.
 
 The goal is to make the product understandable and executable for both humans and AI coding agents.
 
@@ -37,14 +37,14 @@ The goal is to make the product understandable and executable for both humans an
 
 ## Core product flow
 
-1. [Step from PRODUCT.md.]
-2. [Step.]
-3. [Step.]
-4. [Final user-controlled outcome.]
+1. Select a campaign.
+2. Import its notes and check that they are available.
+3. Search them or ask in a Chat thread.
+4. Review answers with their citations; resolve contradictions and approve state changes as GM.
 
 ## Product principle
 
-Lorekeeper does not [central non-goal]. It [three verbs describing its role]. The [user] keeps [final control].
+Lorekeeper does not decide canon. It recovers, cites and proposes. The GM keeps final control.
 
 ## Workspace and ingestion
 

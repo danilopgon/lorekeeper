@@ -10,7 +10,7 @@ Apply the blocking Definition of Ready in `08-quality-strategy.md` before every 
 
 - **Done:** Definition, 00, 01, DS, 02, #18.
 - **In progress:** 04A Sources (#41), started 2026-11-18. Backend parts 1–3 are merged: pasted text through ingestion jobs (#43), file import (#46) and source lifecycle (#47), plus the Sources lookup architecture test (#48). Remaining: part 4 (SSE events, OpenTelemetry), parts 5–6 (Sources frontend, E2E, initial eval fixtures). It reuses the persistence pattern #18 set for Campaign (ADR-008) and the result and layout patterns of #44 (ADR-012).
-- **Execution order after that:** 05A → 03 → 05B. 03 runs after 05A because the first useful version needs no AI.
+- **Execution order after that:** 05A → 03 → 05B → 06 → 06B → 04B → 07 → 08. 03 runs after 05A because the first useful version needs no AI.
 - **First useful version target:** 05A — the operator can import Markdown/text notes into a campaign and search them with source-backed fragments, without an LLM.
 - **MVP target:** every block through 08, approved on 2026-12-10 in epic #49; see [MVP exit criteria](#mvp-exit-criteria). Delivery follows [autonomous delivery](conventions/autonomous-delivery.md).
 
@@ -31,9 +31,10 @@ Block IDs are kept for traceability with issues and history; the order column is
 | 5 | 03 | AI ports and deterministic fake | 01 | Recorded in 05 (2026-11-11) and ADR-013 (2026-12-10): `bge-m3` embeddings; development chat model chosen during compatibility verification | Fakes verify orchestration; Ollama adapter compatibility checked; models recorded in 05 | Not started |
 | 6 | 05B | Vector retrieval | 03, 05A | `vector(1024)` HNSW for `bge-m3` (ADR-013), candidate limits, Ollama/Workers AI embedding agreement; whether offline Python comparisons add value; pgvector in test and CI images | Vector baseline recorded beside the lexical one on the same corpus; no campaign leakage | Not started |
 | 7 | 06 | Fusion and grounded answer (Chat) | 05B | Product behaviour decided 2026-12-10 (US-04, US-05, `05`, `07`, ADR-013). Pending: RRF settings, reranker decision and `IReranker`, budgets, citation schema and historical citation resolution, SSE chat event schema (ADR-010), thread persistence schema, drafts, production chat model by evaluation | Answers trace to campaign evidence; comparison against baselines recorded | Not started |
+| 7b | 06B | Campaign state (US-08) | 06 | Entity, fact and proposal schema, proposal job lifecycle, matching suggestions, State section design, proposal evaluation cases | Proposals from occurred/canon sources only; nothing enters the state without acceptance; Chat cites accepted facts; isolation verified | Not started |
 | 8 | 04B | Notion ingestion | 04A | Token, root and manual sync decided 2026-12-10 (US-06, `07`). Pending: traversal, supported blocks, contract | Notion uses the same canonical pipeline and source lifecycle; campaign isolation verified | Not started |
 | 9 | 07 | Regression gates | 06 | Measured thresholds/tolerances, frozen versus live eval execution in 08; whether Langfuse or equivalent adds value beyond OpenTelemetry | Repeatable gates with documented baseline and cost/variance policy | Not started |
-| 10 | 08 | Complete flow and deployment | 07 | Hosting decided in ADR-014 and budget in `09` (2026-12-10). Pending: hostnames, backups, limits, rollback, worker idle behaviour on Neon | Critical flow passes; any remote exposure passes Access/origin-bypass smoke verification | Not started |
+| 10 | 08 | Complete flow and deployment | 07 | Hosting decided in ADR-014 and budget in `09` (2026-12-10). Pending: hostnames, backups, limits, rollback, worker idle behaviour on Neon, cross-origin Access cookies and CORS for API calls and SSE between the two hostnames (spike first; a same-origin proxy would change ADR-014), Access JWT rule replacing the local-only authorization notes in `06` | Critical flow passes; any remote exposure passes Access/origin-bypass smoke verification | Not started |
 
 Rows sharing an order number may run in parallel. 04B may be scheduled any time after 04A; it is placed after 06 because Markdown exports already cover Notion content for the first useful version, and it should reuse a pipeline proven by 05A.
 
@@ -43,7 +44,7 @@ ADR-003 records MediatR as the narrow Campaign Application dispatch boundary. AD
 
 Approved by the maintainer on 2026-12-10 (epic #49). The MVP is done when all of these have evidence and a fresh-context final review confirms them:
 
-1. Through the deployed installation behind Access: import Markdown/text, pasted text and Notion; search fragments; ask in a thread; receive an answer whose citations open their fragment; resolve a contradiction with a canon resolution (US-02 to US-07).
+1. Through the deployed installation behind Access: import Markdown/text, pasted text and Notion; search fragments; ask in a thread; receive an answer whose citations open their fragment; resolve a contradiction with a canon resolution; accept state proposals and see Chat use the accepted state (US-02 to US-08).
 2. Campaign isolation verified across ingestion, search, chat and citations with two campaigns sharing NPC names.
 3. Lexical, vector and fused retrieval baselines recorded; deterministic retrieval gates run in CI.
 4. Live-model generation evaluation against the production model covers citation correctness, insufficient evidence, contradictions and prompt injection through notes.
@@ -74,6 +75,7 @@ Decided in the maintainer interview of epic #49.
 | ADR-013 and ADR-014 settle provider and hosting | Cloud deployment within 10 €/month with one AI provider and the same embedding model in every environment. |
 | US-03 to US-07 added with product criteria | Blocks 05A, 06, 04B and 08 start from approved behaviour; their entry gates refine contracts only. |
 | #17 outside the MVP | Maintainer-led art direction; new screens follow `DESIGN.md`. |
+| Readiness review conditions closed (same day) | Citation-after-update, drafts and removed Notion sources decided (US-04, US-06); campaign state and session order added to the MVP as block 06B (US-08); provisioning schedule in `09`; laptop allowed for 04A and 05A. |
 
 ## Revision 2026-11-11
 
