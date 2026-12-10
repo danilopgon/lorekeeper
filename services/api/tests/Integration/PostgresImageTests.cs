@@ -6,8 +6,7 @@ namespace Integration;
 
 public sealed class PostgresImageTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage(TestPostgres.Image)
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(TestPostgres.Image)
         .Build();
 
     [Fact]
