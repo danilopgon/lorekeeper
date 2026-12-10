@@ -82,7 +82,7 @@ public sealed class SourceEventHubTests
             }
         }
 
-        received.Should().BeLessThanOrEqualTo(SourceEventHub.SubscriberCapacity + 1, "the stream ends once its buffer overflows");
+        received.Should().Be(SourceEventHub.SubscriberCapacity, "buffered signals are delivered, then the stream ends instead of skipping the overflow");
         _hub.SubscriberCount(Campaign).Should().Be(0);
     }
 }

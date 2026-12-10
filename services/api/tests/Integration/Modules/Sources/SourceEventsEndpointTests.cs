@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Api.Modules.Sources.Infrastructure.Ingestion;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Integration.Modules.Sources;
 
@@ -8,7 +10,7 @@ public sealed class SourceEventsEndpointTests : IAsyncLifetime
 {
     private SourcesApi _api = null!;
 
-    public async Task InitializeAsync() => _api = await SourcesApi.StartAsync(runWorker: true, useKestrel: true);
+    public async Task InitializeAsync() => _api = await SourcesApi.StartAsync(runWorker: false, useKestrel: true);
 
     public async Task DisposeAsync() => await _api.DisposeAsync();
 
@@ -37,6 +39,13 @@ public sealed class SourceEventsEndpointTests : IAsyncLifetime
         await _api.PasteAsync(otherCampaignId, "Ajena", "Texto de otra campaña.");
         var sourceId = (await _api.PasteAsync(campaignId, "Mirela", "Mirela guarda el puente."))["id"]!.GetValue<string>();
 
+        var accepted = await events.ReadUntilAsync(message => message.Name == "source-changed", timeout.Token);
+        accepted.Data["processing"]!["state"]!.GetValue<string>().Should().Be("queued");
+        var runner = _api.Services.GetRequiredService<SourceIngestionRunner>();
+        while (await runner.RunNextAsync(timeout.Token))
+        {
+        }
+
         var published = await events.ReadUntilAsync(
             message => message.Name == "source-changed" && message.Data["availability"]!.GetValue<string>() == "available",
             timeout.Token);
@@ -51,9 +60,6 @@ public sealed class SourceEventsEndpointTests : IAsyncLifetime
         removed.Data.ToJsonString().Should().Be(new JsonObject { ["id"] = sourceId, ["campaignId"] = campaignId }.ToJsonString());
 
         events.Received.Should().OnlyContain(message => message.Data["campaignId"]!.GetValue<string>() == campaignId);
-        events.Received.Where(message => message.Name == "source-changed")
-            .Select(message => message.Data["processing"]?["state"]?.GetValue<string>())
-            .Should().StartWith("queued", "the first event is the accepted paste");
     }
 
     [Fact]

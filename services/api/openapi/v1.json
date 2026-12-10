@@ -511,7 +511,7 @@
           "Sources"
         ],
         "summary": "Stream source changes",
-        "description": "Server-sent events for one campaign: `source-changed` carries a SourceDto and `source-removed` a SourceRemovedEventDto. A `: ping` comment is sent every 15 seconds. Events are not replayed: load the source list after every (re)connection.",
+        "description": "Server-sent events for one campaign: `source-changed` carries a SourceDto and `source-removed` a SourceRemovedEventDto. A `: ping` comment is sent periodically (15 s by default). Events are not replayed: load the source list after every (re)connection.",
         "operationId": "StreamSourceEvents",
         "parameters": [
           {

@@ -30,7 +30,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",
                 lease_expires_at AS "LeaseExpiresAt",
-                (SELECT source_id FROM source_versions WHERE source_versions.id = source_version_id) AS "SourceId"
+                (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken);
 
         var job = claimed.Count == 0
@@ -52,7 +52,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 updated_at = {now}
             WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
             RETURNING campaign_id AS "CampaignId",
-                (SELECT source_id FROM source_versions WHERE source_versions.id = source_version_id) AS "SourceId"
+                (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken))
         .Select(row => new SourceKey(row.CampaignId, row.SourceId))
         .ToList();
