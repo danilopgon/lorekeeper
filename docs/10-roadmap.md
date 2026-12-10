@@ -60,7 +60,7 @@ Found in the readiness audit of 2026-12-10 (epic #49). Each is delivered no late
 | `Contract` job made a required status check (maintainer change to repository rules) | Done 2026-12-10 |
 | Playwright screenshots attached to UI PRs and automated accessibility checks on critical flows | 04A part 5 |
 | Eval harness: `tests/evals/` fixtures with expected sources, a repository runner and a CI job | 04A part 6 (fixtures), 05A (runner and lexical gate) |
-| pgvector-enabled PostgreSQL image in Testcontainers and CI | 05B |
+| pgvector-enabled PostgreSQL image in Testcontainers and CI | Done 2026-12-10 |
 | Adversarial fixtures: prompt injection through notes, cross-campaign leakage, contradictions | 06 |
 | Live-model evaluation runnable on demand, separate from deterministic gates | 06 |
 
