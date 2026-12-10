@@ -67,6 +67,12 @@ jobs:
       - run: pnpm run e2e
         env:
           ConnectionStrings__Campaigns: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Database=lorekeeper;Username=lorekeeper;Password=lorekeeper_test_password
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 14
 
   contract:
     name: Contract

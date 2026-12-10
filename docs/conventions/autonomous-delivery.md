@@ -38,7 +38,7 @@ The agent continues with independent work while such a pull request waits.
 
 - Never weaken acceptance criteria, thresholds or gates to get a passing result.
 - Never claim that a check passed unless it ran; list skipped checks and their reason in the PR body.
-- Visible UI changes include screenshots in the PR and pass `frontend-design-review.md`.
+- Visible UI changes link the CI `playwright-report` artifact with screenshots and pass `frontend-design-review.md`.
 
 ## Progress, continuity and recovery
 
