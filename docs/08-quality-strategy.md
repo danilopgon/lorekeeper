@@ -24,7 +24,7 @@ Test behaviour at the cheapest layer that provides confidence. Most tests live b
 - Tailwind from block 00, aligned to the durable tokens and visual direction in `DESIGN.md`.
 - Vitest as the test runner.
 - Angular Testing Library for behaviour-first component tests.
-- Playwright for E2E and accessibility smoke checks.
+- Playwright for E2E, with axe WCAG 2.2 AA checks and screenshots on every reached state (`conventions/frontend-design-review.md`).
 - Angular ESLint, Prettier and TypeScript strict mode.
 - Avoid shallow tests coupled to component internals.
 
