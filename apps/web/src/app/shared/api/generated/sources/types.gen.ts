@@ -89,6 +89,11 @@ export type SourceProcessingDto = {
 
 export type SourceProcessingStateDto = 'queued' | 'processing' | 'failed';
 
+export type SourceRemovedEventDto = {
+    id: string;
+    campaignId: string;
+};
+
 export type FindContentMatchesData = {
     body?: null | ContentMatchesRequest;
     path: {
@@ -288,6 +293,37 @@ export type RetrySourceResponses = {
 };
 
 export type RetrySourceResponse = RetrySourceResponses[keyof RetrySourceResponses];
+
+export type StreamSourceEventsData = {
+    body?: never;
+    path: {
+        campaignId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/sources/events';
+};
+
+export type StreamSourceEventsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type StreamSourceEventsError = StreamSourceEventsErrors[keyof StreamSourceEventsErrors];
+
+export type StreamSourceEventsResponses = {
+    /**
+     * Server-sent events
+     */
+    200: SourceDto | SourceRemovedEventDto;
+};
+
+export type StreamSourceEventsResponse = StreamSourceEventsResponses[keyof StreamSourceEventsResponses];
 
 export type ListSourcesData = {
     body?: never;

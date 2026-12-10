@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.Modules.Sources.Domain.Chunking;
 using Api.SharedKernel;
@@ -5,7 +6,7 @@ using MediatR;
 
 namespace Api.Modules.Sources.Application.ProcessSourceVersion;
 
-public sealed class ProcessSourceVersionHandler(ISourceRepository sources, TimeProvider timeProvider)
+public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISourceEvents events, TimeProvider timeProvider)
     : IRequestHandler<ProcessSourceVersionCommand, Result<ProcessSourceVersionOutcome>>
 {
     public async Task<Result<ProcessSourceVersionOutcome>> Handle(ProcessSourceVersionCommand command, CancellationToken cancellationToken)
@@ -39,9 +40,13 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, TimeP
             sources.DeleteVersion(work.Source.CampaignId, superseded);
         }
 
-        return await sources.SaveChangesAsync(cancellationToken) == SourceSaveOutcome.Saved
-            ? ProcessSourceVersionOutcome.Published
-            : ProcessSourceVersionOutcome.Discarded;
+        if (await sources.SaveChangesAsync(cancellationToken) != SourceSaveOutcome.Saved)
+        {
+            return ProcessSourceVersionOutcome.Discarded;
+        }
+
+        events.Changed(new SourceKey(work.Source.CampaignId, work.Source.Id));
+        return ProcessSourceVersionOutcome.Published;
     }
 
     /// <summary>
@@ -54,7 +59,7 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, TimeP
 
 public sealed record ProcessSourceVersionCommand(ClaimedIngestionJob Job) : IRequest<Result<ProcessSourceVersionOutcome>>;
 
-public sealed record ClaimedIngestionJob(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt);
+public sealed record ClaimedIngestionJob(Guid JobId, Guid CampaignId, Guid SourceId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt);
 
 public enum ProcessSourceVersionOutcome
 {

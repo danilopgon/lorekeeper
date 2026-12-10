@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -8,6 +9,7 @@ public sealed class PasteSourceHandler(
     SourceLookup lookup,
     ISourceRepository sources,
     ISourceQueries sourceQueries,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<PasteSourceCommand, Result<SourceDto>>
 {
     public async Task<Result<SourceDto>> Handle(PasteSourceCommand command, CancellationToken cancellationToken)
@@ -31,6 +33,7 @@ public sealed class PasteSourceHandler(
         var version = SourceVersion.Create(source, text.Value, fileName: null, now);
         sources.Add(source, version, SourceIngestionJob.Create(version, now));
         await sources.SaveChangesAsync(cancellationToken);
+        events.Changed(new SourceKey(source.CampaignId, source.Id));
 
         var dto = await sourceQueries.GetAsync(source.CampaignId, source.Id, cancellationToken)
             ?? throw new InvalidOperationException("A pasted source must be readable after it is saved.");

@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using FluentValidation;
@@ -10,6 +11,7 @@ public sealed class UpdateSourceContentHandler(
     SourceLookup lookup,
     ISourceRepository sources,
     ISourceQueries sourceQueries,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<UpdateSourceContentCommand, Result<SourceContentUpdateDto>>
 {
     public const string ProcessingCode = "source_processing";
@@ -67,6 +69,7 @@ public sealed class UpdateSourceContentHandler(
         source.ReceiveContentUpdate(now);
         sources.AddVersion(version, SourceIngestionJob.Create(version, now));
         await sources.SaveChangesAsync(cancellationToken);
+        events.Changed(key.Value);
 
         return await RespondAsync(key.Value, queued: true, cancellationToken);
     }

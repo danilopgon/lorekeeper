@@ -256,7 +256,7 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
         await using (var claimScope = _api.Services.CreateAsyncScope())
         {
             var db = claimScope.ServiceProvider.GetRequiredService<SourcesDbContext>();
-            claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), 3, CancellationToken.None))!;
+            claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), 3, CancellationToken.None)).Job!;
         }
 
         using var removal = await _api.Client.DeleteAsync(SourceUrl(sourceId));
@@ -284,7 +284,7 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
         var sourceId = (await _api.PasteAsync(_campaignId, "Mirela", "Mirela guarda el puente."))["id"]!.GetValue<string>();
         await using var workerScope = _api.Services.CreateAsyncScope();
         var claimed = (await new IngestionJobQueue(workerScope.ServiceProvider.GetRequiredService<SourcesDbContext>())
-            .ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), 3, CancellationToken.None))!;
+            .ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), 3, CancellationToken.None)).Job!;
         var work = await workerScope.ServiceProvider.GetRequiredService<Api.Modules.Sources.Application.ISourceRepository>()
             .GetProcessingWorkAsync(claimed.CampaignId, claimed.JobId, CancellationToken.None);
         work.Should().NotBeNull("the worker now holds the source row lock");

@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using System.Text.Json.Serialization;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
@@ -11,6 +12,7 @@ public sealed class ImportSourcesHandler(
     SourceLookup lookup,
     ISourceRepository sources,
     ISourceQueries sourceQueries,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<ImportSourcesCommand, Result<ImportSourcesResultDto>>
 {
     public async Task<Result<ImportSourcesResultDto>> Handle(ImportSourcesCommand command, CancellationToken cancellationToken)
@@ -37,6 +39,10 @@ public sealed class ImportSourcesHandler(
         }
 
         await sources.SaveChangesAsync(cancellationToken);
+        foreach (var (_, _, outcome) in outcomes.Where(item => item.outcome.IsSuccess))
+        {
+            events.Changed(new SourceKey(outcome.Value.Source.CampaignId, outcome.Value.Source.Id));
+        }
 
         var items = new List<ImportItemDto>(outcomes.Count);
         foreach (var (file, index, outcome) in outcomes)

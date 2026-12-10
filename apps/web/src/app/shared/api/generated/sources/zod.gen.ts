@@ -107,6 +107,11 @@ export const zImportSourcesResultDto = z.object({
     items: z.array(zImportItemDto)
 });
 
+export const zSourceRemovedEventDto = z.object({
+    id: z.string(),
+    campaignId: z.string()
+});
+
 export const zFindContentMatchesBody = zContentMatchesRequest.nullable();
 
 export const zFindContentMatchesPath = z.object({
@@ -174,6 +179,18 @@ export const zRetrySourcePath = z.object({
  * Accepted
  */
 export const zRetrySourceResponse = zSourceDto;
+
+export const zStreamSourceEventsPath = z.object({
+    campaignId: z.string()
+});
+
+/**
+ * Server-sent events
+ */
+export const zStreamSourceEventsResponse = z.union([
+    zSourceDto,
+    zSourceRemovedEventDto
+]);
 
 export const zListSourcesPath = z.object({
     campaignId: z.string()

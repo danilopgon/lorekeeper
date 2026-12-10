@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -8,6 +9,7 @@ public sealed class RetrySourceHandler(
     SourceLookup lookup,
     ISourceRepository sources,
     ISourceQueries sourceQueries,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<RetrySourceCommand, Result<SourceDto>>
 {
     public const string RetryUnavailableCode = "source_retry_unavailable";
@@ -34,6 +36,7 @@ public sealed class RetrySourceHandler(
 
         failedJob.Requeue(timeProvider.GetUtcNow());
         await sources.SaveChangesAsync(cancellationToken);
+        events.Changed(key.Value);
 
         return await sourceQueries.ReadBackAsync(key.Value, cancellationToken);
     }

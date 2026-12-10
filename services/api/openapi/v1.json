@@ -505,6 +505,65 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/sources/events": {
+      "get": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Stream source changes",
+        "description": "Server-sent events for one campaign: `source-changed` carries a SourceDto and `source-removed` a SourceRemovedEventDto. A `: ping` comment is sent every 15 seconds. Events are not replayed: load the source list after every (re)connection.",
+        "operationId": "StreamSourceEvents",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SourceDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SourceRemovedEventDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns/{campaignId}/sources": {
       "get": {
         "tags": [
@@ -1220,6 +1279,21 @@
           "processing",
           "failed"
         ]
+      },
+      "SourceRemovedEventDto": {
+        "required": [
+          "id",
+          "campaignId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "campaignId": {
+            "type": "string"
+          }
+        }
       }
     }
   },

@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -8,6 +9,7 @@ namespace Api.Modules.Sources.Application.RemoveSource;
 public sealed class RemoveSourceHandler(
     SourceLookup lookup,
     ISourceRepository sources,
+    ISourceEvents events,
     TimeProvider timeProvider) : IRequestHandler<RemoveSourceCommand, Result<Unit>>
 {
     public async Task<Result<Unit>> Handle(RemoveSourceCommand command, CancellationToken cancellationToken)
@@ -28,6 +30,7 @@ public sealed class RemoveSourceHandler(
         source.Remove(timeProvider.GetUtcNow());
         sources.DeleteAllVersions(source);
         await sources.SaveChangesAsync(cancellationToken);
+        events.Removed(key.Value);
 
         return Unit.Value;
     }

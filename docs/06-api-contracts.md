@@ -281,7 +281,7 @@ Removes the source (`03`: removal wins over processing). `204`. Errors: `400 sou
 | `source-changed` | `SourceDto` |
 | `source-removed` | `{ "id": "opaque-id", "campaignId": "opaque-id" }` |
 
-A comment line (`: ping`) is sent every 15 seconds to keep idle connections open.
+A comment line (`: ping`) is sent every 15 seconds to keep idle connections open. The server closes the stream of a client that falls more than 256 events behind; the client reconnects and loads `GET /sources` again, as after any reconnection. Each `source-changed` carries the source's state when the event is written, so a burst of changes may arrive as fewer events; a source removed in the meantime arrives as `source-removed`.
 
 ### Inspect
 
