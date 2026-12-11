@@ -141,6 +141,17 @@ public sealed class OpenAiCompatibleProviderTests
     }
 
     [Fact]
+    public async Task ADisposedTransportIsAFaultNotAnInvalidResponse()
+    {
+        var provider = new StubProvider(_ => throw new ObjectDisposedException("transport"));
+        var generator = OpenAiCompatibleProvider.CreateEmbeddingGenerator(Options(maxRetries: 0), transport: provider.Client);
+
+        var call = () => generator.GenerateAsync(["texto"], CancellationToken.None);
+
+        await call.Should().ThrowAsync<ObjectDisposedException>();
+    }
+
+    [Fact]
     public async Task TheCallersCancellationPropagates()
     {
         var provider = new StubProvider(_ => Embeddings([1, 0, 0, 0]), delay: TimeSpan.FromSeconds(5));
