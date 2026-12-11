@@ -24,7 +24,7 @@ export default defineConfig({
         // the same way locally and in CI (`05`, Vector retrieval).
         Ai__Endpoint: 'http://127.0.0.1:9/v1',
         Ai__MaxRetries: '0',
-        Sources__Ingestion__RetryBaseDelay: '00:00:00.200',
+        Sources__Ingestion__RetryBaseDelay: '00:00:00.500',
       },
     },
     {

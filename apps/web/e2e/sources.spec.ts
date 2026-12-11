@@ -18,8 +18,9 @@ test('pastes a note, follows it until available, edits it and removes it', async
   const row = page.getByRole('article', { name: 'Sesión 1' });
   await expect(row).toBeVisible();
   await expect(row.getByText('Disponible', { exact: true })).toBeVisible({ timeout: 15_000 });
+  // E2E has no AI provider, so the embedding failure can be announced right after Disponible.
   await expect(page.getByRole('status').filter({ hasText: '«Sesión 1»' })).toHaveText(
-    '«Sesión 1»: Disponible.',
+    /^«Sesión 1»: (Disponible|Se puede buscar por texto, pero el Chat aún no podrá usarla: .+)\.$/,
   );
   await expectAccessibleState(page, testInfo, 'available source');
 
@@ -62,6 +63,7 @@ test('keeps a source available when its embedding fails and offers to retry it',
   await page.getByLabel('Buscar en las notas').fill('');
 
   await row.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(failure).toBeHidden();
   await expect(failure).toBeVisible({ timeout: 20_000 });
 });
 
