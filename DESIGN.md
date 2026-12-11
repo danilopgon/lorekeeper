@@ -79,7 +79,7 @@ Reglas:
 
 | Pieza | Dónde | Contrato |
 | --- | --- | --- |
-| `action-primary` | `@utility` en `styles.css` | Acción principal de una región (`button`, o `a` solo si la acción navega a un flujo). Mono 600, versales, `tracking-action`, pimentón profundo con `on-accent`; hover tinta, active tinta secundaria; deshabilitado por tres canales (fondo, tinta, cursor) más el atributo `disabled`. Una sola por región. |
+| `action-primary` | `@utility` en `styles.css` | Acción principal de una región (`button`, o `a` solo si la acción navega a un flujo). Mono 600, versales, `tracking-action`, pimentón profundo con `on-accent`; hover tinta, active tinta secundaria; deshabilitado por tres canales (fondo, tinta, cursor) más el atributo `disabled`, o `aria-disabled="true"` cuando el botón puede tener el foco (envíos en curso), para no perderlo. Una sola por región. |
 | `action-link` | `@utility` | Navegación y acciones secundarias. Newsreader 600, pimentón profundo subrayado; hover tinta; `aria-current="page"` en tinta con subrayado grueso. Área táctil ampliada con `py-2` en las navegaciones. |
 | `field-input` | `@utility` | Borde `ink-tertiary` (≥ 3:1), fondo pergamino; `aria-invalid="true"` pasa el borde a pimentón profundo; el error es texto asociado con `aria-describedby`, nunca solo color. Etiqueta visible en Newsreader. |
 | `folio` | `@utility` | Línea de foliación: mono, versales, tracking ceremonial, pimentón profundo. Solo con un dato real ("3 campañas"); se omite si no lo hay. Sin separadores `·` ni `◆` de relleno. |
@@ -91,6 +91,7 @@ Reglas:
 | `app-page-header` | `shared/ui/page-header` | Cabecera de página en `codex-row`: en el margen, folio opcional con dato o contenido `[pageHeaderMargin]` (p. ej. fecha de creación); en la columna de lectura, único `h1` en Cinzel con `rule-double` y contenido proyectado (entradilla). |
 | Workspace | `campaign-workspace-shell` | El `h1` es la campaña con "Creada" + fecha mono en el margen; la navegación Chat / Fuentes (`aria-current`) y "Todas las campañas" forman la rúbrica de margen de la sección. Los estados (cargando, enlace no válido, no encontrada, error recuperable) sustituyen el `h1` por el estado y conservan el enlace a Campañas. |
 | Fila de fuente (`SourceStatusRow`) | `features/sources/ui/source-row` | Título (`h3`), estado en texto mono (Disponible en tinta, Error en pimentón profundo, En cola y Procesando en tinta secundaria), origen · categoría · estado de conocimiento · fecha de la última publicación. Una actualización pendiente o fallida va en su propia línea, aparte de la disponibilidad. Las acciones son `action-link`; editar, actualizar y quitar se abren en una zona hundida dentro de la fila y devuelven el foco a la acción que las abrió, o al título de la fila si esa acción ya no existe. Los cambios de estado se anuncian en una región `aria-live` educada. |
+| Importación (`IngestionDropzone`) | `features/sources/ui/file-import` | Zona de borde punteado con un `input type="file"` etiquetado y arrastrar y soltar como atajo. La revisión lista cada archivo en mono con formato, título editable, categoría, estado de conocimiento y destino; los archivos no válidos y los duplicados dicen por qué en texto. Una `action-primary` con el recuento («Importar 2 archivos») y un resumen final por archivo. |
 | Fechas | `formatCampaignDate` | Fecha corta en español y UTC (`29 oct 2026`) dentro de `<time datetime>`, en mono pimentón profundo. |
 
 ### Reglas de la marginalia
@@ -111,7 +112,7 @@ Reglas:
 
 ### Patrones futuros (documentados, no implementados)
 
-Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), `IngestionDropzone` (04A, parte 6), búsqueda (05A), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
+Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), búsqueda (05A), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
 
 #### A. Frontispicio
 

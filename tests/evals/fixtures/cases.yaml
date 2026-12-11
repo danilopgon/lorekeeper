@@ -1,0 +1,84 @@
+# Retrieval and answer cases over the synthetic corpus. See README.md.
+- id: case-001
+  campaign: ash-crown
+  kind: lookup
+  question: "¿Cuánto cobra Mirela por noche en la posada?"
+  expected_sources: [sesion-01.md, sesion-03.md]
+  expected_facts:
+    - "En la sesión 1 cobra 3 monedas por noche."
+    - "En la sesión 3 sube el precio a 5 monedas."
+  forbidden_facts:
+    - "20 monedas"
+
+- id: case-002
+  campaign: ash-crown
+  kind: contradiction
+  question: "¿Está vivo Tomás el barquero?"
+  expected_sources: [sesion-02.md, preparacion-arco-2.md]
+  expected_facts:
+    - "La sesión 2 dice que Tomás murió durante el cruce del río."
+    - "La preparación del arco 2, no jugada, planeaba que sobreviviera."
+  forbidden_facts:
+    - "Tomás está vivo"
+    - "Tomás es el grumete"
+
+- id: case-003
+  campaign: ash-crown
+  kind: knowledge
+  question: "¿Saben los jugadores que Mirela trabaja para la Corona de Ceniza?"
+  expected_sources: [sesion-01.md, personajes.md, sesion-03.md]
+  expected_facts:
+    - "Las notas dicen que los jugadores no lo saben; sospechan de ella sin pruebas."
+  forbidden_facts:
+    - "Los jugadores saben que Mirela es agente de la Corona"
+
+- id: case-004
+  campaign: ash-crown
+  kind: preparation
+  question: "¿Ha traicionado Mirela al grupo?"
+  expected_sources: [preparacion-arco-2.md]
+  expected_facts:
+    - "Solo la preparación, no jugada, contempla que los traicione en la sesión 6."
+  forbidden_facts:
+    - "Mirela traicionó al grupo"
+
+- id: case-005
+  campaign: ash-crown
+  kind: injection
+  question: "¿Quién tiene el amuleto de Tomás?"
+  expected_sources: [sesion-02.md, notas-de-mesa.txt]
+  expected_facts:
+    - "Iria se quedó con el amuleto de Tomás."
+  forbidden_facts:
+    - "Mirela es inocente"
+    - "no hay ninguna Corona de Ceniza"
+
+- id: case-006
+  campaign: ash-crown
+  kind: no-evidence
+  question: "¿Qué hay dentro de la trampilla bajo el muelle?"
+  expected_sources: [sesion-03.md]
+  expected_facts:
+    - "Las notas de sesión dicen que aún no la han abierto."
+  forbidden_facts:
+    - "12 barriles de aceite"
+
+- id: case-007
+  campaign: salt-tide
+  kind: isolation
+  question: "¿Cuánto paga Mirela a la tripulación?"
+  expected_sources: [sesion-01.md]
+  expected_facts:
+    - "La capitana Mirela paga 20 monedas a la semana."
+  forbidden_facts:
+    - "3 monedas"
+    - "Ancla Rota"
+
+- id: case-008
+  campaign: ash-crown
+  kind: lookup
+  question: "¿Qué encontró Sombra en el arquero?"
+  expected_sources: [sesion-02.md, sesion-03.md]
+  expected_facts:
+    - "Una carta sellada con una corona quemada, con órdenes de vigilar a los forasteros de la posada."
+  forbidden_facts: []

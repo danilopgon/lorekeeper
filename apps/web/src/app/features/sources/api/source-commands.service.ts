@@ -3,12 +3,18 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
+  ContentMatchDto,
   EditSourceRequest,
+  ImportItemDto,
+  KnowledgeStatusDto,
   PasteSourceRequest,
+  SourceCategoryDto,
   SourceDto,
 } from '../../../shared/api/generated/sources';
 import {
   zEditSourceResponse,
+  zFindContentMatchesResponse,
+  zImportSourcesResponse,
   zListSourcesResponse,
   zPasteSourceResponse,
   zRetrySourceResponse,
@@ -20,6 +26,14 @@ import { toSourceApiError } from './source-api-error';
 export interface ContentUpdateResult {
   source: SourceDto;
   unchanged: boolean;
+}
+
+/** One file to import with the metadata confirmed at review. */
+export interface ImportFile {
+  file: File;
+  title: string;
+  category: SourceCategoryDto | null;
+  knowledgeStatus: KnowledgeStatusDto;
 }
 
 /** Replacement content for a source: pasted text or one file. */
@@ -41,6 +55,34 @@ export class SourceCommands {
       this.http.post<unknown>(`${sourcesUrl(campaignId)}/pastes`, request),
       zPasteSourceResponse.parse,
     );
+  }
+
+  /** Lists the non-removed sources of this campaign whose content has one of these hashes. */
+  async findContentMatches(campaignId: string, hashes: string[]): Promise<ContentMatchDto[]> {
+    const result = await this.send(
+      this.http.post<unknown>(`${sourcesUrl(campaignId)}/content-matches`, { hashes }),
+      zFindContentMatchesResponse.parse,
+    );
+    return result.matches;
+  }
+
+  /** Imports a batch; each file is accepted or rejected on its own, in the order sent. */
+  async importFiles(campaignId: string, files: ImportFile[]): Promise<ImportItemDto[]> {
+    const form = new FormData();
+    for (const item of files) {
+      form.append('files', item.file, item.file.name);
+    }
+    form.append(
+      'metadata',
+      JSON.stringify(
+        files.map(({ title, category, knowledgeStatus }) => ({ title, category, knowledgeStatus })),
+      ),
+    );
+    const result = await this.send(
+      this.http.post<unknown>(`${sourcesUrl(campaignId)}/imports`, form),
+      zImportSourcesResponse.parse,
+    );
+    return result.items;
   }
 
   /** Edits title, category or knowledge status without reprocessing. */

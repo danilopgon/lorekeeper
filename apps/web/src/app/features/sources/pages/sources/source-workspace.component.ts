@@ -14,17 +14,19 @@ import { sourceErrorMessage, SourceField, toSourceApiError } from '../../api/sou
 import { SourceCommands } from '../../api/source-commands.service';
 import { categoryOptions, knowledgeStatusOptions } from '../../models/source-status';
 import { SourceListStore } from '../../state/source-list.store';
+import { FileImportComponent } from '../../ui/file-import/file-import.component';
 import { SourceRowComponent } from '../../ui/source-row/source-row.component';
 
-/** Sources section of one campaign: add pasted text and follow every source's state live. */
+/** Sources section of one campaign: import files or pasted text and follow every source live. */
 @Component({
-  imports: [FormsModule, SourceRowComponent],
+  imports: [FileImportComponent, FormsModule, SourceRowComponent],
   providers: [SourceListStore],
   selector: 'app-source-workspace',
   templateUrl: './source-workspace.component.html',
 })
 export class SourceWorkspaceComponent {
   readonly campaignId = input.required<string>();
+  readonly campaignName = input.required<string>();
 
   protected readonly store = inject(SourceListStore);
   private readonly commands = inject(SourceCommands);
@@ -36,7 +38,8 @@ export class SourceWorkspaceComponent {
   protected category: SourceCategoryDto | '' = '';
   protected knowledgeStatus: KnowledgeStatusDto = 'unknown';
   protected readonly adding = signal(false);
-  /** The paste form starts open for an empty campaign and then stays as the operator leaves it. */
+  /** File import starts open for an empty campaign and then stays as the operator leaves it. */
+  protected readonly importOpen = signal(false);
   protected readonly pasteOpen = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly fieldErrors = signal<Partial<Record<SourceField, string>>>({});
@@ -53,19 +56,24 @@ export class SourceWorkspaceComponent {
     effect(() => {
       const campaignId = this.campaignId();
       untracked(() => {
+        this.importOpen.set(false);
         this.pasteOpen.set(false);
         this.store.start(campaignId);
       });
     });
     effect(() => {
       if (this.store.loadState() === 'ready' && this.store.sources().length === 0) {
-        this.pasteOpen.set(true);
+        this.importOpen.set(true);
       }
     });
   }
 
   protected togglePaste(event: Event): void {
     this.pasteOpen.set((event.target as HTMLDetailsElement).open);
+  }
+
+  protected toggleImport(event: Event): void {
+    this.importOpen.set((event.target as HTMLDetailsElement).open);
   }
 
   /** Adds the pasted text as a new source of this campaign. */

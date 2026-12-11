@@ -1,0 +1,186 @@
+@switch (phase()) {
+  @case ('select') {
+    <div
+      class="border border-dashed p-5"
+      [class.border-pimenton]="dragging()"
+      [class.border-border-strong]="!dragging()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="dragging.set(false)"
+      (drop)="onDrop($event)"
+    >
+      <label for="import-files" class="mb-2 block text-lg">
+        Archivos .md, .markdown o .txt (hasta 50, 1 MiB cada uno)
+      </label>
+      <input
+        id="import-files"
+        type="file"
+        multiple
+        accept=".md,.markdown,.txt,text/markdown,text/plain"
+        [attr.aria-describedby]="selectionError() ? 'import-selection-error' : null"
+        (change)="onSelect($event)"
+      />
+      <p class="mt-2 text-ink-secondary">También puedes arrastrarlos aquí.</p>
+    </div>
+    @if (selectionError(); as message) {
+      <p id="import-selection-error" class="mt-3 font-semibold text-pimenton-deep" role="alert">
+        {{ message }}
+      </p>
+    }
+  }
+  @case ('reading') {
+    <p class="text-ink-secondary" role="status">Leyendo archivos…</p>
+  }
+  @default {
+    <p class="mb-4 text-ink-secondary">
+      Destino: <strong class="text-ink-primary">{{ campaignName() }}</strong>
+    </p>
+    @if (phase() === 'done') {
+      <p id="import-summary" class="mb-4 font-semibold" role="status" tabindex="-1">
+        {{ summary() }}
+      </p>
+    }
+    @if (matchesFailed() && phase() === 'review') {
+      <div class="mb-4" role="alert">
+        <p class="font-semibold text-pimenton-deep">
+          No se pudo comprobar si hay duplicados, así que ningún archivo está marcado. Vuelve a
+          comprobarlo o marca los que quieras importar.
+        </p>
+        <button
+          type="button"
+          class="action-link py-2"
+          [attr.aria-disabled]="rechecking() ? 'true' : null"
+          (click)="recheck()"
+        >
+          {{ rechecking() ? 'Comprobando…' : 'Volver a comprobar' }}
+        </button>
+      </div>
+    }
+    <ul class="m-0 list-none p-0" aria-label="Archivos seleccionados">
+      @for (row of rows(); track $index) {
+        <li class="border-b border-dotted border-border-strong py-4 first:pt-0 last:border-b-0">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+            <p class="font-mono text-sm wrap-break-word text-ink-primary">{{ row.file.name }}</p>
+            @if (row.review.valid) {
+              <p class="font-mono text-sm text-ink-secondary">
+                {{ row.review.format === 'markdown' ? 'Markdown' : 'Texto' }}
+              </p>
+            }
+          </div>
+          @if (!row.review.valid) {
+            <p class="mt-1 font-semibold text-pimenton-deep">
+              No se importará: {{ problemMessage(row.review.problem) }}
+            </p>
+          } @else if (phase() === 'done' && !row.outcome) {
+            <p class="mt-1 text-ink-secondary">{{ row.title }}: no incluida.</p>
+          } @else if (row.outcome; as outcome) {
+            <p
+              class="mt-1 font-semibold"
+              [class.text-ink-primary]="outcome.accepted"
+              [class.text-pimenton-deep]="!outcome.accepted"
+            >
+              {{ row.title }}: {{ outcome.message }}
+            </p>
+          } @else {
+            @if (row.duplicateOf.length > 0) {
+              <p [id]="'import-duplicate-' + $index" class="mt-1 font-semibold text-pimenton-deep">
+                Mismo contenido que «{{ row.duplicateOf.join('», «') }}» en esta campaña.
+              </p>
+            }
+            <div class="mt-3 grid gap-3 sm:grid-cols-3">
+              <div class="sm:col-span-3">
+                <label [for]="'import-title-' + $index" class="mb-1 block">Título</label>
+                <input
+                  type="text"
+                  class="field-input w-full"
+                  [id]="'import-title-' + $index"
+                  [name]="'title' + $index"
+                  [(ngModel)]="row.title"
+                  [attr.aria-invalid]="row.titleError ? 'true' : null"
+                  [attr.aria-describedby]="row.titleError ? 'import-title-error-' + $index : null"
+                />
+                @if (row.titleError; as message) {
+                  <p
+                    [id]="'import-title-error-' + $index"
+                    class="mt-1 font-semibold text-pimenton-deep"
+                  >
+                    {{ message }}
+                  </p>
+                }
+              </div>
+              <div>
+                <label [for]="'import-category-' + $index" class="mb-1 block">Categoría</label>
+                <select
+                  class="field-input w-full"
+                  [id]="'import-category-' + $index"
+                  [name]="'category' + $index"
+                  [(ngModel)]="row.category"
+                >
+                  <option value="">Sin categoría</option>
+                  @for (option of categoryOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label [for]="'import-knowledge-' + $index" class="mb-1 block"
+                  >Estado de conocimiento</label
+                >
+                <select
+                  class="field-input w-full"
+                  [id]="'import-knowledge-' + $index"
+                  [name]="'knowledge' + $index"
+                  [(ngModel)]="row.knowledgeStatus"
+                >
+                  @for (option of knowledgeStatusOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+              <label class="flex items-center gap-2 self-end py-3">
+                <input
+                  type="checkbox"
+                  [id]="'import-include-' + $index"
+                  [name]="'include' + $index"
+                  [(ngModel)]="row.include"
+                  [attr.aria-describedby]="
+                    row.duplicateOf.length > 0 ? 'import-duplicate-' + $index : null
+                  "
+                  (ngModelChange)="countIncluded()"
+                />
+                {{ row.duplicateOf.length > 0 ? 'Importar de todos modos' : 'Importar' }}
+              </label>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (importError(); as message) {
+      <p class="mt-4 font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+    }
+    <div class="mt-5 flex flex-wrap items-center gap-6">
+      @if (phase() === 'done') {
+        <button type="button" class="action-link py-2 text-lg" (click)="reset()">
+          Importar más archivos
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="action-primary"
+          [attr.aria-disabled]="phase() === 'importing' || includedCount() === 0 ? 'true' : null"
+          (click)="confirm()"
+        >
+          {{
+            phase() === 'importing'
+              ? 'Importando…'
+              : includedCount() === 1
+                ? 'Importar 1 archivo'
+                : 'Importar ' + includedCount() + ' archivos'
+          }}
+        </button>
+        @if (phase() !== 'importing') {
+          <button type="button" class="action-link py-2" (click)="reset()">Cancelar</button>
+        }
+      }
+    </div>
+  }
+}
