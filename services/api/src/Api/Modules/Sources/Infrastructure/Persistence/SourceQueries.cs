@@ -79,14 +79,14 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
     {
         var vector = new Vector(question);
 
-        // The inner query orders by distance alone so the HNSW index can serve it; iterative scans keep filling the limit
-        // when the campaign and published-version filters reject candidates (`05`, Vector retrieval).
+        // `nearest` orders by distance alone so the HNSW index can serve it; iterative scans keep filling the limit when
+        // the campaign and published-version filters reject candidates. The index returns an arbitrary subset of chunks
+        // tied at the last distance, so `tied` adds every chunk at that distance before the tie-breakers pick the final
+        // rows (`05`, Vector retrieval).
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
-                SELECT nearest."ChunkId", nearest."SourceId", nearest."SourceTitle", nearest."HeadingPath",
-                       nearest."StartLine", nearest."EndLine", nearest."Text"
-                FROM (
+                WITH candidates AS NOT MATERIALIZED (
                     SELECT c.id AS "ChunkId", s.id AS "SourceId", s.title AS "SourceTitle", c.heading_path AS "HeadingPath",
                            c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text",
                            e.embedding <=> {vector} AS distance, s.created_at, c.ordinal
@@ -95,10 +95,18 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                     JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
                     WHERE e.campaign_id = {campaignId} AND c.campaign_id = {campaignId} AND s.campaign_id = {campaignId}
                       AND e.model = {model} AND s.removed_at IS NULL
-                    ORDER BY e.embedding <=> {vector}
-                    LIMIT {limit}
-                ) nearest
-                ORDER BY nearest.distance, nearest.created_at DESC, nearest."SourceId", nearest.ordinal
+                ),
+                nearest AS MATERIALIZED (
+                    SELECT * FROM candidates ORDER BY distance LIMIT {limit}
+                ),
+                tied AS (
+                    SELECT * FROM candidates WHERE distance = (SELECT max(distance) FROM nearest)
+                )
+                SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceTitle", chosen."HeadingPath",
+                       chosen."StartLine", chosen."EndLine", chosen."Text"
+                FROM (SELECT * FROM nearest UNION SELECT * FROM tied) chosen
+                ORDER BY chosen.distance, chosen.created_at DESC, chosen."SourceId", chosen.ordinal
+                LIMIT {limit}
                 """)
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

@@ -4,12 +4,12 @@ public sealed record IngestionRetryPolicy(int MaxAttempts, TimeSpan BaseDelay)
 {
     public static IngestionRetryPolicy Default { get; } = new(3, TimeSpan.FromSeconds(2));
 
-    public IngestionFailureOutcome AfterTransientFailure(int attempts, DateTimeOffset now, IngestionJobKind kind = IngestionJobKind.Process) =>
+    public IngestionFailureOutcome AfterTransientFailure(int attempts, DateTimeOffset now, IngestionJobKind kind) =>
         attempts >= MaxAttempts
             ? IngestionFailureOutcome.Fail(SourceIngestionJob.UnavailableCodeFor(kind))
             : IngestionFailureOutcome.Retry(now + BaseDelay * Math.Pow(2, attempts - 1));
 
-    public static IngestionFailureOutcome AfterUnexpectedFailure(IngestionJobKind kind = IngestionJobKind.Process) =>
+    public static IngestionFailureOutcome AfterUnexpectedFailure(IngestionJobKind kind) =>
         IngestionFailureOutcome.Fail(SourceIngestionJob.FailedCodeFor(kind));
 }
 

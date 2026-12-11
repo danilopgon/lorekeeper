@@ -113,6 +113,43 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ADueProcessingJobIsClaimedBeforeAnEarlierEmbeddingJob()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+        await _api.PasteAsync(campaignId, "Uno", "uno");
+        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        var second = (await _api.PasteAsync(campaignId, "Dos", "dos"))["id"]!.GetValue<string>();
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE source_ingestion_jobs SET next_attempt_at = now() - interval '1 minute' WHERE kind = 'embed'");
+
+        var claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+
+        claimed!.Kind.Should().Be(IngestionJobKind.Process);
+        claimed.SourceId.Should().Be(Guid.Parse(second));
+    }
+
+    [Fact]
+    public async Task AnEmbeddingWhoseLastAttemptCrashedFailsAsEmbeddingUnavailable()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+        await _api.PasteAsync(campaignId, "Uno", "uno");
+        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        await using var scope = _api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE source_ingestion_jobs SET state = 'processing', attempts = 3, lease_expires_at = now() - interval '1 second' WHERE kind = 'embed'");
+
+        var claim = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
+
+        claim.Job.Should().BeNull();
+        var embedding = await db.Jobs.AsNoTracking().SingleAsync(job => job.Kind == IngestionJobKind.Embed);
+        embedding.State.Should().Be(IngestionJobState.Failed);
+        embedding.ErrorCode.Should().Be(SourceIngestionJob.EmbeddingUnavailableCode);
+    }
+
+    [Fact]
     public async Task AnExpiredLeaseIsReclaimedAndProcessed()
     {
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");

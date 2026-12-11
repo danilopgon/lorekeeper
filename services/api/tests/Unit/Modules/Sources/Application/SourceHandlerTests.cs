@@ -201,7 +201,7 @@ public sealed class SourceHandlerTests
     private async Task<ProcessSourceVersionOutcome> Process(SourceIngestionJob job, int claimedAttempt = 1, DateTimeOffset? claimedLease = null) =>
         (await new ProcessSourceVersionHandler(_repository, _events, _time)
             .Handle(
-                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, Guid.NewGuid(), job.SourceVersionId, claimedAttempt, claimedLease ?? Lease)),
+                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, Guid.NewGuid(), job.SourceVersionId, claimedAttempt, claimedLease ?? Lease, IngestionJobKind.Process)),
                 CancellationToken.None))
         .Value;
 

@@ -69,6 +69,22 @@ public sealed class SourceEmbeddingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Semantic_search_breaks_ties_at_the_limit_in_favour_of_newer_sources()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Copias");
+        const string copy = "El barquero cobra dos monedas.";
+        var sources = new List<string>();
+        for (var index = 1; index <= 6; index++)
+        {
+            sources.Add(await PublishEmbeddedAsync(campaignId, $"Copia {index}", copy));
+        }
+
+        var results = await SearchSemanticallyAsync(campaignId, copy, limit: 2);
+
+        results.Select(result => result.SourceId).Should().Equal(sources[5], sources[4]);
+    }
+
+    [Fact]
     public async Task Semantic_search_reads_only_vectors_of_the_configured_model()
     {
         var campaignId = await _api.CreateCampaignAsync("Modelos");

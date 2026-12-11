@@ -101,6 +101,9 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "source_chunk_embeddings");
 
+            // Without `kind`, a version may have one job again: keep its processing job.
+            migrationBuilder.Sql("DELETE FROM source_ingestion_jobs WHERE kind = 'embed';");
+
             migrationBuilder.DropIndex(
                 name: "IX_source_ingestion_jobs_source_version_id_kind",
                 table: "source_ingestion_jobs");

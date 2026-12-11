@@ -25,7 +25,8 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 FROM source_ingestion_jobs
                 WHERE (state = 'queued' AND next_attempt_at <= {now})
                    OR (state = 'processing' AND lease_expires_at < {now})
-                ORDER BY next_attempt_at
+                -- Processing jobs go first: a provider outage must never keep a new note from becoming available.
+                ORDER BY kind = 'embed', next_attempt_at
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",

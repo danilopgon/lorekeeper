@@ -61,7 +61,7 @@ public sealed record ClaimedIngestionJob(
     Guid SourceVersionId,
     int Attempts,
     DateTimeOffset LeaseExpiresAt,
-    IngestionJobKind Kind = IngestionJobKind.Process)
+    IngestionJobKind Kind)
 {
     /// <summary>
     /// A worker whose lease expired and was reclaimed must not touch the job's later attempt or its publication.

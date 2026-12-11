@@ -122,7 +122,7 @@ A job has a kind: `process` reads, chunks and publishes a pending version; `embe
 | `chunkId` | The chunk it belongs to, in the same campaign; deleted with the chunk. |
 | `model` | The configured embedding model that produced it (`05`, Vector retrieval). |
 | `dimensions` | The vector's length, 1,024 for `bge-m3`. |
-| `embedding` | The vector.
+| `embedding` | The vector. |
 
 ### Invariants
 

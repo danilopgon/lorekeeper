@@ -8,9 +8,9 @@ This document protects the current scope from attractive distractions.
 | --- | --- | --- | --- |
 | Codex Lithographica craft pass (#17): dithered imagery, restrained texture, optical refinement | Gives the product its intended visual finish | After the DS slices (#8) deliver fonts, tokens and primitives; maintainer-led | Decoration stays out of the accessibility tree and never obscures content or captures pointer input; ship exported assets, no runtime image tooling |
 | Future product components: `OracleVerdictCard`, `IngestionDropzone`, `SourceStatusRow`, `MarginaliaColumn`, session indicators, indexed-source counters, campaign filters, campaign artwork, archive actions | Patterns already sketched in design references | The block that owns the capability (04A Sources, 05A search, 06 Chat) | Do not render them as disabled placeholders before their capability exists |
+| Re-embed a campaign after an embedding-model change | Queries read only vectors of the configured model (`05`, Vector retrieval), so changing the model leaves sources without semantic search until they are embedded again | When the embedding model or its provider name changes | Re-embed from stored chunks without re-importing; never mix vectors of two models in one ranking |
 
 Deferred means **not part of the active roadmap**. Do not scaffold it. Optional engineering spikes (#19–#22) are positioned in the roadmap's non-blocking evaluations.
-| Re-embed a campaign after an embedding-model change | Queries read only vectors of the configured model (`05`, Vector retrieval), so changing the model leaves sources without semantic search until they are embedded again | When the embedding model or its provider name changes | Re-embed from stored chunks without re-importing; never mix vectors of two models in one ranking |
 
 ## Rejected ideas
 
