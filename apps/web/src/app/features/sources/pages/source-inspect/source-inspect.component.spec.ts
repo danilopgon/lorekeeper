@@ -57,6 +57,15 @@ describe('SourceInspectComponent', () => {
     expect(element('a').textContent).toContain('Volver a las fuentes');
   });
 
+  it('does not mark the same lines when the cited chunk was replaced by a new version', async () => {
+    show('3-4', null, 'c-old');
+    (await expectText()).flush(sourceText());
+    await settle();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('#inspect-fragment')).toBeNull();
+    expect(text()).toContain('La fuente ha cambiado desde la búsqueda');
+  });
+
   it('says when the source no longer exists or has nothing published', async () => {
     show('1-1', null);
     (await expectText()).flush(
@@ -95,8 +104,9 @@ describe('SourceInspectComponent', () => {
     expect(document.activeElement).toBe(element('#inspect-heading'));
   });
 
-  function show(lines: string | null, query: string | null): void {
+  function show(lines: string | null, query: string | null, chunk: string | null = 'c1'): void {
     fixture.componentRef.setInput('lines', lines);
+    fixture.componentRef.setInput('chunk', chunk);
     fixture.componentRef.setInput('query', query);
     fixture.detectChanges();
   }

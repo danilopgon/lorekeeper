@@ -41,7 +41,7 @@ describe('SourceSearchComponent', () => {
     const link = element<HTMLAnchorElement>('ol a');
     expect(link.textContent).toContain('Sesión 2');
     expect(link.getAttribute('href')).toBe(
-      `/campaigns/${campaignId}/sources/${result().sourceId}?lines=5-7&q=Mirela`,
+      `/campaigns/${campaignId}/sources/${result().sourceId}?lines=5-7&chunk=00000000-0000-0000-0000-000000000c01&q=Mirela`,
     );
     expect(text()).toContain('Sesión 2 › El río, líneas 5–7');
     expect(text()).toContain('Tomás cobra tres monedas.');

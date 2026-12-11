@@ -7,6 +7,7 @@ import {
   input,
   model,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -64,7 +65,9 @@ export class SourceSearchComponent {
         this.state.set({ kind: 'idle' });
         return;
       }
-      this.state.set({ kind: 'searching' });
+      if (untracked(this.state).kind !== 'searching') {
+        this.state.set({ kind: 'searching' });
+      }
       this.timer = setTimeout(() => void this.search(campaignId, query), searchDebounceMs);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
@@ -94,7 +97,11 @@ export class SourceSearchComponent {
   }
 
   protected inspectParams(result: SourceSearchResultDto): Record<string, string> {
-    return { lines: `${result.startLine}-${result.endLine}`, q: this.trimmed() };
+    return {
+      lines: `${result.startLine}-${result.endLine}`,
+      chunk: result.chunkId,
+      q: this.trimmed(),
+    };
   }
 
   private async search(campaignId: string, query: string): Promise<void> {

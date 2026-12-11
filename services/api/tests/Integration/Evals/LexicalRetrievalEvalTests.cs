@@ -64,6 +64,7 @@ public sealed class LexicalRetrievalEvalTests(ITestOutputHelper output) : IAsync
         var baselinePath = Path.Combine(evals, "baselines", "lexical.json");
         if (Environment.GetEnvironmentVariable(RecordVariable) == "1")
         {
+            Environment.GetEnvironmentVariable("CI").Should().NotBe("true", "the baseline is recorded locally, never by CI, so the gate cannot switch off silently");
             await File.WriteAllTextAsync(baselinePath, JsonSerializer.Serialize(run, BaselineJson) + "\n");
             return;
         }

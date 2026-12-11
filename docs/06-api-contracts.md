@@ -305,7 +305,7 @@ Lexical search over the published versions of the campaign's non-removed sources
 }
 ```
 
-Results are ordered by relevance. `startLine` and `endLine` are 1-based, inclusive and refer to the source's text as `GET /sources/{sourceId}/text` returns it. Errors: `400 source_search_query_invalid` (missing, blank or longer than 200 characters), `400 source_search_limit_invalid`.
+Results are ordered by relevance. A link to a fragment carries `chunkId`; chunk ids change on every published version, so a client can tell that a source changed since the search. `startLine` and `endLine` are 1-based, inclusive and refer to the source's text as `GET /sources/{sourceId}/text` returns it. Errors, after the campaign checks and in this order: `400 source_search_query_invalid` (missing, blank or longer than 200 characters), `400 source_search_limit_invalid`.
 
 ### `GET /sources/{sourceId}/text` (05A)
 

@@ -15,6 +15,7 @@ import { SourceInspectComponent } from './source-inspect.component';
           [campaignId]="campaign.id"
           [sourceId]="sourceId()"
           [lines]="lines()"
+          [chunk]="chunk()"
           [query]="query()"
         />
       </ng-template>
@@ -33,4 +34,5 @@ export class SourceInspectPage {
   protected readonly sourceId = computed(() => this.params().get('sourceId') ?? '');
   protected readonly lines = computed(() => this.queryParams().get('lines'));
   protected readonly query = computed(() => this.queryParams().get('q'));
+  protected readonly chunk = computed(() => this.queryParams().get('chunk'));
 }

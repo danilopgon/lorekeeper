@@ -24,8 +24,14 @@ public sealed class GetSourceTextHandler(SourceLookup lookup, ISourceQueries sou
             return SourceIdParser.NotFound;
         }
 
-        return await sources.GetPublishedTextAsync(key.Value.CampaignId, key.Value.SourceId, cancellationToken) is { } text
-            ? new SourceTextDto(source, text.Text, text.Chunks)
+        if (await sources.GetPublishedTextAsync(key.Value.CampaignId, key.Value.SourceId, cancellationToken) is { } text)
+        {
+            return new SourceTextDto(source, text.Text, text.Chunks);
+        }
+
+        // A removal that commits between the two reads is not found, not unpublished.
+        return await sources.GetAsync(key.Value.CampaignId, key.Value.SourceId, cancellationToken) is null
+            ? SourceIdParser.NotFound
             : Unpublished;
     }
 }

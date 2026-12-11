@@ -33,6 +33,8 @@ export class SourceInspectComponent {
   readonly sourceId = input.required<string>();
   /** `start-end` from the search result, 1-based and inclusive. */
   readonly lines = input<string | null>(null);
+  /** The search result's chunk; chunk ids change on every publish, so a stale link marks nothing. */
+  readonly chunk = input<string | null>(null);
   /** The search that led here, to return to its results. */
   readonly query = input<string | null>(null);
 
@@ -46,8 +48,8 @@ export class SourceInspectComponent {
     return state.kind === 'ready' ? splitLines(state.text.text) : [];
   });
   /**
-   * The marked range, only while it is still one of the source's fragments: after an update the
-   * same numbers may point at other text, and marking them would cite the wrong lines.
+   * The marked range, only while the linked chunk is still part of the published version: after an
+   * update the same line numbers may hold other text, and marking them would cite the wrong lines.
    */
   protected readonly marked = computed<LineRange | undefined>(() => {
     const state = this.state();
@@ -55,8 +57,12 @@ export class SourceInspectComponent {
     if (state.kind !== 'ready' || !range) {
       return undefined;
     }
+    const chunkId = this.chunk();
     return state.text.chunks.some(
-      (chunk) => chunk.startLine === range.start && chunk.endLine === range.end,
+      (chunk) =>
+        (chunkId === null || chunk.id === chunkId) &&
+        chunk.startLine === range.start &&
+        chunk.endLine === range.end,
     )
       ? range
       : undefined;
