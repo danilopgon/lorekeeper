@@ -152,6 +152,7 @@ Before any Internet exposure:
 - validate the Access token in the API and close platform URLs to prevent direct-origin bypass;
 - verify an allowed email can use the complete flow;
 - verify a non-allowed email, direct API call and direct-origin request are denied;
-- record host, network/origin restrictions, secrets handling, storage/backups and smoke evidence here.
+- record host, network/origin restrictions, secrets handling, storage/backups and smoke evidence here;
+- pass the pre-exposure [OWASP security review](08-quality-strategy.md#owasp-security-review) with no open critical or high finding.
 
 Until that evidence exists, keep the deployment local-only. This deployment gate does not block local product development.

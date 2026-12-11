@@ -25,7 +25,7 @@ Selecting the mechanism does **not** unblock Internet exposure. The gate is sati
 
 Do not add application accounts, roles or campaign ownership merely to satisfy this gate. Cloudflare identity controls who may reach Lorekeeper; it is not a product authorization model.
 
-Until the configuration and smoke evidence exist, remote exposure is **Blocked**, regardless of roadmap progress. This does not block local ingestion/retrieval work. Public anonymous access to real campaign data is not an acceptable interim deployment.
+Until the configuration and smoke evidence exist and the pre-exposure [OWASP security review](08-quality-strategy.md#owasp-security-review) has no open critical or high finding, remote exposure is **Blocked**, regardless of roadmap progress. This does not block local ingestion/retrieval work. Public anonymous access to real campaign data is not an acceptable interim deployment.
 
 ## Private data in ingestion and evaluation
 

@@ -52,4 +52,4 @@ export class CampaignSelectionPage {
 - Feature queries and commands build URLs from `environment.apiBaseUrl`.
 - The default value is an empty string, so production assumes the API is available under the same origin unless a deployment-specific build replaces it.
 - Local development keeps `apiBaseUrl` empty and uses the Angular dev-server proxy (`proxy.conf.json`) for `/api` requests.
-- Internet-facing deployment is blocked until the deployment slice chooses and verifies the API origin, CORS policy, private-access/authentication boundary, and OWASP-aligned hardening. Do not weaken CORS or expose the API publicly as a convenience for frontend wiring.
+- Internet-facing deployment is blocked until the deployment slice chooses and verifies the API origin, CORS policy, private-access/authentication boundary, and OWASP-aligned hardening, and the pre-exposure [OWASP security review](../08-quality-strategy.md#owasp-security-review) has no open critical or high finding. Do not weaken CORS or expose the API publicly as a convenience for frontend wiring.
