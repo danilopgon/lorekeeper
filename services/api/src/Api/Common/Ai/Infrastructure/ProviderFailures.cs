@@ -19,6 +19,8 @@ internal static class ProviderFailures
         ClientResultException { Status: 408 or 429 or >= 500 } => AiErrors.Unavailable,
         ClientResultException => AiErrors.Rejected,
         HttpRequestException or IOException => AiErrors.Unavailable,
+        // A disposed client or transport is our fault, not the provider's: let it crash rather than blame the response.
+        ObjectDisposedException => null,
         // What the OpenAI client throws while reading a successful response whose body breaks the API's shape.
         JsonException or FormatException or InvalidOperationException or ArgumentOutOfRangeException or KeyNotFoundException
             => AiErrors.InvalidResponse,
