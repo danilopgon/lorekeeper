@@ -1,0 +1,152 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { SourceDto } from '../../../shared/api/generated/sources';
+import { SourceCommands } from '../api/source-commands.service';
+import {
+  connectSourceEvents,
+  SOURCE_EVENT_SOURCE_FACTORY,
+  SourceStreamMessage,
+} from '../api/source-events';
+import { describeSourceStatus } from '../models/source-status';
+
+/**
+ * The live source list of one campaign: loaded over HTTP, kept current by source events and
+ * reloaded after every (re)connection. Provide it per page so it ends with the page.
+ */
+@Injectable()
+export class SourceListStore {
+  private readonly commands = inject(SourceCommands);
+  private readonly eventSourceFactory = inject(SOURCE_EVENT_SOURCE_FACTORY);
+
+  private campaignId: string | undefined;
+  private disconnect: (() => void) | undefined;
+  private loading = false;
+  private reloadAgain = false;
+  private readonly byId = signal<ReadonlyMap<string, SourceDto>>(new Map());
+
+  /** Sources, newest first. */
+  readonly sources = computed(() =>
+    [...this.byId().values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  );
+  readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');
+  readonly live = signal<'connecting' | 'live' | 'offline'>('connecting');
+  /** Latest progress change, for a polite live region. */
+  readonly announcement = signal('');
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.disconnect?.());
+  }
+
+  /** Loads the campaign's sources and follows their changes. */
+  start(campaignId: string): void {
+    this.disconnect?.();
+    this.campaignId = campaignId;
+    this.byId.set(new Map());
+    this.loadState.set('loading');
+    this.live.set('connecting');
+    void this.reload();
+    this.disconnect = connectSourceEvents(this.eventSourceFactory, campaignId, (message) =>
+      this.receive(message),
+    );
+  }
+
+  /** Reloads the list; a request made while one is running reloads once more afterwards. */
+  async reload(): Promise<void> {
+    const campaignId = this.campaignId;
+    if (!campaignId) {
+      return;
+    }
+    if (this.loading) {
+      this.reloadAgain = true;
+      return;
+    }
+
+    this.loading = true;
+    try {
+      const sources = await this.commands.list(campaignId);
+      if (campaignId === this.campaignId) {
+        this.byId.set(new Map(sources.map((source) => [source.id, source])));
+        this.loadState.set('ready');
+      }
+    } catch {
+      if (campaignId === this.campaignId && this.loadState() !== 'ready') {
+        this.loadState.set('error');
+      }
+    } finally {
+      this.loading = false;
+    }
+
+    if (this.reloadAgain) {
+      this.reloadAgain = false;
+      await this.reload();
+    }
+  }
+
+  /** Records a source returned by a command, so the row updates before its event arrives. */
+  upsert(source: SourceDto): void {
+    if (source.campaignId !== this.campaignId) {
+      return;
+    }
+    const previous = this.byId().get(source.id);
+    this.byId.update((current) => new Map(current).set(source.id, source));
+    this.announceChange(previous, source);
+  }
+
+  /** Drops a removed source from the list. */
+  delete(sourceId: string): void {
+    const removed = this.byId().get(sourceId);
+    if (!removed) {
+      return;
+    }
+    this.byId.update((current) => {
+      const next = new Map(current);
+      next.delete(sourceId);
+      return next;
+    });
+    this.announcement.set(`«${removed.title}» quitada.`);
+  }
+
+  private receive(message: SourceStreamMessage): void {
+    switch (message.kind) {
+      case 'opened':
+        this.live.set('live');
+        void this.reload();
+        return;
+      case 'disconnected':
+        this.live.set('offline');
+        return;
+      case 'changed':
+        if (message.source.campaignId !== this.campaignId) {
+          return;
+        }
+        if (this.loading) {
+          this.reloadAgain = true;
+          return;
+        }
+        this.upsert(message.source);
+        return;
+      case 'removed':
+        if (message.campaignId !== this.campaignId) {
+          return;
+        }
+        if (this.loading) {
+          this.reloadAgain = true;
+          return;
+        }
+        this.delete(message.id);
+        return;
+    }
+  }
+
+  private announceChange(previous: SourceDto | undefined, next: SourceDto): void {
+    const before = previous ? describeSourceStatus(previous) : undefined;
+    const after = describeSourceStatus(next);
+    const changed =
+      before?.label !== after.label ||
+      before.pendingUpdate !== after.pendingUpdate ||
+      before.error !== after.error;
+    if (changed) {
+      const detail = after.pendingUpdate ?? after.label;
+      this.announcement.set(`«${next.title}»: ${detail}.`);
+    }
+  }
+}
