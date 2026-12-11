@@ -19,10 +19,16 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `ConnectionStrings__Campaigns` | API, migrations | PostgreSQL connection string |
+| `Ai__Endpoint` | API | OpenAI-compatible base URL ending in `/v1`; default `http://localhost:11434/v1` (Ollama) |
+| `Ai__ApiKey` | API | Provider API key; unset locally, never committed |
+| `Ai__EmbeddingModel` / `Ai__EmbeddingDimensions` | API | Default `bge-m3` / `1024` (ADR-013) |
+| `Ai__ChatModel` | API | Default: the development model recorded in `05` |
+| `Ai__EmbeddingTimeout` / `Ai__ChatTimeout` | API | Per-attempt timeouts; defaults `00:00:30` / `00:02:00` |
+| `Ai__MaxRetries` | API | Retries after the first attempt for transient failures; default `2` |
 
 Each block that adds a variable records it here.
 
-Block 03 adds the AI provider settings (`05`). Exact names are fixed in that block; they cover the OpenAI-compatible endpoint (locally Ollama at `http://localhost:11434/v1`), an optional API key, the embedding model and the chat model. The API key is never committed.
+Block 03 added the `Ai__*` settings (`05`). Defaults for local development live in `services/api/src/Api/appsettings.json`; the API validates their shape at startup and never contacts the provider until a call needs it, so it starts without Ollama. The API key is never committed.
 
 Local AI development needs a native Ollama installation, started outside Aspire. Block 04A adds no new variable; its limits are code-level settings documented in `06`.
 

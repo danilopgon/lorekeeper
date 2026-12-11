@@ -1,0 +1,20 @@
+using System.ClientModel;
+using Api.SharedKernel;
+
+namespace Api.Common.Ai.Infrastructure;
+
+/// <summary>Turns what the OpenAI client throws, after its own retries, into a port error.</summary>
+internal static class ProviderFailures
+{
+    /// <summary>The error for <paramref name="exception"/>, or null when it is not a provider failure and must propagate.</summary>
+    public static Error? Classify(Exception exception, CancellationToken callerToken) => exception switch
+    {
+        OperationCanceledException when callerToken.IsCancellationRequested => null,
+        OperationCanceledException => AiErrors.Unavailable, // the attempt's network timeout
+        ClientResultException { Status: 0 } => AiErrors.Unavailable, // no HTTP response at all
+        ClientResultException { Status: 408 or 429 or >= 500 } => AiErrors.Unavailable,
+        ClientResultException => AiErrors.Rejected,
+        HttpRequestException or IOException => AiErrors.Unavailable,
+        _ => null
+    };
+}
