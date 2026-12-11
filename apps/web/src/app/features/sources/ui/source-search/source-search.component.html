@@ -1,0 +1,75 @@
+<form role="search" class="mt-6" (submit)="$event.preventDefault()">
+  <label for="source-search" class="mb-2 block text-lg">Buscar en las notas</label>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <input
+      id="source-search"
+      name="q"
+      type="text"
+      enterkeyhint="search"
+      class="field-input min-w-0 flex-1"
+      autocomplete="off"
+      [maxlength]="maxQueryLength"
+      [(ngModel)]="query"
+      aria-describedby="source-search-hint"
+    />
+    @if (trimmed() !== '') {
+      <button type="button" class="action-link py-2" (click)="clear()">Borrar búsqueda</button>
+    }
+  </div>
+  <p id="source-search-hint" class="mt-1 text-ink-secondary">
+    Busca palabras en las versiones disponibles de esta campaña, sin acentos ni plurales.
+  </p>
+</form>
+
+<p class="sr-only" aria-live="polite" role="status">{{ announcement() }}</p>
+
+@switch (state().kind) {
+  @case ('searching') {
+    <p class="mt-8 text-ink-secondary" role="status">Buscando…</p>
+  }
+  @case ('error') {
+    @if (state(); as current) {
+      @if (current.kind === 'error') {
+        <div class="mt-8" role="alert">
+          <p class="font-semibold text-pimenton-deep">{{ current.message }}</p>
+          <button type="button" class="action-link py-2" (click)="retry()">Volver a buscar</button>
+        </div>
+      }
+    }
+  }
+  @case ('results') {
+    @if (state(); as current) {
+      @if (current.kind === 'results') {
+        @if (current.results.length === 0) {
+          <p class="mt-8 text-ink-secondary">
+            Ningún fragmento coincide con «{{ current.query }}». Prueba otras palabras o borra la
+            búsqueda para volver a la lista.
+          </p>
+        } @else {
+          <ol class="m-0 mt-8 list-none p-0" aria-label="Fragmentos encontrados">
+            @for (result of current.results; track result.chunkId) {
+              <li
+                class="border-b border-dotted border-border-strong py-5 first:pt-0 last:border-b-0"
+              >
+                <h3 class="text-xl">
+                  <a
+                    class="action-link"
+                    [routerLink]="['/campaigns', campaignId(), 'sources', result.sourceId]"
+                    [queryParams]="inspectParams(result)"
+                    >{{ result.sourceTitle }}</a
+                  >
+                </h3>
+                <p class="folio mt-1">{{ locator(result) }}</p>
+                <p
+                  class="mt-2 line-clamp-4 font-serif whitespace-pre-line text-ink-secondary italic"
+                >
+                  {{ result.text }}
+                </p>
+              </li>
+            }
+          </ol>
+        }
+      }
+    }
+  }
+}

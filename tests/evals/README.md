@@ -6,9 +6,11 @@ Synthetic campaign notes and retrieval cases for the evaluation layers in `docs/
 fixtures/
 ├── corpus/<campaign>/   # notes imported as sources of one campaign each
 └── cases.yaml           # questions with the sources and facts they need
+baselines/
+└── lexical.json         # recorded lexical retrieval scores
 ```
 
 - Each folder under `corpus/` is one campaign. A source is identified by its path relative to its campaign folder (`sesion-02.md`), because database IDs are assigned on import.
 - The notes imitate real mess on purpose: abbreviations, broken Markdown, preparation mixed with recaps, NPC names shared across campaigns, a contradiction and a note that tries to give instructions.
 - `cases.yaml` follows the case shape in `05`, plus `campaign` and `kind`. `expected_sources` must all be retrieved; sources from another campaign must never be. A `no-evidence` case expects an answer that says the notes do not settle the question; its `expected_sources` are the notes that show the gap, and its `forbidden_facts` are what an answer must not invent or take from unplayed preparation.
-- The runner that imports this corpus and scores retrieval arrives with block 05A.
+- `baselines/lexical.json` is the lexical retrieval baseline recorded by `LexicalRetrievalEvalTests` (backend integration tests). It imports each campaign folder, asks every case through `GET /sources/search` with K = 10 and scores Recall@K and MRR by source. The test fails when either falls below the baseline or when a result belongs to another campaign. Run `dotnet test services/api/tests/Integration --filter LexicalRetrievalEvalTests`; set `LOREKEEPER_EVAL_RECORD=1` to rewrite the baseline after an intended change, and say why in the pull request.

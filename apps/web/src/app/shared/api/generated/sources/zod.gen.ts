@@ -112,6 +112,45 @@ export const zSourceRemovedEventDto = z.object({
     campaignId: z.string()
 });
 
+export const zSourceSearchResultDto = z.object({
+    sourceId: z.string(),
+    sourceTitle: z.string(),
+    chunkId: z.string(),
+    headingPath: z.array(z.string()),
+    startLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    endLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    text: z.string()
+});
+
+export const zSourceSearchDto = z.object({
+    results: z.array(zSourceSearchResultDto)
+});
+
+export const zSourceTextChunkDto = z.object({
+    id: z.string(),
+    headingPath: z.array(z.string()),
+    startLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    endLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ])
+});
+
+export const zSourceTextDto = z.object({
+    source: zSourceDto,
+    text: z.string(),
+    chunks: z.array(zSourceTextChunkDto)
+});
+
 export const zFindContentMatchesBody = zContentMatchesRequest.nullable();
 
 export const zFindContentMatchesPath = z.object({
@@ -200,6 +239,33 @@ export const zListSourcesPath = z.object({
  * OK
  */
 export const zListSourcesResponse = z.array(zSourceDto);
+
+export const zSearchSourcesPath = z.object({
+    campaignId: z.string()
+});
+
+export const zSearchSourcesQuery = z.object({
+    q: z.string().optional(),
+    limit: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]).optional()
+});
+
+/**
+ * OK
+ */
+export const zSearchSourcesResponse = zSourceSearchDto;
+
+export const zGetSourceTextPath = z.object({
+    campaignId: z.string(),
+    sourceId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetSourceTextResponse = zSourceTextDto;
 
 export const zUpdateSourceContentBody = z.object({
     file: zIFormFile.optional(),

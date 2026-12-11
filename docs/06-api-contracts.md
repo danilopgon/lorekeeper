@@ -283,9 +283,41 @@ Removes the source (`03`: removal wins over processing). `204`. Errors: `400 sou
 
 A comment line (`: ping`) is sent every 15 seconds to keep idle connections open. The server closes the stream of a client that falls more than 256 events behind; the client reconnects and loads `GET /sources` again, as after any reconnection. Each `source-changed` carries the source's state when the event is written, so a burst of changes may arrive as fewer events; a source removed in the meantime arrives as `source-removed`.
 
-### Inspect
+### `GET /sources/search?q=…&limit=…` (05A)
 
-The inspect action from `12` moved to block 05A on 2026-11-11, together with fragment and locator display. 04A has no inspect endpoint.
+Lexical search over the published versions of the campaign's non-removed sources (`05`, Lexical search). `q` is trimmed and must be 1–200 characters; `limit` is optional, 1–50, default 20.
+
+`200`:
+
+```json
+{
+  "results": [
+    {
+      "sourceId": "opaque-id",
+      "sourceTitle": "Sesión 2",
+      "chunkId": "opaque-id",
+      "headingPath": ["Sesión 2", "El río"],
+      "startLine": 3,
+      "endLine": 9,
+      "text": "Cruzan el río con Tomás el barquero…"
+    }
+  ]
+}
+```
+
+Results are ordered by relevance. `startLine` and `endLine` are 1-based, inclusive and refer to the source's text as `GET /sources/{sourceId}/text` returns it. Errors: `400 source_search_query_invalid` (missing, blank or longer than 200 characters), `400 source_search_limit_invalid`.
+
+### `GET /sources/{sourceId}/text` (05A)
+
+The published text of one source, for inspecting a fragment in place.
+
+`200`:
+
+```json
+{ "source": { "…": "SourceDto" }, "text": "# Sesión 2\n…", "chunks": [{ "id": "opaque-id", "headingPath": ["Sesión 2"], "startLine": 1, "endLine": 9 }] }
+```
+
+`text` is the published version's original text (frontmatter included, BOM removed); line numbers count `\n`-separated lines from 1. Errors: `400 source_id_invalid`, `404 source_not_found` (also a removed source), `409 source_unpublished` (no version has been published yet).
 
 ## External integrations
 

@@ -1,5 +1,7 @@
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.FindContentMatches;
+using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +41,64 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             .Select(row => new ContentMatchDto(row.ContentHash, CanonicalUuid.Format(row.Id), row.Title.Value))
             .ToList();
     }
+
+    public async Task<IReadOnlyList<SourceSearchResultDto>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken)
+    {
+        // The words are combined with OR so a question still finds fragments holding only some of them; cover density
+        // ranks fragments with more of the words, closer together, first (`05`, Lexical search).
+        var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
+                SELECT c.id AS "ChunkId", s.id AS "SourceId", s.title AS "SourceTitle", c.heading_path AS "HeadingPath",
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                FROM source_chunks c
+                JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
+                CROSS JOIN LATERAL (
+                    SELECT replace(plainto_tsquery('lorekeeper_spanish', {query})::text, ' & ', ' | ')::tsquery AS words
+                ) q
+                WHERE c.campaign_id = {campaignId} AND s.campaign_id = {campaignId} AND s.removed_at IS NULL
+                  AND c.search_vector @@ q.words
+                ORDER BY ts_rank_cd(c.search_vector, q.words) DESC, s.created_at DESC, s.id, c.ordinal
+                LIMIT {limit}
+                """)
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new SourceSearchResultDto(
+                CanonicalUuid.Format(row.SourceId),
+                row.SourceTitle,
+                CanonicalUuid.Format(row.ChunkId),
+                row.HeadingPath,
+                row.StartLine,
+                row.EndLine,
+                row.Text))
+            .ToList();
+    }
+
+    public async Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        var version = await (
+                from source in Live(campaignId)
+                join published in dbContext.Versions.AsNoTracking()
+                    on new { Id = source.PublishedVersionId!.Value, source.CampaignId } equals new { published.Id, published.CampaignId }
+                where source.Id == sourceId
+                select new { published.Id, published.OriginalText })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (version is null)
+        {
+            return null;
+        }
+
+        var chunks = await dbContext.Chunks.AsNoTracking()
+            .Where(chunk => chunk.SourceVersionId == version.Id && chunk.CampaignId == campaignId)
+            .OrderBy(chunk => chunk.Ordinal)
+            .Select(chunk => new { chunk.Id, chunk.HeadingPath, chunk.StartLine, chunk.EndLine })
+            .ToListAsync(cancellationToken);
+
+        return new PublishedSourceText(
+            version.OriginalText,
+            chunks.Select(chunk => new SourceTextChunkDto(CanonicalUuid.Format(chunk.Id), chunk.HeadingPath, chunk.StartLine, chunk.EndLine)).ToList());
+    }
+
+    private sealed record SearchRow(Guid ChunkId, Guid SourceId, string SourceTitle, string[] HeadingPath, int StartLine, int EndLine, string Text);
 
     private IQueryable<Source> Live(Guid campaignId) =>
         dbContext.Sources.AsNoTracking().Where(source => source.CampaignId == campaignId && source.RemovedAt == null);
