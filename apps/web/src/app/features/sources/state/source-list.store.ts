@@ -19,7 +19,8 @@ export class SourceListStore {
 
   private campaignId: string | undefined;
   private disconnect: (() => void) | undefined;
-  private loading = false;
+  /** The running list request; `start` drops it so a new campaign loads at once. */
+  private inflight: symbol | undefined;
   private reloadAgain = false;
   private readonly byId = signal<ReadonlyMap<string, SourceDto>>(new Map());
 
@@ -28,6 +29,8 @@ export class SourceListStore {
     [...this.byId().values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   );
   readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');
+  /** A reload of an already shown list failed, so the list may be out of date. */
+  readonly stale = signal(false);
   readonly live = signal<'connecting' | 'live' | 'offline'>('connecting');
   /** Latest progress change, for a polite live region. */
   readonly announcement = signal('');
@@ -40,8 +43,11 @@ export class SourceListStore {
   start(campaignId: string): void {
     this.disconnect?.();
     this.campaignId = campaignId;
+    this.inflight = undefined;
+    this.reloadAgain = false;
     this.byId.set(new Map());
     this.loadState.set('loading');
+    this.stale.set(false);
     this.live.set('connecting');
     void this.reload();
     this.disconnect = connectSourceEvents(this.eventSourceFactory, campaignId, (message) =>
@@ -55,27 +61,42 @@ export class SourceListStore {
     if (!campaignId) {
       return;
     }
-    if (this.loading) {
+    if (this.inflight) {
       this.reloadAgain = true;
       return;
     }
 
-    this.loading = true;
+    const request = Symbol('reload');
+    this.inflight = request;
     try {
       const sources = await this.commands.list(campaignId);
       if (campaignId === this.campaignId) {
+        const previous = this.byId();
         this.byId.set(new Map(sources.map((source) => [source.id, source])));
         this.loadState.set('ready');
+        this.stale.set(false);
+        for (const source of sources) {
+          const before = previous.get(source.id);
+          if (before) {
+            this.announceChange(before, source);
+          }
+        }
       }
     } catch {
-      if (campaignId === this.campaignId && this.loadState() !== 'ready') {
-        this.loadState.set('error');
+      if (campaignId === this.campaignId) {
+        if (this.loadState() === 'ready') {
+          this.stale.set(true);
+        } else {
+          this.loadState.set('error');
+        }
       }
     } finally {
-      this.loading = false;
+      if (this.inflight === request) {
+        this.inflight = undefined;
+      }
     }
 
-    if (this.reloadAgain) {
+    if (this.inflight === undefined && this.reloadAgain) {
       this.reloadAgain = false;
       await this.reload();
     }
@@ -118,7 +139,7 @@ export class SourceListStore {
         if (message.source.campaignId !== this.campaignId) {
           return;
         }
-        if (this.loading) {
+        if (this.inflight) {
           this.reloadAgain = true;
           return;
         }
@@ -128,7 +149,7 @@ export class SourceListStore {
         if (message.campaignId !== this.campaignId) {
           return;
         }
-        if (this.loading) {
+        if (this.inflight) {
           this.reloadAgain = true;
           return;
         }

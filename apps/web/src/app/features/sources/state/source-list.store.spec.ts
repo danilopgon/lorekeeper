@@ -112,17 +112,62 @@ describe('SourceListStore', () => {
     expect(store.sources()).toHaveLength(1);
   });
 
-  it('opens a refused stream again after a pause', async () => {
-    vi.useFakeTimers();
+  it('opens a refused stream again after a pause that grows', async () => {
     store.start(campaignA);
     await flushList([]);
+    vi.useFakeTimers();
 
     streams[0].fail(true);
     expect(store.live()).toBe('offline');
+    vi.advanceTimersByTime(4999);
     expect(streams).toHaveLength(1);
-
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(1);
     expect(streams).toHaveLength(2);
+
+    streams[1].fail(true);
+    vi.advanceTimersByTime(9999);
+    expect(streams).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(streams).toHaveLength(3);
+  });
+
+  it('announces a change that arrives while the list is reloading', async () => {
+    store.start(campaignA);
+    await flushList([source('1', 'Sesión 1', 'queued')]);
+
+    streams[0].open();
+    streams[0].emit('source-changed', source('1', 'Sesión 1', null, 'available'));
+    await flushList([source('1', 'Sesión 1', 'queued')]);
+    await flushList([source('1', 'Sesión 1', null, 'available')]);
+
+    expect(store.announcement()).toBe('«Sesión 1»: Disponible.');
+  });
+
+  it('flags a list that could not be refreshed and clears it after a reload', async () => {
+    store.start(campaignA);
+    await flushList([source('1', 'Sesión 1')]);
+
+    streams[0].open();
+    http.expectOne(listUrl).flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+    expect(store.stale()).toBe(true);
+    expect(store.sources()).toHaveLength(1);
+
+    void store.reload();
+    await flushList([source('1', 'Sesión 1')]);
+    expect(store.stale()).toBe(false);
+  });
+
+  it('never shows a late list of the previous campaign', async () => {
+    store.start(campaignA);
+    store.start(campaignB);
+
+    http.expectOne(listUrl).flush([source('1', 'De A')]);
+    http.expectOne(`/api/campaigns/${campaignB}/sources`).flush([]);
+    await settle();
+
+    expect(store.sources()).toEqual([]);
+    expect(store.loadState()).toBe('ready');
   });
 
   it('closes the stream when started for another campaign', async () => {
@@ -145,9 +190,7 @@ describe('SourceListStore', () => {
 });
 
 async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) {
-    await Promise.resolve();
-  }
+  await new Promise((resolve) => setTimeout(resolve));
 }
 
 class FakeEventSource implements SourceEventSource {

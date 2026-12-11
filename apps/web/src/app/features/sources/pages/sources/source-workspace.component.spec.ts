@@ -97,6 +97,8 @@ describe('SourceWorkspaceComponent', () => {
     expect(rowText()).toContain('Sesión 2');
     expect(rowText()).toContain('En cola');
     expect(element<HTMLInputElement>('#paste-title').value).toBe('');
+    expect(element<HTMLDetailsElement>('details').open).toBe(true);
+    expect(document.activeElement?.id).toBe('paste-title');
   });
 
   it('shows a field error next to the field that failed', async () => {
@@ -109,6 +111,80 @@ describe('SourceWorkspaceComponent', () => {
     await settle();
 
     const title = element<HTMLInputElement>('#paste-title');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(element(`#${title.getAttribute('aria-describedby')}`).textContent).toContain(
+      'Escribe un título de entre 1 y 120 caracteres.',
+    );
+  });
+
+  it('places an oversized text error next to the text field', async () => {
+    await flushList([]);
+
+    type('#paste-title', 'Sesión 3');
+    type('#paste-text', 'x');
+    submit('details form');
+    http
+      .expectOne(`${listUrl}/pastes`)
+      .flush({ code: 'source_too_large' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    const field = element('#paste-text');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(element(`#${field.getAttribute('aria-describedby')}`).textContent).toContain(
+      'El contenido supera 1 MiB.',
+    );
+  });
+
+  it('says when the list could not be refreshed', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    stream.onopen?.(new Event('open'));
+    http.expectOne(listUrl).flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+
+    expect(text()).toContain('No se pudo actualizar la lista; puede no estar al día.');
+    expect(rowText()).toContain('Sesión 1');
+  });
+
+  it('keeps a failed update apart from the available version and retries it', async () => {
+    await flushList([
+      source({
+        title: 'Sesión 1',
+        state: 'failed',
+        available: true,
+        errorCode: 'source_too_large',
+      }),
+    ]);
+    expect(rowText()).toContain('Disponible');
+    expect(rowText()).toContain('La actualización falló; sigue disponible la versión anterior');
+    expect(rowText()).toContain('El contenido supera 1 MiB.');
+
+    click('Reintentar');
+    http
+      .expectOne({ method: 'POST', url: `${listUrl}/${sourceId}/retry` })
+      .flush(source({ title: 'Sesión 1', state: 'queued', available: true }), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+    await settle();
+
+    expect(rowText()).toContain('Actualización en cola');
+    expect(document.activeElement?.tagName).toBe('H3');
+  });
+
+  it('shows a title error from the edit form next to the title field', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    click('Editar datos');
+    await settle();
+    type(`#edit-title-${sourceId}`, '');
+    submit('app-source-row form');
+    http
+      .expectOne({ method: 'PATCH', url: `${listUrl}/${sourceId}` })
+      .flush({ code: 'source_title_invalid' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    const title = element(`#edit-title-${sourceId}`);
     expect(title.getAttribute('aria-invalid')).toBe('true');
     expect(element(`#${title.getAttribute('aria-describedby')}`).textContent).toContain(
       'Escribe un título de entre 1 y 120 caracteres.',
@@ -172,8 +248,8 @@ describe('SourceWorkspaceComponent', () => {
     expect(rowText()).toContain('El contenido es igual al publicado; no ha cambiado nada.');
   });
 
-  it('asks before removing and drops the source after removal', async () => {
-    await flushList([source({ title: 'Sesión 1' })]);
+  it('removes a source while it is processing and moves focus to the section heading', async () => {
+    await flushList([source({ title: 'Sesión 1', state: 'processing' })]);
 
     click('Quitar');
     await settle();
@@ -185,6 +261,7 @@ describe('SourceWorkspaceComponent', () => {
     await settle();
 
     expect(text()).toContain('Esta campaña aún no tiene fuentes.');
+    expect(document.activeElement?.id).toBe('workspace-section-heading');
   });
 
   it('ignores events of another campaign', async () => {
@@ -205,11 +282,11 @@ describe('SourceWorkspaceComponent', () => {
   }
 
   async function settle(): Promise<void> {
-    for (let i = 0; i < 5; i++) {
-      await Promise.resolve();
+    for (let i = 0; i < 2; i++) {
+      await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
+      await fixture.whenStable();
     }
-    await fixture.whenStable();
     fixture.detectChanges();
   }
 

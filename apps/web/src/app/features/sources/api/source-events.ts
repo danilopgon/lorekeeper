@@ -25,11 +25,13 @@ export const SOURCE_EVENT_SOURCE_FACTORY = new InjectionToken<(url: string) => S
 );
 
 const closedState = 2;
-const reopenDelayMs = 5000;
+const firstReopenDelayMs = 5_000;
+const maxReopenDelayMs = 60_000;
 
 /**
  * Connects to a campaign's source events. The browser reconnects a dropped stream by itself;
- * a stream the server refused is opened again after a pause. Invalid events are ignored.
+ * a stream the server refused is opened again after a pause that doubles up to a minute.
+ * Invalid events are ignored.
  * Returns a function that closes the connection.
  */
 export function connectSourceEvents(
@@ -40,15 +42,20 @@ export function connectSourceEvents(
   let stream: SourceEventSource | undefined;
   let reopenTimer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let reopenDelay = firstReopenDelayMs;
 
   const open = (): void => {
     const current = factory(`${sourcesUrl(campaignId)}/events`);
     stream = current;
-    current.onopen = () => onMessage({ kind: 'opened' });
+    current.onopen = () => {
+      reopenDelay = firstReopenDelayMs;
+      onMessage({ kind: 'opened' });
+    };
     current.onerror = () => {
       onMessage({ kind: 'disconnected' });
       if (current.readyState === closedState && !closed) {
-        reopenTimer = setTimeout(open, reopenDelayMs);
+        reopenTimer = setTimeout(open, reopenDelay);
+        reopenDelay = Math.min(reopenDelay * 2, maxReopenDelayMs);
       }
     };
     current.addEventListener('source-changed', (event) => {

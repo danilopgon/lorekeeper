@@ -1,7 +1,9 @@
 <article class="flex flex-col gap-3" [attr.aria-labelledby]="'source-' + source().id">
   <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-    <h3 [id]="'source-' + source().id" class="text-2xl wrap-break-word">{{ source().title }}</h3>
-    <p class="shrink-0 font-mono text-sm font-semibold text-pimenton-deep">
+    <h3 [id]="'source-' + source().id" class="text-2xl wrap-break-word" tabindex="-1">
+      {{ source().title }}
+    </h3>
+    <p class="shrink-0 font-mono text-sm font-semibold" [class]="statusTone()">
       {{ status().label }}
     </p>
   </div>
@@ -43,8 +45,17 @@
             class="field-input w-full"
             [id]="'edit-title-' + source().id"
             [(ngModel)]="editTitle"
-            [disabled]="busy()"
+            [attr.aria-invalid]="titleError() ? 'true' : null"
+            [attr.aria-describedby]="titleError() ? 'edit-title-error-' + source().id : null"
           />
+          @if (titleError(); as message) {
+            <p
+              [id]="'edit-title-error-' + source().id"
+              class="mt-2 font-semibold text-pimenton-deep"
+            >
+              {{ message }}
+            </p>
+          }
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
@@ -54,7 +65,6 @@
               class="field-input w-full"
               [id]="'edit-category-' + source().id"
               [(ngModel)]="editCategory"
-              [disabled]="busy()"
             >
               <option value="">Sin categoría</option>
               @for (option of categoryOptions; track option.value) {
@@ -71,7 +81,6 @@
               class="field-input w-full"
               [id]="'edit-knowledge-' + source().id"
               [(ngModel)]="editKnowledgeStatus"
-              [disabled]="busy()"
             >
               @for (option of knowledgeStatusOptions; track option.value) {
                 <option [value]="option.value">{{ option.label }}</option>
@@ -80,7 +89,13 @@
           </div>
         </div>
         <div class="flex gap-6">
-          <button type="submit" class="action-link py-2" [disabled]="busy()">Guardar datos</button>
+          <button
+            type="submit"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+          >
+            Guardar datos
+          </button>
           <button type="button" class="action-link py-2" (click)="close()">Cancelar</button>
         </div>
       </form>
@@ -103,7 +118,6 @@
             class="field-input w-full"
             [id]="'update-text-' + source().id"
             [(ngModel)]="replacementText"
-            [disabled]="busy()"
           ></textarea>
         </div>
         <div>
@@ -114,12 +128,15 @@
             type="file"
             accept=".md,.markdown,.txt"
             [id]="'update-file-' + source().id"
-            [disabled]="busy()"
             (change)="chooseFile($event)"
           />
         </div>
         <div class="flex gap-6">
-          <button type="submit" class="action-link py-2" [disabled]="busy()">
+          <button
+            type="submit"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+          >
             Enviar contenido
           </button>
           <button type="button" class="action-link py-2" (click)="close()">Cancelar</button>
@@ -132,7 +149,12 @@
           ¿Quitar «{{ source().title }}»? Dejará de usarse en búsquedas y respuestas.
         </p>
         <div class="flex gap-6">
-          <button type="button" class="action-link py-2" [disabled]="busy()" (click)="remove()">
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="remove()"
+          >
             Quitar
           </button>
           <button type="button" class="action-link py-2" (click)="close()">Cancelar</button>
@@ -146,7 +168,13 @@
         role="group"
       >
         @if (status().canRetry) {
-          <button type="button" class="action-link py-2" [disabled]="busy()" (click)="retry()">
+          <button
+            type="button"
+            class="action-link py-2"
+            data-action="retry"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="retry()"
+          >
             Reintentar
           </button>
         }

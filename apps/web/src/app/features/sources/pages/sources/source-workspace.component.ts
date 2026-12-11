@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { KnowledgeStatusDto, SourceCategoryDto } from '../../../../shared/api/generated/sources';
 import { sourceErrorMessage, SourceField, toSourceApiError } from '../../api/source-api-error';
@@ -27,6 +36,9 @@ export class SourceWorkspaceComponent {
   protected category: SourceCategoryDto | '' = '';
   protected knowledgeStatus: KnowledgeStatusDto = 'unknown';
   protected readonly adding = signal(false);
+  /** The paste form starts open for an empty campaign and then stays as the operator leaves it. */
+  protected readonly pasteOpen = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly fieldErrors = signal<Partial<Record<SourceField, string>>>({});
   protected readonly addError = signal<string | null>(null);
   protected readonly countFolio = computed(() => {
@@ -38,7 +50,22 @@ export class SourceWorkspaceComponent {
   });
 
   constructor() {
-    effect(() => this.store.start(this.campaignId()));
+    effect(() => {
+      const campaignId = this.campaignId();
+      untracked(() => {
+        this.pasteOpen.set(false);
+        this.store.start(campaignId);
+      });
+    });
+    effect(() => {
+      if (this.store.loadState() === 'ready' && this.store.sources().length === 0) {
+        this.pasteOpen.set(true);
+      }
+    });
+  }
+
+  protected togglePaste(event: Event): void {
+    this.pasteOpen.set((event.target as HTMLDetailsElement).open);
   }
 
   /** Adds the pasted text as a new source of this campaign. */
@@ -63,6 +90,7 @@ export class SourceWorkspaceComponent {
       this.text = '';
       this.category = '';
       this.knowledgeStatus = 'unknown';
+      this.host.nativeElement.querySelector<HTMLElement>('#paste-title')?.focus();
     } catch (error) {
       const apiError = toSourceApiError(error);
       if (apiError.kind === 'fieldError') {

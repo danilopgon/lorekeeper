@@ -48,6 +48,18 @@ export class SourceRowComponent {
   protected readonly mode = signal<Mode>('view');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A title error from the edit form, shown next to the title field. */
+  protected readonly titleError = signal<string | null>(null);
+  protected readonly statusTone = computed(() => {
+    switch (this.status().label) {
+      case 'Disponible':
+        return 'text-ink-primary';
+      case 'Error':
+        return 'text-pimenton-deep';
+      default:
+        return 'text-ink-secondary';
+    }
+  });
   protected readonly notice = signal<string | null>(null);
   protected readonly categoryOptions = categoryOptions;
   protected readonly knowledgeStatusOptions = knowledgeStatusOptions;
@@ -65,6 +77,7 @@ export class SourceRowComponent {
   protected open(mode: Exclude<Mode, 'view'>): void {
     const source = this.source();
     this.error.set(null);
+    this.titleError.set(null);
     this.notice.set(null);
     this.editTitle = source.title;
     this.editCategory = source.category ?? '';
@@ -79,6 +92,7 @@ export class SourceRowComponent {
     const opened = this.mode();
     this.mode.set('view');
     this.error.set(null);
+    this.titleError.set(null);
     this.focusAfterRender(`[data-action="${opened}"]`);
   }
 
@@ -89,6 +103,7 @@ export class SourceRowComponent {
   protected retry(): Promise<void> {
     return this.run(async () => {
       this.store.upsert(await this.commands.retry(this.campaignId(), this.source().id));
+      this.focusAfterRender('[data-action="retry"]');
     });
   }
 
@@ -129,6 +144,8 @@ export class SourceRowComponent {
   protected remove(): Promise<void> {
     return this.run(async () => {
       await this.commands.remove(this.campaignId(), this.source().id);
+      // The row is about to disappear: move focus to the section heading first.
+      document.getElementById('workspace-section-heading')?.focus();
       this.store.delete(this.source().id);
     });
   }
@@ -144,7 +161,12 @@ export class SourceRowComponent {
     } catch (error) {
       const apiError = toSourceApiError(error);
       if (apiError.kind === 'notFound' && apiError.code === 'source_not_found') {
+        document.getElementById('workspace-section-heading')?.focus();
         this.store.delete(this.source().id);
+        return;
+      }
+      if (apiError.kind === 'fieldError' && apiError.field === 'title') {
+        this.titleError.set(sourceErrorMessage(apiError.code));
         return;
       }
       this.error.set(sourceErrorMessage(apiError.code));
@@ -153,9 +175,14 @@ export class SourceRowComponent {
     }
   }
 
+  /** Focuses the given control, or the row heading when that control is no longer shown. */
   private focusAfterRender(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const row = this.host.nativeElement;
+        (row.querySelector<HTMLElement>(selector) ?? row.querySelector<HTMLElement>('h3'))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
