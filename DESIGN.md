@@ -90,6 +90,7 @@ Reglas:
 | Zona hundida | `bg-surface-sunken` | Una por región cuando agrupa controles (el formulario de creación). |
 | `app-page-header` | `shared/ui/page-header` | Cabecera de página en `codex-row`: en el margen, folio opcional con dato o contenido `[pageHeaderMargin]` (p. ej. fecha de creación); en la columna de lectura, único `h1` en Cinzel con `rule-double` y contenido proyectado (entradilla). |
 | Workspace | `campaign-workspace-shell` | El `h1` es la campaña con "Creada" + fecha mono en el margen; la navegación Chat / Fuentes (`aria-current`) y "Todas las campañas" forman la rúbrica de margen de la sección. Los estados (cargando, enlace no válido, no encontrada, error recuperable) sustituyen el `h1` por el estado y conservan el enlace a Campañas. |
+| Fila de fuente (`SourceStatusRow`) | `features/sources/ui/source-row` | Título (`h3`), estado en texto mono (Disponible en tinta, Error en pimentón profundo, En cola y Procesando en tinta secundaria), origen · categoría · estado de conocimiento · fecha de la última publicación. Una actualización pendiente o fallida va en su propia línea, aparte de la disponibilidad. Las acciones son `action-link`; editar, actualizar y quitar se abren en una zona hundida dentro de la fila y devuelven el foco a la acción que las abrió, o al título de la fila si esa acción ya no existe. Los cambios de estado se anuncian en una región `aria-live` educada. |
 | Fechas | `formatCampaignDate` | Fecha corta en español y UTC (`29 oct 2026`) dentro de `<time datetime>`, en mono pimentón profundo. |
 
 ### Reglas de la marginalia
@@ -110,7 +111,7 @@ Reglas:
 
 ### Patrones futuros (documentados, no implementados)
 
-Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), `IngestionDropzone` y `SourceStatusRow` (04A), búsqueda (05A), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
+Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), `IngestionDropzone` (04A, parte 6), búsqueda (05A), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
 
 #### A. Frontispicio
 

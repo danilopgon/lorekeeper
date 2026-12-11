@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectAccessibleState } from './support/accessibility';
 
-test('creates a campaign and moves between its unavailable workspace sections', async ({
-  page,
-}, testInfo) => {
+test('creates a campaign and moves between its workspace sections', async ({ page }, testInfo) => {
   const campaignName = `La Corona de Ceniza ${crypto.randomUUID()}`;
 
   await page.goto('/campaigns');
@@ -33,16 +31,13 @@ test('creates a campaign and moves between its unavailable workspace sections', 
   await sections.getByRole('link', { name: 'Fuentes' }).click();
   await expect(page).toHaveTitle('Fuentes — Lorekeeper');
   await expect(page.getByRole('heading', { level: 1, name: campaignName })).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Las fuentes aún no están disponibles' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Fuentes' })).toBeVisible();
+  await expect(page.getByText('Esta campaña aún no tiene fuentes.')).toBeVisible();
   await expect(sections.getByRole('link', { name: 'Fuentes' })).toHaveAttribute(
     'aria-current',
     'page',
   );
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
-  await expect(page.getByRole('button')).toHaveCount(0);
-  await expectAccessibleState(page, testInfo, 'sources shell');
+  await expectAccessibleState(page, testInfo, 'empty sources');
 
   await page.getByRole('link', { name: 'Todas las campañas' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Elige tu crónica' })).toBeVisible();

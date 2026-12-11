@@ -1,6 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, contentChild, inject, input, TemplateRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CampaignDto } from '../../../../shared/api/generated/campaigns';
 import { PageHeaderComponent } from '../../../../shared/ui/page-header/page-header.component';
 import { toCampaignApiError } from '../../api/campaign-api-error';
 import { injectCampaignQuery } from '../../api/campaign.queries';
@@ -9,14 +11,18 @@ import { parseCampaignId } from '../../routing/campaign-id';
 
 type WorkspaceKind = 'chat' | 'sources';
 
-/** Route shell that loads campaign context before rendering unavailable workspace capabilities. */
+/**
+ * Route shell that loads campaign context. Once the campaign has loaded it renders the projected
+ * `<ng-template let-campaign>` section, or says the section is not available yet.
+ */
 @Component({
-  imports: [PageHeaderComponent, RouterLink],
+  imports: [NgTemplateOutlet, PageHeaderComponent, RouterLink],
   selector: 'app-campaign-workspace-shell',
   templateUrl: './campaign-workspace-shell.component.html',
 })
 export class CampaignWorkspaceShellComponent {
   readonly workspaceKind = input.required<WorkspaceKind>();
+  protected readonly section = contentChild(TemplateRef<{ $implicit: CampaignDto }>);
 
   private readonly route = inject(ActivatedRoute);
   private readonly paramMap = toSignal(this.route.paramMap, {

@@ -1,0 +1,85 @@
+import {
+  KnowledgeStatusDto,
+  SourceCategoryDto,
+  SourceDto,
+  SourceOriginDto,
+} from '../../../shared/api/generated/sources';
+import { sourceErrorMessage } from '../api/source-api-error';
+
+/** What a source row shows about availability and any pending version. */
+export interface SourceStatus {
+  /** Main state label: En cola, Procesando, Disponible or Error. */
+  label: 'En cola' | 'Procesando' | 'Disponible' | 'Error';
+  /** A pending update of an available source, shown apart from its availability. */
+  pendingUpdate: string | null;
+  /** Spanish reason for a failed first version or failed update. */
+  error: string | null;
+  canRetry: boolean;
+  /** Content can be replaced only while nothing is queued or processing. */
+  canUpdate: boolean;
+}
+
+/** Derives the row state from a source representation. */
+export function describeSourceStatus(source: SourceDto): SourceStatus {
+  const processing = source.processing;
+  const failed = processing?.state === 'failed';
+  const busy = processing?.state === 'queued' || processing?.state === 'processing';
+  const error = failed ? sourceErrorMessage(processing.errorCode) : null;
+
+  if (source.availability === 'available') {
+    return {
+      label: 'Disponible',
+      pendingUpdate: processing ? pendingUpdateLabel(processing.state) : null,
+      error,
+      canRetry: failed,
+      canUpdate: !busy,
+    };
+  }
+
+  return {
+    label: failed ? 'Error' : processing?.state === 'processing' ? 'Procesando' : 'En cola',
+    pendingUpdate: null,
+    error,
+    canRetry: failed,
+    canUpdate: !busy,
+  };
+}
+
+function pendingUpdateLabel(state: 'queued' | 'processing' | 'failed'): string {
+  switch (state) {
+    case 'queued':
+      return 'Actualización en cola';
+    case 'processing':
+      return 'Procesando actualización';
+    case 'failed':
+      return 'La actualización falló; sigue disponible la versión anterior';
+  }
+}
+
+export const categoryOptions: readonly { value: SourceCategoryDto; label: string }[] = [
+  { value: 'session_notes', label: 'Notas de sesión' },
+  { value: 'preparation', label: 'Preparación' },
+  { value: 'characters_places', label: 'Personajes y lugares' },
+  { value: 'general_reference', label: 'Referencia general' },
+];
+
+export const knowledgeStatusOptions: readonly { value: KnowledgeStatusDto; label: string }[] = [
+  { value: 'unknown', label: 'Desconocido' },
+  { value: 'preparation', label: 'Preparación' },
+  { value: 'occurred', label: 'Ocurrido' },
+];
+
+/** Spanish label of a content category, or `Sin categoría`. */
+export function categoryLabel(category: SourceCategoryDto | null): string {
+  return categoryOptions.find((option) => option.value === category)?.label ?? 'Sin categoría';
+}
+
+/** Spanish label of a knowledge status. */
+export function knowledgeStatusLabel(status: KnowledgeStatusDto): string {
+  return knowledgeStatusOptions.find((option) => option.value === status)?.label ?? status;
+}
+
+/** Spanish label of where a source came from. */
+export function originLabel(origin: SourceOriginDto): string {
+  return origin === 'file' ? 'Archivo' : 'Texto pegado';
+}
