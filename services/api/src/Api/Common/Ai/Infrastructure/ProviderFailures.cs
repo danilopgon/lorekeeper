@@ -10,6 +10,7 @@ internal static class ProviderFailures
     /// <summary>The error for <paramref name="exception"/>, or null when it is not a provider failure and must propagate.</summary>
     public static Error? Classify(Exception exception, CancellationToken callerToken) => exception switch
     {
+        ProviderFailureException failure => failure.Error,
         OperationCanceledException when callerToken.IsCancellationRequested => null,
         // After its last retry the client wraps the final attempt's exception ("Retry failed after N tries").
         AggregateException { InnerExceptions: [.., var last] } => Classify(last, callerToken),

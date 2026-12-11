@@ -152,7 +152,7 @@ OpenTelemetry remains the default system-wide observability stack. Langfuse, Gen
   - Contracts and invariants: specified; DTO names, error codes and event names approved by the maintainer.
   - Verification and fixtures: listed in US-02; synthetic fixtures only.
   - Unresolved items on the critical path: none.
-- **03 — Not started.** Entry decisions recorded in `05` on 2026-11-11; models are chosen during the block's own compatibility check. Sequenced after 05A.
+- **03 — Done (2026-12-11).** Entry decisions recorded in `05` on 2026-11-11; models chosen during the block's compatibility check and recorded in `05` (Block 03 implementation and model choice).
 
 ## Cross-cutting gates
 

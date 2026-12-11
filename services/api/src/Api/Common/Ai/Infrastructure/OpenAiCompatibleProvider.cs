@@ -42,6 +42,7 @@ public static class OpenAiCompatibleProvider
             .AsIEmbeddingGenerator()
             .AsBuilder()
             .UseOpenTelemetry(loggerFactory, TelemetrySourceName, telemetry => telemetry.EnableSensitiveData = false)
+            .Use(provider => new EmbeddingFailureBoundary(provider)) // inner to telemetry: it sees only error codes
             .Build();
 
         return new OpenAiCompatibleEmbeddingGenerator(client, options);
@@ -55,6 +56,7 @@ public static class OpenAiCompatibleProvider
             .AsIChatClient()
             .AsBuilder()
             .UseOpenTelemetry(loggerFactory, TelemetrySourceName, telemetry => telemetry.EnableSensitiveData = false)
+            .Use(provider => new ChatFailureBoundary(provider)) // inner to telemetry: it sees only error codes
             .Build();
 
         return new OpenAiCompatibleChatModel(client, options);

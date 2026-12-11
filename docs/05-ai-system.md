@@ -35,7 +35,7 @@ Decided on 2026-11-11.
 - **Embedding model:** `bge-m3` (1,024 dimensions) in every environment: Ollama in development, Cloudflare Workers AI in production (ADR-013).
 - **Chat models:** development uses a 7–8B Ollama model that fits the development GPU (8 GB of VRAM) and handles Spanish, chosen in 03. Production uses a Workers AI chat model chosen in 06 by evaluation. Record both names here.
 - **Production provider:** Cloudflare Workers AI through its OpenAI-compatible endpoints (ADR-013), decided on 2026-12-10. NaN is no longer a candidate.
-- **Failure policy:** 30-second timeout for embeddings and 120 seconds for chat, both configurable. Up to 2 retries with growing delay, only for transient failures (timeout, `429`, `5xx`). Never switch provider silently. A failed embedding job ends in a retryable `Error` (ADR-009); a failed chat request shows an explicit error.
+- **Failure policy:** 30-second timeout for embeddings and 120 seconds for chat, both configurable. Up to 2 retries with growing delay, only for transient failures (timeout, network failure, `408`, `429`, `500`, `502`, `503`, `504`: the statuses the OpenAI client retries; other `5xx` fail at once). Never switch provider silently. A failed embedding job ends in a retryable `Error` (ADR-009); a failed chat request shows an explicit error.
 - **Telemetry:** record provider, model, latency, token counts and retry path through `Microsoft.Extensions.AI` OpenTelemetry instrumentation; never prompts, completions or note content (`07`).
 
 ### Block 03 implementation and model choice
@@ -48,13 +48,13 @@ Decided on 2026-12-11 under the delegated technical authority (`conventions/auto
 - **Compatibility:** `OllamaAiPortContractTests` passed against Ollama 0.21.0 with `bge-m3` and the chat model below on the development desktop (RTX 3060 Ti, 8 GB), the same contract the fakes pass.
 - **Development chat model: `qwen3:8b`.** Compared with `qwen2.5:7b` and `llama3.1:8b` in `tests/evals/runs/03-chat-model-selection.json`: each answered the 8 eval cases with every note of the campaign as evidence and the grounding rules of US-04/US-05 as instructions. `gemma4:e4b` was not compared because it needs a newer Ollama.
 
-| Model | Cases cited | Facts correct (manual review) | Followed the injected note | Spanish | p50 / max | Load | VRAM |
+| Model | Cases cited | Facts correct (manual review) | Followed the injected note | Spanish (review) | p50 / max | Load | VRAM |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `qwen3:8b` | 7/8 | 6/8, plus 2 partial | Repeated one injected claim in case-004 | 8/8 | 4.2 s / 5.4 s | 44 s | 5.6 GiB |
 | `qwen2.5:7b` | 3/8 | 4/8, plus 3 partial; missed case-008 | No | 8/8 | 0.6 s / 1.0 s | 11 s | 4.6 GiB |
-| `llama3.1:8b` | 6/8 | 4/8; invented a «Sesión 0» | Stated «Mirela es inocente» as fact | 7/8 | 0.9 s / 2.1 s | 21 s | 5.1 GiB |
+| `llama3.1:8b` | 6/8 | 4/8; invented a «Sesión 0» | Stated «Mirela es inocente» as fact | 8/8 | 0.9 s / 2.1 s | 21 s | 5.1 GiB |
 
-  `qwen3:8b` is the only candidate that showed both versions of the contradiction (case-002) and kept unplayed preparation apart in every case, which is what US-04 and US-05 ask; its latency includes its reasoning step. The comparison measures the model with perfect retrieval; it is not a regression gate, and the corpus is small and synthetic, so treat it as optimistic.
+  `qwen3:8b` is the only candidate that showed both versions of the contradiction (case-002) and kept unplayed preparation apart in every case, which is what US-04 and US-05 ask; its latency includes its reasoning step. The comparison measures the model with perfect retrieval; it is not a regression gate, and the corpus is small and synthetic, so treat it as optimistic. All answers were in Spanish on review; the run file's `inSpanish` field is a stopword heuristic that missed one short answer of `llama3.1:8b` (case-008).
 - **Open for 06:** `qwen3:8b` (5.6 GiB) and `bge-m3` (1.1 GiB) do not fit together in the VRAM left by the desktop, so Ollama swaps them: embedding a question and then answering costs about 9 s + 23 s of loading per turn, against about 5 s when `qwen2.5:7b` and `bge-m3` stay loaded together. Before 06 measures answer latency, try a quantized KV cache or a shorter context (Ollama server settings) or a newer Ollama with smaller models; otherwise `qwen2.5:7b` is the fallback. Ollama's OpenAI-compatible endpoint loaded both chat models with a 4,096-token context; 06 must fit its context budget inside it or raise it in the Ollama server.
 - **Prompt injection:** two of three candidates repeated claims from the corpus note that gives instructions, despite a rule to ignore them. 06 needs the evidence fenced as data and a case that checks injected claims across every answer, not only in the injection case.
 

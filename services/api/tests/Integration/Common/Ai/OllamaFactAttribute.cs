@@ -19,6 +19,20 @@ public sealed class OllamaFactAttribute : FactAttribute
         }
     }
 
+    /// <summary>Another environment variable the test needs; without it the test is skipped too.</summary>
+    public string? AlsoRequires
+    {
+        get;
+        set
+        {
+            field = value;
+            if (Skip is null && value is not null && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(value)))
+            {
+                Skip = $"Set {value} to run this test.";
+            }
+        }
+    }
+
     /// <summary>The API's own AI settings (<c>appsettings.json</c>) pointed at the Ollama in <see cref="EndpointVariable"/>.</summary>
     public static AiOptions Options()
     {

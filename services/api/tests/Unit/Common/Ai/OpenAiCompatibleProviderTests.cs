@@ -266,6 +266,61 @@ public sealed class OpenAiCompatibleProviderTests
         recorded.Should().NotContain("Mirela").And.NotContain("secretas");
     }
 
+    [Fact]
+    public async Task AProviderErrorThatEchoesThePromptNeverReachesTheSpan()
+    {
+        var activities = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == OpenAiCompatibleProvider.TelemetrySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activities.Add
+        };
+        ActivitySource.AddActivityListener(listener);
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = Json("""{"error":{"message":"Prompt too long: ¿Cuánto cobra Mirela?"}}""")
+        });
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var result = await chat.CompleteAsync(new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "¿Cuánto cobra Mirela?")]), CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Rejected);
+        var span = activities.Should().ContainSingle().Subject;
+        span.Status.Should().Be(ActivityStatusCode.Error);
+        var recorded = string.Join("\n", new[] { span.StatusDescription ?? "" }
+            .Concat(span.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"))
+            .Concat(span.Events.SelectMany(spanEvent => spanEvent.Tags.Select(tag => $"{tag.Key}={tag.Value}"))));
+        recorded.Should().NotContain("Mirela");
+    }
+
+    [Fact]
+    public async Task AnEmbeddingErrorThatEchoesTheTextNeverReachesTheSpan()
+    {
+        var activities = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == OpenAiCompatibleProvider.TelemetrySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activities.Add
+        };
+        ActivitySource.AddActivityListener(listener);
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = Json("""{"error":{"message":"Input too long: La torre de Mirela"}}""")
+        });
+        var generator = OpenAiCompatibleProvider.CreateEmbeddingGenerator(Options(), transport: provider.Client);
+
+        var result = await generator.GenerateAsync(["La torre de Mirela"], CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Rejected);
+        var span = activities.Should().ContainSingle().Subject;
+        var recorded = string.Join("\n", new[] { span.StatusDescription ?? "" }
+            .Concat(span.TagObjects.Select(tag => $"{tag.Key}={tag.Value}"))
+            .Concat(span.Events.SelectMany(spanEvent => spanEvent.Tags.Select(tag => $"{tag.Key}={tag.Value}"))));
+        recorded.Should().NotContain("Mirela");
+    }
+
     private static HttpResponseMessage Status(HttpStatusCode status)
     {
         var response = new HttpResponseMessage(status) { Content = Json("""{"error":{"message":"stub"}}""") };
