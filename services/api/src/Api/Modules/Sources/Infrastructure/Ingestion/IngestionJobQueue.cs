@@ -29,14 +29,14 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",
-                lease_expires_at AS "LeaseExpiresAt",
+                lease_expires_at AS "LeaseExpiresAt", kind AS "Kind",
                 (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken);
 
         var job = claimed.Count == 0
             ? null
             : new ClaimedIngestionJob(claimed[0].JobId, claimed[0].CampaignId, claimed[0].SourceId, claimed[0].SourceVersionId, claimed[0].Attempts,
-                claimed[0].LeaseExpiresAt);
+                claimed[0].LeaseExpiresAt, SnakeCaseEnumConverter<IngestionJobKind>.Parse(claimed[0].Kind));
 
         return new IngestionClaim(job, exhausted);
     }
@@ -48,7 +48,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             UPDATE source_ingestion_jobs
             SET state = 'failed',
                 lease_expires_at = NULL,
-                error_code = {SourceIngestionJob.UnavailableCode},
+                error_code = CASE kind WHEN 'embed' THEN {SourceIngestionJob.EmbeddingUnavailableCode} ELSE {SourceIngestionJob.UnavailableCode} END,
                 updated_at = {now}
             WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
             RETURNING campaign_id AS "CampaignId",
@@ -76,7 +76,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             cancellationToken) > 0;
     }
 
-    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt, Guid SourceId);
+    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt, string Kind, Guid SourceId);
 
     private sealed record SourceKeyRow(Guid CampaignId, Guid SourceId);
 }

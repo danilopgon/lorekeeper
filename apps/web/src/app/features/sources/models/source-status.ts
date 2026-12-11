@@ -12,7 +12,10 @@ export interface SourceStatus {
   label: 'En cola' | 'Procesando' | 'Disponible' | 'Error';
   /** A pending update of an available source, shown apart from its availability. */
   pendingUpdate: string | null;
-  /** Spanish reason for a failed first version or failed update. */
+  /**
+   * Spanish reason for a failed first version or failed update; otherwise for a failed embedding, which leaves the
+   * source available and searchable by text (`12`, 05B).
+   */
   error: string | null;
   canRetry: boolean;
   /** Content can be replaced only while nothing is queued or processing. */
@@ -27,11 +30,13 @@ export function describeSourceStatus(source: SourceDto): SourceStatus {
   const error = failed ? sourceErrorMessage(processing.errorCode) : null;
 
   if (source.availability === 'available') {
+    const embeddingFailed = source.semanticIndex?.state === 'failed';
     return {
       label: 'Disponible',
       pendingUpdate: processing ? pendingUpdateLabel(processing.state) : null,
-      error,
-      canRetry: failed,
+      error:
+        error ?? (embeddingFailed ? sourceErrorMessage(source.semanticIndex?.errorCode) : null),
+      canRetry: failed || embeddingFailed,
       canUpdate: !busy,
     };
   }

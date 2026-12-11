@@ -196,6 +196,26 @@ describe('SourceWorkspaceComponent', () => {
     expect(document.activeElement?.tagName).toBe('H3');
   });
 
+  it('keeps a source with a failed embedding available and retries the embedding', async () => {
+    await flushList([source({ title: 'Sesión 1', available: true, embedding: 'failed' })]);
+    expect(rowText()).toContain('Disponible');
+    expect(rowText()).toContain(
+      'Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+    );
+
+    click('Reintentar');
+    http
+      .expectOne({ method: 'POST', url: `${listUrl}/${sourceId}/retry` })
+      .flush(source({ title: 'Sesión 1', available: true, embedding: 'queued' }), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+    await settle();
+
+    expect(rowText()).not.toContain('el servicio de IA no está disponible');
+    expect(buttons()).not.toContain('Reintentar');
+  });
+
   it('shows a title error from the edit form next to the title field', async () => {
     await flushList([source({ title: 'Sesión 1' })]);
 
@@ -394,6 +414,7 @@ function source(options: {
   state?: 'queued' | 'processing' | 'failed';
   errorCode?: string;
   available?: boolean;
+  embedding?: 'queued' | 'ready' | 'failed';
 }): SourceDto {
   const available = options.available ?? !options.state;
   return {
@@ -407,6 +428,13 @@ function source(options: {
     lastPublishedAt: available ? '2026-12-10T10:00:00Z' : null,
     processing: options.state
       ? { state: options.state, errorCode: options.errorCode ?? null, attempts: 0 }
+      : null,
+    semanticIndex: options.embedding
+      ? {
+          state: options.embedding,
+          errorCode: options.embedding === 'failed' ? 'source_embedding_unavailable' : null,
+          attempts: options.embedding === 'failed' ? 3 : 1,
+        }
       : null,
     createdAt: '2026-12-10T09:00:00Z',
     updatedAt: '2026-12-10T09:00:00Z',

@@ -92,6 +92,7 @@ public sealed class StreamSourceEventsHandlerTests
         SourceAvailabilityDto.Available,
         null,
         null,
+        null,
         DateTimeOffset.UnixEpoch,
         DateTimeOffset.UnixEpoch);
 

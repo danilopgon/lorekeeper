@@ -46,7 +46,7 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         await using var scope = _api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
         var version = await db.Versions.SingleAsync();
-        var job = await db.Jobs.SingleAsync();
+        var job = await db.Jobs.SingleAsync(job => job.Kind == IngestionJobKind.Process);
         job.SourceVersionId.Should().Be(version.Id);
         job.CampaignId.Should().Be(version.CampaignId);
         job.State.Should().Be(IngestionJobState.Queued);
@@ -182,7 +182,7 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         await using (var scope = _api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
-            await db.Database.ExecuteSqlRawAsync("UPDATE source_ingestion_jobs SET state = 'queued', next_attempt_at = now() - interval '1 second'");
+            await db.Database.ExecuteSqlRawAsync("UPDATE source_ingestion_jobs SET state = 'queued', next_attempt_at = now() - interval '1 second' WHERE kind = 'process'");
         }
 
         (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
@@ -215,7 +215,7 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
     private async Task<SourceIngestionJob> JobAsync()
     {
         await using var scope = _api.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<SourcesDbContext>().Jobs.AsNoTracking().SingleAsync();
+        return await scope.ServiceProvider.GetRequiredService<SourcesDbContext>().Jobs.AsNoTracking().SingleAsync(job => job.Kind == IngestionJobKind.Process);
     }
 
     private sealed class ScriptedProcessor : IRequestHandler<ProcessSourceVersionCommand, Result<ProcessSourceVersionOutcome>>

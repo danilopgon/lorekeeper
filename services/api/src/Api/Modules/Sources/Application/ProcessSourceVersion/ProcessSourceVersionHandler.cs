@@ -18,7 +18,7 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISour
             return ProcessSourceVersionOutcome.Discarded;
         }
 
-        if (work.Source.IsRemoved || !IsCurrentClaim(work.Job, claim))
+        if (work.Source.IsRemoved || !claim.Owns(work.Job))
         {
             await sources.ReleaseAsync(cancellationToken);
             return ProcessSourceVersionOutcome.Discarded;
@@ -35,6 +35,7 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISour
         var now = timeProvider.GetUtcNow();
         work.Source.Publish(work.Version, now);
         work.Job.Succeed(now);
+        sources.AddJob(SourceIngestionJob.CreateEmbedding(work.Version, now));
         if (supersededVersionId is { } superseded && superseded != work.Version.Id)
         {
             sources.DeleteVersion(work.Source.CampaignId, superseded);
@@ -49,20 +50,30 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISour
         return ProcessSourceVersionOutcome.Published;
     }
 
-    /// <summary>
-    /// A worker whose lease expired and was reclaimed must not touch the job's later attempt or its publication.
-    /// The lease is compared too because a manual retry restarts the attempt count.
-    /// </summary>
-    private static bool IsCurrentClaim(SourceIngestionJob job, ClaimedIngestionJob claim) =>
-        job.State == IngestionJobState.Processing && job.Attempts == claim.Attempts && job.LeaseExpiresAt == claim.LeaseExpiresAt;
 }
 
 public sealed record ProcessSourceVersionCommand(ClaimedIngestionJob Job) : IRequest<Result<ProcessSourceVersionOutcome>>;
 
-public sealed record ClaimedIngestionJob(Guid JobId, Guid CampaignId, Guid SourceId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt);
+public sealed record ClaimedIngestionJob(
+    Guid JobId,
+    Guid CampaignId,
+    Guid SourceId,
+    Guid SourceVersionId,
+    int Attempts,
+    DateTimeOffset LeaseExpiresAt,
+    IngestionJobKind Kind = IngestionJobKind.Process)
+{
+    /// <summary>
+    /// A worker whose lease expired and was reclaimed must not touch the job's later attempt or its publication.
+    /// The lease is compared too because a manual retry restarts the attempt count.
+    /// </summary>
+    public bool Owns(SourceIngestionJob job) =>
+        job.Id == JobId && job.State == IngestionJobState.Processing && job.Attempts == Attempts && job.LeaseExpiresAt == LeaseExpiresAt;
+}
 
 public enum ProcessSourceVersionOutcome
 {
     Published,
+    Embedded,
     Discarded
 }

@@ -67,6 +67,9 @@ public sealed class SourceLifecycleTests
     public void UnexpectedFailuresFailImmediately()
     {
         IngestionRetryPolicy.AfterUnexpectedFailure().Should().Be(IngestionFailureOutcome.Fail("source_processing_failed"));
+        IngestionRetryPolicy.AfterUnexpectedFailure(IngestionJobKind.Embed).Should().Be(IngestionFailureOutcome.Fail("source_embedding_failed"));
+        IngestionRetryPolicy.Default.AfterTransientFailure(3, Now, IngestionJobKind.Embed)
+            .Should().Be(IngestionFailureOutcome.Fail("source_embedding_unavailable"));
     }
 
     [Fact]

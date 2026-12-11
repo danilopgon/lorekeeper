@@ -1321,6 +1321,7 @@
           "availability",
           "lastPublishedAt",
           "processing",
+          "semanticIndex",
           "createdAt",
           "updatedAt"
         ],
@@ -1368,6 +1369,16 @@
               },
               {
                 "$ref": "#/components/schemas/SourceProcessingDto"
+              }
+            ]
+          },
+          "semanticIndex": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceSemanticIndexDto"
               }
             ]
           },
@@ -1497,6 +1508,41 @@
             "type": "string"
           }
         }
+      },
+      "SourceSemanticIndexDto": {
+        "required": [
+          "state",
+          "errorCode",
+          "attempts"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SourceSemanticIndexStateDto"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SourceSemanticIndexStateDto": {
+        "enum": [
+          "queued",
+          "processing",
+          "ready",
+          "failed"
+        ]
       },
       "SourceTextChunkDto": {
         "required": [

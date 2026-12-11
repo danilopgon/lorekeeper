@@ -20,6 +20,11 @@ export default defineConfig({
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
         ASPNETCORE_URLS: 'http://127.0.0.1:5044',
+        // No AI provider in E2E: embeddings fail fast and deterministically, so the failed-embedding state is tested
+        // the same way locally and in CI (`05`, Vector retrieval).
+        Ai__Endpoint: 'http://127.0.0.1:9/v1',
+        Ai__MaxRetries: '0',
+        Sources__Ingestion__RetryBaseDelay: '00:00:00.200',
       },
     },
     {

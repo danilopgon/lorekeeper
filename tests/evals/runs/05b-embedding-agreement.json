@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-11",
+  "ollamaModel": "bge-m3",
+  "workersAiModel": "@cf/baai/bge-m3",
+  "texts": 21,
+  "minimumCosine": 0.999969,
+  "meanCosine": 0.999986,
+  "tolerance": 0.999
+}

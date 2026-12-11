@@ -110,6 +110,8 @@ public sealed class SourceHandlerTests
         outcome.Should().Be(ProcessSourceVersionOutcome.Published);
         work.Source.PublishedVersionId.Should().Be(work.Version.Id);
         work.Job.State.Should().Be(IngestionJobState.Succeeded);
+        _repository.Received(1).AddJob(Arg.Is<SourceIngestionJob>(job =>
+            job.Kind == IngestionJobKind.Embed && job.SourceVersionId == work.Version.Id && job.State == IngestionJobState.Queued));
         _repository.Received(1).ReplaceChunks(work, Arg.Is<IEnumerable<SourceChunk>>(chunks =>
             chunks.Single().Text == "Uno\n\nDos" && chunks.Single().SourceVersionId == work.Version.Id));
         _events.Received(1).Changed(new SourceKey(CampaignId, work.Source.Id));
@@ -232,6 +234,7 @@ public sealed class SourceHandlerTests
         SourceAvailabilityDto.Unavailable,
         null,
         new SourceProcessingDto(SourceProcessingStateDto.Queued, null, 0),
+        null,
         _time.GetUtcNow(),
         _time.GetUtcNow());
 }

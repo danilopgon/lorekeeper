@@ -166,7 +166,10 @@ export class SourceListStore {
       before.pendingUpdate !== after.pendingUpdate ||
       before.error !== after.error;
     if (changed) {
-      const detail = after.pendingUpdate ?? after.label;
+      // An available source can still carry an error, from a failed embedding; it is announced instead of the label.
+      const availableError =
+        after.label === 'Disponible' ? after.error?.replace(/\.$/, '') : undefined;
+      const detail = after.pendingUpdate ?? availableError ?? after.label;
       this.announcement.set(`«${next.title}»: ${detail}.`);
     }
   }

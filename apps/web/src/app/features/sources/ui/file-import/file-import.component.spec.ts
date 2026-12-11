@@ -246,6 +246,7 @@ function source(): SourceDto {
     availability: 'unavailable',
     lastPublishedAt: null,
     processing: { state: 'queued', errorCode: null, attempts: 0 },
+    semanticIndex: null,
     createdAt: '2026-12-10T09:00:00Z',
     updatedAt: '2026-12-10T09:00:00Z',
   };

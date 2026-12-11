@@ -28,10 +28,14 @@ public sealed class RetrySourceHandler(
             return locked.Error!;
         }
 
-        if (locked.Value.Pending?.Job is not { State: IngestionJobState.Failed } failedJob)
+        // A failed update comes first: its new version would replace the published one and its embeddings anyway (`06`).
+        var failedJob = locked.Value.Pending?.Job is { State: IngestionJobState.Failed } failedVersion
+            ? failedVersion
+            : locked.Value.FailedEmbedding;
+        if (failedJob is null)
         {
             await sources.ReleaseAsync(cancellationToken);
-            return Error.Conflict(RetryUnavailableCode, "The source has no failed version to retry.");
+            return Error.Conflict(RetryUnavailableCode, "The source has nothing failed to retry.");
         }
 
         failedJob.Requeue(timeProvider.GetUtcNow());

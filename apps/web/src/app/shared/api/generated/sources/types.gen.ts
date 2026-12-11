@@ -75,6 +75,7 @@ export type SourceDto = {
     availability: SourceAvailabilityDto;
     lastPublishedAt: null | string;
     processing: null | SourceProcessingDto;
+    semanticIndex: null | SourceSemanticIndexDto;
     createdAt: string;
     updatedAt: string;
 };
@@ -107,6 +108,14 @@ export type SourceSearchResultDto = {
     endLine: number | string;
     text: string;
 };
+
+export type SourceSemanticIndexDto = {
+    state: SourceSemanticIndexStateDto;
+    errorCode: null | string;
+    attempts: number | string;
+};
+
+export type SourceSemanticIndexStateDto = 'queued' | 'processing' | 'ready' | 'failed';
 
 export type SourceTextChunkDto = {
     id: string;

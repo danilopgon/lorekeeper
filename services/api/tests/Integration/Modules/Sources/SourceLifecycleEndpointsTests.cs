@@ -53,7 +53,7 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
         version.Id.Should().NotBe(firstVersion!.Value);
         (await db.Chunks.Where(chunk => chunk.SourceVersionId != bystander.VersionId).Select(chunk => chunk.SourceVersionId).Distinct().ToListAsync())
             .Should().Equal(version.Id);
-        (await db.Jobs.CountAsync(job => job.SourceVersionId == version.Id)).Should().Be(1);
+        (await db.Jobs.CountAsync(job => job.SourceVersionId == version.Id && job.Kind == IngestionJobKind.Process)).Should().Be(1);
         await ShouldBeIntactAsync(bystander);
     }
 
@@ -108,7 +108,7 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
         await using var scope = _api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
         (await db.Versions.CountAsync()).Should().Be(1);
-        (await db.Jobs.CountAsync()).Should().Be(1);
+        (await db.Jobs.CountAsync(job => job.Kind == IngestionJobKind.Process)).Should().Be(1);
     }
 
     [Fact]
@@ -366,14 +366,14 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
         var source = await db.Sources.SingleAsync(source => source.Id == bystander.SourceId);
         source.Should().BeEquivalentTo(new { PublishedVersionId = (Guid?)bystander.VersionId, IsRemoved = false });
         (await db.Chunks.CountAsync(chunk => chunk.SourceVersionId == bystander.VersionId)).Should().Be(bystander.Chunks).And.BePositive();
-        (await db.Jobs.CountAsync(job => job.SourceVersionId == bystander.VersionId)).Should().Be(1);
+        (await db.Jobs.CountAsync(job => job.SourceVersionId == bystander.VersionId && job.Kind == IngestionJobKind.Process)).Should().Be(1);
     }
 
     private async Task ShouldOnlyHoldTheBystanderAsync(SourcesDbContext db, Bystander bystander)
     {
         (await db.Versions.Select(version => version.Id).ToListAsync()).Should().Equal(bystander.VersionId);
         (await db.Chunks.AllAsync(chunk => chunk.SourceVersionId == bystander.VersionId)).Should().BeTrue();
-        (await db.Jobs.Select(job => job.SourceVersionId).ToListAsync()).Should().Equal(bystander.VersionId);
+        (await db.Jobs.Where(job => job.Kind == IngestionJobKind.Process).Select(job => job.SourceVersionId).ToListAsync()).Should().Equal(bystander.VersionId);
         await ShouldBeIntactAsync(bystander);
     }
 

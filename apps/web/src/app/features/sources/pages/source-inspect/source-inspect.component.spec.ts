@@ -152,6 +152,7 @@ function sourceText(): SourceTextDto {
       availability: 'available',
       lastPublishedAt: '2026-12-10T09:00:00Z',
       processing: null,
+      semanticIndex: null,
       createdAt: '2026-12-10T09:00:00Z',
       updatedAt: '2026-12-10T09:00:00Z',
     },

@@ -1,4 +1,6 @@
+using Api.Common.Ai;
 using Api.Common.Persistence;
+using Integration.Common.Ai.Fakes;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using FluentAssertions;
@@ -9,6 +11,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Testcontainers.PostgreSql;
 
 namespace Integration.Modules.Sources;
@@ -46,6 +49,8 @@ internal sealed class SourcesApi : IAsyncDisposable
             builder.UseSetting("Sources:Events:PingInterval", "00:00:00.100");
             builder.ConfigureTestServices(services =>
             {
+                // Embed jobs follow every publication; the fake keeps them off any real provider (`05`, Vector retrieval).
+                services.Replace(ServiceDescriptor.Singleton<IEmbeddingGenerator>(new FakeEmbeddingGenerator()));
                 if (!runWorker)
                 {
                     ApiFactory.RemoveIngestionWorker(services);

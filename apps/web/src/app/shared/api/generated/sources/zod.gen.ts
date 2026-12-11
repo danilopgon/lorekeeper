@@ -78,35 +78,6 @@ export const zSourceProcessingDto = z.object({
     ])
 });
 
-export const zSourceDto = z.object({
-    id: z.string(),
-    campaignId: z.string(),
-    title: z.string(),
-    origin: zSourceOriginDto,
-    category: zSourceCategoryDto.nullable(),
-    knowledgeStatus: zKnowledgeStatusDto,
-    availability: zSourceAvailabilityDto,
-    lastPublishedAt: z.iso.datetime({ offset: true }).nullable(),
-    processing: zSourceProcessingDto.nullable(),
-    createdAt: z.iso.datetime({ offset: true }),
-    updatedAt: z.iso.datetime({ offset: true })
-});
-
-export const zImportItemDto = z.object({
-    index: z.union([
-        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
-    ]),
-    fileName: z.string(),
-    outcome: zImportOutcomeDto,
-    source: zSourceDto.nullable(),
-    errorCode: z.string().nullable()
-});
-
-export const zImportSourcesResultDto = z.object({
-    items: z.array(zImportItemDto)
-});
-
 export const zSourceRemovedEventDto = z.object({
     id: z.string(),
     campaignId: z.string()
@@ -130,6 +101,52 @@ export const zSourceSearchResultDto = z.object({
 
 export const zSourceSearchDto = z.object({
     results: z.array(zSourceSearchResultDto)
+});
+
+export const zSourceSemanticIndexStateDto = z.enum([
+    'queued',
+    'processing',
+    'ready',
+    'failed'
+]);
+
+export const zSourceSemanticIndexDto = z.object({
+    state: zSourceSemanticIndexStateDto,
+    errorCode: z.string().nullable(),
+    attempts: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ])
+});
+
+export const zSourceDto = z.object({
+    id: z.string(),
+    campaignId: z.string(),
+    title: z.string(),
+    origin: zSourceOriginDto,
+    category: zSourceCategoryDto.nullable(),
+    knowledgeStatus: zKnowledgeStatusDto,
+    availability: zSourceAvailabilityDto,
+    lastPublishedAt: z.iso.datetime({ offset: true }).nullable(),
+    processing: zSourceProcessingDto.nullable(),
+    semanticIndex: zSourceSemanticIndexDto.nullable(),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true })
+});
+
+export const zImportItemDto = z.object({
+    index: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    fileName: z.string(),
+    outcome: zImportOutcomeDto,
+    source: zSourceDto.nullable(),
+    errorCode: z.string().nullable()
+});
+
+export const zImportSourcesResultDto = z.object({
+    items: z.array(zImportItemDto)
 });
 
 export const zSourceTextChunkDto = z.object({
