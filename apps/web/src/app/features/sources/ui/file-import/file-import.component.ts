@@ -1,11 +1,22 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { KnowledgeStatusDto, SourceCategoryDto } from '../../../../shared/api/generated/sources';
 import { sourceErrorMessage, toSourceApiError } from '../../api/source-api-error';
 import { SourceCommands } from '../../api/source-commands.service';
 import {
   fileProblemMessage,
+  isBlankNet,
   maxBatchFiles,
+  maxTitleLength,
   reviewFile,
   ReviewedFile,
 } from '../../models/file-review';
@@ -22,6 +33,7 @@ interface ImportRow {
   include: boolean;
   /** Titles of this campaign's sources with the same content. */
   duplicateOf: string[];
+  titleError: string | null;
   outcome: { accepted: boolean; message: string } | null;
 }
 
@@ -30,6 +42,7 @@ type Phase = 'select' | 'reading' | 'review' | 'importing' | 'done';
 /** Selects Markdown and text files, reviews them in the browser and imports the chosen ones. */
 @Component({
   imports: [FormsModule],
+  host: { '(dragover)': '$event.preventDefault()', '(drop)': '$event.preventDefault()' },
   selector: 'app-file-import',
   templateUrl: './file-import.component.html',
 })
@@ -39,6 +52,8 @@ export class FileImportComponent {
 
   private readonly commands = inject(SourceCommands);
   private readonly store = inject(SourceListStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly categoryOptions = categoryOptions;
   protected readonly knowledgeStatusOptions = knowledgeStatusOptions;
@@ -47,6 +62,8 @@ export class FileImportComponent {
   protected readonly rows = signal<ImportRow[]>([]);
   protected readonly selectionError = signal<string | null>(null);
   protected readonly importError = signal<string | null>(null);
+  /** The duplicate check failed: every file starts excluded until it succeeds or is ticked. */
+  protected readonly matchesFailed = signal(false);
   protected readonly dragging = signal(false);
   protected readonly includedCount = signal(0);
   protected readonly summary = computed(() => {
@@ -63,6 +80,7 @@ export class FileImportComponent {
 
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
+    event.stopPropagation();
     this.dragging.set(false);
     void this.review([...(event.dataTransfer?.files ?? [])]);
   }
@@ -77,16 +95,50 @@ export class FileImportComponent {
   }
 
   protected reset(): void {
+    if (this.phase() === 'importing') {
+      return;
+    }
     this.rows.set([]);
     this.selectionError.set(null);
     this.importError.set(null);
+    this.matchesFailed.set(false);
     this.phase.set('select');
+    this.focusAfterRender('#import-files');
+  }
+
+  /** Runs the duplicate check again for the files under review. */
+  protected async recheck(): Promise<void> {
+    const rows = this.rows();
+    const duplicates = await this.findDuplicates(
+      rows.flatMap((row) => (row.review.valid ? [row.review.hash] : [])),
+    );
+    if (!duplicates) {
+      return;
+    }
+    for (const row of rows) {
+      row.duplicateOf = row.review.valid ? (duplicates.get(row.review.hash) ?? []) : [];
+      row.include = row.review.valid && row.duplicateOf.length === 0;
+    }
+    this.rows.set([...rows]);
+    this.countIncluded();
   }
 
   /** Imports the included files into the campaign selected when the review was confirmed. */
   protected async confirm(): Promise<void> {
     const included = this.rows().filter((row) => row.include && row.review.valid);
     if (this.phase() !== 'review' || included.length === 0) {
+      return;
+    }
+    for (const row of this.rows()) {
+      row.titleError =
+        row.include && (isBlankNet(row.title) || [...row.title.trim()].length > maxTitleLength)
+          ? `Escribe un título de entre 1 y ${maxTitleLength} caracteres.`
+          : null;
+    }
+    this.rows.set([...this.rows()]);
+    const invalid = included.findIndex((row) => row.titleError);
+    if (invalid !== -1) {
+      this.focusAfterRender(`#import-title-${this.rows().indexOf(included[invalid])}`);
       return;
     }
     const campaignId = this.campaignId();
@@ -118,6 +170,7 @@ export class FileImportComponent {
       }
       this.rows.set([...this.rows()]);
       this.phase.set('done');
+      this.focusAfterRender('#import-summary');
     } catch (error) {
       this.importError.set(sourceErrorMessage(toSourceApiError(error).code));
       this.phase.set('review');
@@ -140,41 +193,59 @@ export class FileImportComponent {
     this.selectionError.set(null);
     this.phase.set('reading');
 
-    const campaignId = this.campaignId();
-    const reviews = await Promise.all(files.map((file) => reviewFile(file)));
-    const hashes = [...new Set(reviews.flatMap((review) => (review.valid ? [review.hash] : [])))];
-    let duplicates = new Map<string, string[]>();
-    if (hashes.length > 0) {
-      try {
-        const matches = await this.commands.findContentMatches(campaignId, hashes);
-        duplicates = matches.reduce(
-          (byHash, match) =>
-            byHash.set(match.hash, [...(byHash.get(match.hash) ?? []), match.title]),
-          new Map<string, string[]>(),
-        );
-      } catch {
-        this.importError.set(
-          'No se pudo comprobar si hay duplicados; revisa la lista antes de importar.',
-        );
-      }
+    // One file at a time keeps memory bounded with 50 files of 1 MiB.
+    const reviews: ReviewedFile[] = [];
+    for (const file of files) {
+      reviews.push(await reviewFile(file));
     }
+    this.matchesFailed.set(false);
+    const duplicates =
+      (await this.findDuplicates(
+        reviews.flatMap((review) => (review.valid ? [review.hash] : [])),
+      )) ?? undefined;
 
     this.rows.set(
       reviews.map((review, index) => {
-        const duplicateOf = review.valid ? (duplicates.get(review.hash) ?? []) : [];
+        const duplicateOf = review.valid ? (duplicates?.get(review.hash) ?? []) : [];
         return {
           file: files[index],
           review,
           title: review.valid ? review.proposedTitle : '',
           category: '',
           knowledgeStatus: 'unknown',
-          include: review.valid && duplicateOf.length === 0,
+          include: review.valid && duplicates !== undefined && duplicateOf.length === 0,
           duplicateOf,
+          titleError: null,
           outcome: null,
         };
       }),
     );
     this.countIncluded();
     this.phase.set('review');
+  }
+
+  /** Titles of this campaign's sources by content hash, or `undefined` when the check failed. */
+  private async findDuplicates(hashes: string[]): Promise<Map<string, string[]> | undefined> {
+    const unique = [...new Set(hashes)];
+    if (unique.length === 0) {
+      return new Map();
+    }
+    try {
+      const matches = await this.commands.findContentMatches(this.campaignId(), unique);
+      this.matchesFailed.set(false);
+      return matches.reduce(
+        (byHash, match) => byHash.set(match.hash, [...(byHash.get(match.hash) ?? []), match.title]),
+        new Map<string, string[]>(),
+      );
+    } catch {
+      this.matchesFailed.set(true);
+      return undefined;
+    }
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 }

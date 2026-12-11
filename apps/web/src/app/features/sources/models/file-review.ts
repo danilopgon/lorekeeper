@@ -62,7 +62,7 @@ export async function reviewFile(file: File): Promise<ReviewedFile> {
 
   const format = extension === '.txt' ? 'text' : 'markdown';
   const body = format === 'markdown' ? withoutFrontmatter(text) : text;
-  if (body.trim() === '') {
+  if (isBlankNet(body)) {
     return { valid: false, fileName, problem: 'empty' };
   }
 
@@ -78,38 +78,75 @@ export async function reviewFile(file: File): Promise<ReviewedFile> {
 /** First Markdown heading outside code fences, otherwise the file name without extension. */
 export function proposeTitle(fileName: string, markdown: string | null): string {
   const heading = markdown ? firstHeading(markdown) : undefined;
-  const title = heading ?? fileName.replace(/\.(md|markdown|txt)$/i, '');
-  return [...title.trim()].slice(0, maxTitleLength).join('');
+  const title = trimNet(heading ?? fileName.replace(/\.(md|markdown|txt)$/i, ''));
+  return [...title].slice(0, maxTitleLength).join('');
 }
+
+// The same CommonMark subset as the server's MarkdownSyntax: ATX headings and fenced code blocks.
+const atxHeading = /^ {0,3}#{1,6}(?:[ \t]+(.*))?$/;
+const closingHashes = /(?:^|[ \t]+)#+[ \t]*$/;
+const fenceOpening = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const fenceClosing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 function firstHeading(markdown: string): string | undefined {
   let fence: string | undefined;
-  for (const line of markdown.split(/\r?\n/)) {
-    const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fenceMatch) {
-      const marker = fenceMatch[1][0];
-      fence = fence === undefined ? marker : fence === marker ? undefined : fence;
-      continue;
-    }
+  for (const line of lines(markdown)) {
     if (fence !== undefined) {
+      const closing = fenceClosing.exec(line);
+      if (closing && closing[1][0] === fence[0] && closing[1].length >= fence.length) {
+        fence = undefined;
+      }
       continue;
     }
-    const heading = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
-    if (heading && heading[1].trim() !== '') {
-      return heading[1].trim();
+    const opening = fenceOpening.exec(line);
+    if (opening && !(opening[1][0] === '`' && opening[2].includes('`'))) {
+      fence = opening[1];
+      continue;
+    }
+    const heading = atxHeading.exec(line);
+    const text = heading ? trimNet((heading[1] ?? '').replace(closingHashes, '')) : '';
+    if (text !== '') {
+      return text;
     }
   }
   return undefined;
 }
 
-/** Drops YAML frontmatter: line 1 is `---` and a later line is `---` or `...` (`03`). */
+/** Drops YAML frontmatter: line 1 is `---` and a later line is `---` or `...`, ignoring trailing whitespace. */
 function withoutFrontmatter(text: string): string {
-  const lines = text.split(/\r?\n/);
-  if (lines[0] !== '---') {
+  const all = lines(text);
+  if (all.length < 2 || trimEndNet(all[0]) !== '---') {
     return text;
   }
-  const end = lines.findIndex((line, index) => index > 0 && (line === '---' || line === '...'));
-  return end === -1 ? text : lines.slice(end + 1).join('\n');
+  const end = all.findIndex(
+    (line, index) => index > 0 && ['---', '...'].includes(trimEndNet(line)),
+  );
+  return end === -1 ? text : all.slice(end + 1).join('\n');
+}
+
+/** Lines split on `\n` without their line break, like the server's SourceLines. */
+function lines(text: string): string[] {
+  return text.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
+}
+
+// .NET `char.IsWhiteSpace`, which the server uses: unlike JavaScript `\s` it includes U+0085
+// and excludes U+FEFF.
+const netWhitespace =
+  '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+const leadingWhitespace = new RegExp(`^[${netWhitespace}]+`);
+const trailingWhitespace = new RegExp(`[${netWhitespace}]+$`);
+
+/** Whether the text is empty or whitespace only, as .NET `string.IsNullOrWhiteSpace`. */
+export function isBlankNet(text: string): boolean {
+  return trimNet(text) === '';
+}
+
+function trimNet(text: string): string {
+  return trimEndNet(text).replace(leadingWhitespace, '');
+}
+
+function trimEndNet(text: string): string {
+  return text.replace(trailingWhitespace, '');
 }
 
 function extensionOf(fileName: string): (typeof supportedExtensions)[number] | undefined {

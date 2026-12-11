@@ -79,7 +79,7 @@ Reglas:
 
 | Pieza | Dónde | Contrato |
 | --- | --- | --- |
-| `action-primary` | `@utility` en `styles.css` | Acción principal de una región (`button`, o `a` solo si la acción navega a un flujo). Mono 600, versales, `tracking-action`, pimentón profundo con `on-accent`; hover tinta, active tinta secundaria; deshabilitado por tres canales (fondo, tinta, cursor) más el atributo `disabled`. Una sola por región. |
+| `action-primary` | `@utility` en `styles.css` | Acción principal de una región (`button`, o `a` solo si la acción navega a un flujo). Mono 600, versales, `tracking-action`, pimentón profundo con `on-accent`; hover tinta, active tinta secundaria; deshabilitado por tres canales (fondo, tinta, cursor) más el atributo `disabled`, o `aria-disabled="true"` cuando el botón puede tener el foco (envíos en curso), para no perderlo. Una sola por región. |
 | `action-link` | `@utility` | Navegación y acciones secundarias. Newsreader 600, pimentón profundo subrayado; hover tinta; `aria-current="page"` en tinta con subrayado grueso. Área táctil ampliada con `py-2` en las navegaciones. |
 | `field-input` | `@utility` | Borde `ink-tertiary` (≥ 3:1), fondo pergamino; `aria-invalid="true"` pasa el borde a pimentón profundo; el error es texto asociado con `aria-describedby`, nunca solo color. Etiqueta visible en Newsreader. |
 | `folio` | `@utility` | Línea de foliación: mono, versales, tracking ceremonial, pimentón profundo. Solo con un dato real ("3 campañas"); se omite si no lo hay. Sin separadores `·` ni `◆` de relleno. |

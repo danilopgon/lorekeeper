@@ -57,7 +57,7 @@
   campaign: ash-crown
   kind: no-evidence
   question: "¿Qué hay dentro de la trampilla bajo el muelle?"
-  expected_sources: []
+  expected_sources: [sesion-03.md]
   expected_facts:
     - "Las notas de sesión dicen que aún no la han abierto."
   forbidden_facts:

@@ -91,9 +91,61 @@ describe('FileImportComponent', () => {
     await settle();
 
     expect(text()).toContain('Importadas: 1. Sin importar: 1.');
+    expect(document.activeElement?.id).toBe('import-summary');
     expect(text()).toContain('A: Importada.');
     expect(text()).toContain('B: Escribe un título de entre 1 y 120 caracteres.');
-    expect(button('Importar más archivos')).toBeTruthy();
+    button('Importar más archivos').click();
+    await settle();
+    expect(document.activeElement?.id).toBe('import-files');
+  });
+
+  it('hides Cancelar while the import runs', async () => {
+    select([file('a.md', '# A\n\nUno.')]);
+    (await expectRequest('POST', `${sourcesUrl}/content-matches`)).flush({ matches: [] });
+    await settle();
+
+    button('Importar 1 archivo').click();
+    await settle();
+    expect(buttons()).not.toContain('Cancelar');
+    expect(buttons()).toContain('Importando…');
+    (await expectRequest('POST', `${sourcesUrl}/imports`)).flush({ items: [] });
+    await settle();
+  });
+
+  it('excludes every file when the duplicate check fails until it is checked again', async () => {
+    select([file('a.md', '# A\n\nUno.')]);
+    (await expectRequest('POST', `${sourcesUrl}/content-matches`)).flush(null, {
+      status: 0,
+      statusText: 'Unknown Error',
+    });
+    await settle();
+
+    expect(text()).toContain('No se pudo comprobar si hay duplicados');
+    expect(checkbox(0).checked).toBe(false);
+    expect(button('Importar 0 archivos').getAttribute('aria-disabled')).toBe('true');
+
+    button('Volver a comprobar').click();
+    (await expectRequest('POST', `${sourcesUrl}/content-matches`)).flush({ matches: [] });
+    await settle();
+
+    expect(text()).not.toContain('No se pudo comprobar si hay duplicados');
+    expect(checkbox(0).checked).toBe(true);
+  });
+
+  it('asks for a title before sending a file without one', async () => {
+    select([file('.md', 'Texto sin encabezado.')]);
+    (await expectRequest('POST', `${sourcesUrl}/content-matches`)).flush({ matches: [] });
+    await settle();
+
+    button('Importar 1 archivo').click();
+    await settle();
+
+    const title = input('#import-title-0');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(element(`#${title.getAttribute('aria-describedby')}`).textContent).toContain(
+      'Escribe un título de entre 1 y 120 caracteres.',
+    );
+    expect(document.activeElement).toBe(title);
   });
 
   it('keeps the review when the import request fails', async () => {
@@ -166,6 +218,12 @@ describe('FileImportComponent', () => {
       throw new Error(`No button ${label}`);
     }
     return found;
+  }
+
+  function buttons(): string[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map(
+      (candidate) => candidate.textContent?.trim() ?? '',
+    );
   }
 
   function text(): string {

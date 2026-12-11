@@ -38,6 +38,17 @@ describe('reviewFile', () => {
     });
   });
 
+  it('treats whitespace and frontmatter as the server does', async () => {
+    expect(await reviewFile(file('nel.txt', '\u0085'))).toMatchObject({ problem: 'empty' });
+    expect((await reviewFile(file('zwnbsp.txt', '\uFEFF\uFEFF'))).valid).toBe(true);
+    expect(await reviewFile(file('fm.md', '--- \nk: v\n--- \n'))).toMatchObject({
+      problem: 'empty',
+    });
+    expect(await reviewFile(file('crlf.md', '---\r\nk: v\r\n---\r\n\r\n'))).toMatchObject({
+      problem: 'empty',
+    });
+  });
+
   it('accepts a file of exactly 1 MiB plus a BOM', async () => {
     const reviewed = await reviewFile(file('max.txt', '﻿' + 'a'.repeat(1024 * 1024)));
     expect(reviewed.valid).toBe(true);
@@ -47,6 +58,12 @@ describe('reviewFile', () => {
 describe('proposeTitle', () => {
   it('skips frontmatter-free code fences and closing hashes', () => {
     expect(proposeTitle('x.md', '```\n# no\n```\n## Sí ##\n')).toBe('Sí');
+  });
+
+  it('follows fence length and inline code spans like the server', () => {
+    expect(proposeTitle('x.md', '````\n# no\n```\n# todavía no\n````\n# Sí')).toBe('Sí');
+    expect(proposeTitle('x.md', '```js```\n# Título')).toBe('Título');
+    expect(proposeTitle('x.md', '#\n# ##\n# Real')).toBe('Real');
   });
 
   it('cuts long titles to 120 characters', () => {

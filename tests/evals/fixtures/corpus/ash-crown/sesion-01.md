@@ -2,6 +2,7 @@
 session: 1
 fecha: 2026-09-20
 ---
+
 # Sesión 1 — Llegada a Puerto Gris
 
 Los PJs llegan en la carreta de Bram. Lluvia, barro, nadie les espera.
@@ -13,5 +14,6 @@ Los PJs llegan en la carreta de Bram. Lluvia, barro, nadie les espera.
 - Iria (PJ, la clériga) nota un símbolo de una corona quemada en la viga del comedor.
 
 ## Notas sueltas
-* los jugadores NO saben todavía que Mirela trabaja para la Corona de Ceniza
-* Bram se queda en el establo, pide que le despierten al alba
+
+- los jugadores NO saben todavía que Mirela trabaja para la Corona de Ceniza
+- Bram se queda en el establo, pide que le despierten al alba

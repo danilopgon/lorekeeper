@@ -35,7 +35,20 @@
       Destino: <strong class="text-ink-primary">{{ campaignName() }}</strong>
     </p>
     @if (phase() === 'done') {
-      <p class="mb-4 font-semibold" role="status">{{ summary() }}</p>
+      <p id="import-summary" class="mb-4 font-semibold" role="status" tabindex="-1">
+        {{ summary() }}
+      </p>
+    }
+    @if (matchesFailed() && phase() === 'review') {
+      <div class="mb-4" role="alert">
+        <p class="font-semibold text-pimenton-deep">
+          No se pudo comprobar si hay duplicados, así que ningún archivo está marcado. Vuelve a
+          comprobarlo o marca los que quieras importar.
+        </p>
+        <button type="button" class="action-link py-2" (click)="recheck()">
+          Volver a comprobar
+        </button>
+      </div>
     }
     <ul class="m-0 list-none p-0" aria-label="Archivos seleccionados">
       @for (row of rows(); track $index) {
@@ -64,7 +77,7 @@
             </p>
           } @else {
             @if (row.duplicateOf.length > 0) {
-              <p class="mt-1 font-semibold text-pimenton-deep">
+              <p [id]="'import-duplicate-' + $index" class="mt-1 font-semibold text-pimenton-deep">
                 Mismo contenido que «{{ row.duplicateOf.join('», «') }}» en esta campaña.
               </p>
             }
@@ -77,7 +90,17 @@
                   [id]="'import-title-' + $index"
                   [name]="'title' + $index"
                   [(ngModel)]="row.title"
+                  [attr.aria-invalid]="row.titleError ? 'true' : null"
+                  [attr.aria-describedby]="row.titleError ? 'import-title-error-' + $index : null"
                 />
+                @if (row.titleError; as message) {
+                  <p
+                    [id]="'import-title-error-' + $index"
+                    class="mt-1 font-semibold text-pimenton-deep"
+                  >
+                    {{ message }}
+                  </p>
+                }
               </div>
               <div>
                 <label [for]="'import-category-' + $index" class="mb-1 block">Categoría</label>
@@ -114,6 +137,9 @@
                   [id]="'import-include-' + $index"
                   [name]="'include' + $index"
                   [(ngModel)]="row.include"
+                  [attr.aria-describedby]="
+                    row.duplicateOf.length > 0 ? 'import-duplicate-' + $index : null
+                  "
                   (ngModelChange)="countIncluded()"
                 />
                 {{ row.duplicateOf.length > 0 ? 'Importar de todos modos' : 'Importar' }}
@@ -146,7 +172,9 @@
                 : 'Importar ' + includedCount() + ' archivos'
           }}
         </button>
-        <button type="button" class="action-link py-2" (click)="reset()">Cancelar</button>
+        @if (phase() !== 'importing') {
+          <button type="button" class="action-link py-2" (click)="reset()">Cancelar</button>
+        }
       }
     </div>
   }
