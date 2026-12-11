@@ -141,7 +141,8 @@ export function isBlankNet(text: string): boolean {
   return trimNet(text) === '';
 }
 
-function trimNet(text: string): string {
+/** Trims .NET whitespace, as the server's `string.Trim()`. */
+export function trimNet(text: string): string {
   return trimEndNet(text).replace(leadingWhitespace, '');
 }
 

@@ -45,8 +45,13 @@
           No se pudo comprobar si hay duplicados, así que ningún archivo está marcado. Vuelve a
           comprobarlo o marca los que quieras importar.
         </p>
-        <button type="button" class="action-link py-2" (click)="recheck()">
-          Volver a comprobar
+        <button
+          type="button"
+          class="action-link py-2"
+          [attr.aria-disabled]="rechecking() ? 'true' : null"
+          (click)="recheck()"
+        >
+          {{ rechecking() ? 'Comprobando…' : 'Volver a comprobar' }}
         </button>
       </div>
     }

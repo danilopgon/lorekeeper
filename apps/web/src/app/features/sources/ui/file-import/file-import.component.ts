@@ -15,6 +15,7 @@ import { SourceCommands } from '../../api/source-commands.service';
 import {
   fileProblemMessage,
   isBlankNet,
+  trimNet,
   maxBatchFiles,
   maxTitleLength,
   reviewFile,
@@ -64,6 +65,7 @@ export class FileImportComponent {
   protected readonly importError = signal<string | null>(null);
   /** The duplicate check failed: every file starts excluded until it succeeds or is ticked. */
   protected readonly matchesFailed = signal(false);
+  protected readonly rechecking = signal(false);
   protected readonly dragging = signal(false);
   protected readonly includedCount = signal(0);
   protected readonly summary = computed(() => {
@@ -108,11 +110,16 @@ export class FileImportComponent {
 
   /** Runs the duplicate check again for the files under review. */
   protected async recheck(): Promise<void> {
+    if (this.rechecking() || this.phase() !== 'review') {
+      return;
+    }
     const rows = this.rows();
+    this.rechecking.set(true);
     const duplicates = await this.findDuplicates(
       rows.flatMap((row) => (row.review.valid ? [row.review.hash] : [])),
     );
-    if (!duplicates) {
+    this.rechecking.set(false);
+    if (!duplicates || this.phase() !== 'review' || this.rows() !== rows) {
       return;
     }
     for (const row of rows) {
@@ -131,7 +138,7 @@ export class FileImportComponent {
     }
     for (const row of this.rows()) {
       row.titleError =
-        row.include && (isBlankNet(row.title) || [...row.title.trim()].length > maxTitleLength)
+        row.include && (isBlankNet(row.title) || [...trimNet(row.title)].length > maxTitleLength)
           ? `Escribe un título de entre 1 y ${maxTitleLength} caracteres.`
           : null;
     }
