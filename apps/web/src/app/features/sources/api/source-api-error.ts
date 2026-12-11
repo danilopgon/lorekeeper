@@ -7,7 +7,10 @@ export type SourceField = 'title' | 'text' | 'category' | 'knowledgeStatus' | 'c
 /** Typed UI-facing error produced by the Sources API layer. */
 export type SourceApiError =
   | { kind: 'fieldError'; code: string; field: SourceField }
-  | { kind: 'conflict'; code: 'source_processing' | 'source_retry_unavailable' }
+  | {
+      kind: 'conflict';
+      code: 'source_processing' | 'source_retry_unavailable' | 'source_unpublished';
+    }
   | { kind: 'notFound'; code: 'source_not_found' | 'campaign_not_found' }
   | { kind: 'recoverableError'; code: string };
 
@@ -36,6 +39,8 @@ const messages: Readonly<Record<string, string>> = {
   source_processing: 'Esta fuente aún se está procesando. Espera a que termine para actualizarla.',
   source_retry_unavailable: 'No hay nada que reintentar en esta fuente.',
   source_not_found: 'Esta fuente ya no existe.',
+  source_unpublished: 'Esta fuente aún no tiene una versión disponible.',
+  source_search_query_invalid: 'Escribe entre 1 y 200 caracteres para buscar.',
   campaign_not_found: 'Esta campaña ya no existe.',
   source_processing_failed: 'No se pudo procesar el contenido.',
   source_processing_unavailable: 'El procesamiento no está disponible ahora mismo.',
@@ -70,7 +75,11 @@ export function toSourceApiError(error: unknown): SourceApiError {
 
   const code = zProblemDetails.safeParse(error.error).data?.code;
 
-  if (code === 'source_processing' || code === 'source_retry_unavailable') {
+  if (
+    code === 'source_processing' ||
+    code === 'source_retry_unavailable' ||
+    code === 'source_unpublished'
+  ) {
     return { kind: 'conflict', code };
   }
 

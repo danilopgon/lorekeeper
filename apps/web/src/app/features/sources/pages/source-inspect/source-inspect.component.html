@@ -1,0 +1,81 @@
+<p>
+  <a
+    class="action-link inline-block py-2"
+    [routerLink]="['/campaigns', campaignId(), 'sources']"
+    [queryParams]="backParams()"
+    >{{ query()?.trim() ? 'Volver a la búsqueda' : 'Volver a las fuentes' }}</a
+  >
+</p>
+
+@switch (state().kind) {
+  @case ('loading') {
+    <p class="mt-6 text-ink-secondary" role="status">Cargando la fuente…</p>
+  }
+  @case ('error') {
+    @if (state(); as current) {
+      @if (current.kind === 'error') {
+        <div class="mt-6" role="alert">
+          <p class="font-semibold text-pimenton-deep">{{ current.message }}</p>
+          @if (current.retryable) {
+            <button type="button" class="action-link py-2" (click)="retry()">
+              Volver a cargar
+            </button>
+          }
+        </div>
+      }
+    }
+  }
+  @case ('ready') {
+    @if (state(); as current) {
+      @if (current.kind === 'ready') {
+        <h2 id="inspect-heading" class="mt-4 text-3xl" tabindex="-1">
+          {{ current.text.source.title }}
+        </h2>
+        @if (markedLabel(); as label) {
+          <p class="folio mt-1">{{ label }}</p>
+        }
+        @if (moved()) {
+          <p class="mt-4 font-semibold text-pimenton-deep" role="status">
+            La fuente ha cambiado desde la búsqueda y el fragmento ya no está en esas líneas. Vuelve
+            a buscar para encontrarlo.
+          </p>
+        }
+        <div class="mt-6 bg-surface-sunken p-4 font-serif sm:p-6">
+          @for (segment of segments(); track $index) {
+            @if (segment.marked) {
+              <section
+                id="inspect-fragment"
+                tabindex="-1"
+                class="-mx-2 border-l-2 border-pimenton bg-surface-accent-tint px-2"
+                [attr.aria-label]="'Fragmento encontrado: ' + markedLabel()"
+              >
+                @for (line of segment.lines; track line.number) {
+                  <ng-container
+                    [ngTemplateOutlet]="lineTemplate"
+                    [ngTemplateOutletContext]="{ $implicit: line }"
+                  />
+                }
+              </section>
+            } @else {
+              @for (line of segment.lines; track line.number) {
+                <ng-container
+                  [ngTemplateOutlet]="lineTemplate"
+                  [ngTemplateOutletContext]="{ $implicit: line }"
+                />
+              }
+            }
+          }
+        </div>
+      }
+    }
+  }
+}
+
+<ng-template #lineTemplate let-line>
+  <div class="grid grid-cols-[3.5rem_1fr] gap-x-3">
+    <span class="text-right font-mono text-sm text-ink-tertiary select-none" aria-hidden="true">{{
+      line.number
+    }}</span>
+    <span class="min-h-[1.5em] break-words whitespace-pre-wrap">{{ line.text }}</span>
+  </div>
+</ng-template>

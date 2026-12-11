@@ -85,6 +85,30 @@ internal sealed class SourcesApi : IAsyncDisposable
         return (await response.Content.ReadFromJsonAsync<JsonObject>())!;
     }
 
+    /// <summary>Imports one file and returns the new source's id.</summary>
+    public async Task<string> ImportAsync(string campaignId, string fileName, string text, string title)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(text));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "files", fileName);
+        form.Add(
+            new StringContent(
+                System.Text.Json.JsonSerializer.Serialize(new[] { new { title, category = (string?)null, knowledgeStatus = "unknown" } }),
+                System.Text.Encoding.UTF8,
+                "application/json"),
+            "metadata");
+
+        using var response = await Client.PostAsync($"/api/campaigns/{campaignId}/sources/imports", form);
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Accepted);
+        var item = (await response.Content.ReadFromJsonAsync<JsonObject>())!["items"]![0]!;
+        item["outcome"]!.GetValue<string>().Should().Be("accepted", item.ToJsonString());
+        return item["source"]!["id"]!.GetValue<string>();
+    }
+
+    public Task<JsonObject> WaitUntilAvailableAsync(string campaignId, string sourceId) =>
+        WaitForSourceAsync(campaignId, sourceId, source => source["availability"]!.GetValue<string>() == "available");
+
     public async Task<JsonArray> ListAsync(string campaignId) =>
         (await Client.GetFromJsonAsync<JsonArray>($"/api/campaigns/{campaignId}/sources"))!;
 

@@ -10,6 +10,8 @@ import {
   PasteSourceRequest,
   SourceCategoryDto,
   SourceDto,
+  SourceSearchResultDto,
+  SourceTextDto,
 } from '../../../shared/api/generated/sources';
 import {
   zEditSourceResponse,
@@ -17,7 +19,9 @@ import {
   zImportSourcesResponse,
   zListSourcesResponse,
   zPasteSourceResponse,
+  zGetSourceTextResponse,
   zRetrySourceResponse,
+  zSearchSourcesResponse,
   zUpdateSourceContentResponse,
 } from '../../../shared/api/generated/sources/zod.gen';
 import { toSourceApiError } from './source-api-error';
@@ -47,6 +51,23 @@ export class SourceCommands {
   /** Lists the campaign's non-removed sources. */
   list(campaignId: string): Promise<SourceDto[]> {
     return this.send(this.http.get<unknown>(sourcesUrl(campaignId)), zListSourcesResponse.parse);
+  }
+
+  /** Fragments of the campaign's published sources that match the words, most relevant first. */
+  async search(campaignId: string, query: string): Promise<SourceSearchResultDto[]> {
+    const result = await this.send(
+      this.http.get<unknown>(`${sourcesUrl(campaignId)}/search`, { params: { q: query } }),
+      zSearchSourcesResponse.parse,
+    );
+    return result.results;
+  }
+
+  /** The published text of one source with its chunk locators. */
+  text(campaignId: string, sourceId: string): Promise<SourceTextDto> {
+    return this.send(
+      this.http.get<unknown>(`${sourceUrl(campaignId, sourceId)}/text`),
+      zGetSourceTextResponse.parse,
+    );
   }
 
   /** Adds pasted text as a new source; it is queued for processing. */

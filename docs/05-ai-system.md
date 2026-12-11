@@ -79,6 +79,18 @@ grounded response + sources
 - Return source identity and heading path with every selected chunk.
 - If evidence is insufficient, say so; do not fill gaps with confident prose.
 
+## Lexical search (05A)
+
+Decided 2026-12-11 under the delegated technical authority in `docs/conventions/autonomous-delivery.md`; the evidence is the committed eval baseline below.
+
+- **Configuration:** a `lorekeeper_spanish` text search configuration, a copy of PostgreSQL's `spanish` (stemming and stop words) with `unaccent` before stemming, so `sesion` finds `Sesión` and `monedas` finds `moneda`.
+- **Index:** `source_chunks.search_vector`, a stored generated `tsvector` over the chunk text, with a GIN index. Chunks are exact slices of the note, so a section's heading line is part of its first chunk. The index is written in the same transaction as the chunks, so there is no separate indexing stage in the source states.
+- **Query:** the operator's words are parsed with `plainto_tsquery` and combined with OR, so a question still finds fragments that contain only some of its words; `ts_rank_cd` (cover density) ranks fragments that contain more of the words, closer together, first. Ties: newer source first, then chunk order. A query that is only stop words returns nothing.
+- **Scope:** one SQL statement joins each chunk to its source's published version, the source not removed, in the requested campaign. A search that starts before a removal commits may still list that source; opening it then reports that it no longer exists.
+- **Result:** the whole chunk, its source, heading path and real line range. No server-side highlighting (`ts_headline`), so result text is never markup.
+- **Limits:** 20 results by default, at most 50.
+- **Baseline:** recorded with the eval runner in `tests/evals/`.
+
 ## Reranking experiments
 
 Before adopting a reranker in the production path, compare at least the relevant retrieval variants on the same committed corpus:
@@ -158,7 +170,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **04A:** decided in `03` (Source) and ADR-009. Preserve knowledge status; unknown is not confirmed canon.
 - **04B:** Notion root per campaign, supported block types, tables, remote deletion and sync.
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
-- **05A:** FTS language/configuration, ranking, snippet and locator contract, candidate limits.
+- **05A:** decided 2026-12-11 in [Lexical search (05A)](#lexical-search-05a).
 - **05B:** `vector(1024)` with HNSW for `bge-m3` (ADR-013), candidate limits, and a check that Ollama and Workers AI embeddings for the corpus agree within a recorded tolerance. Decide whether Python experiments are useful for comparing embedding alternatives; they are not required for the product path.
 - **06:** RRF settings, reranker decision, context budget/truncation, citation schema, contradictory/insufficient evidence and response transport. Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
 - **06B:** state-proposal prompt and structured output schema, entity-matching suggestions, evaluation cases for proposals (correct fact, correct citation, no proposals from preparation sources). Accepted state facts enter the context as canon evidence (US-08).

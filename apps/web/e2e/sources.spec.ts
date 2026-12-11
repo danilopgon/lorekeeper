@@ -85,10 +85,50 @@ test('imports a batch with an invalid file, updates the imported source and remo
     timeout: 15_000,
   });
   await expect(row.getByText('Disponible', { exact: true })).toBeVisible();
+  await page.getByLabel('Buscar en las notas').fill('noche');
+  await expect(page.getByRole('link', { name: 'Sesión 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Borrar búsqueda' }).click();
 
   await row.getByRole('button', { name: 'Quitar' }).click();
   await row.getByRole('button', { name: 'Quitar' }).click();
   await expect(page.getByRole('article', { name: 'Sesión 1' })).toHaveCount(0);
+});
+
+test('searches the notes, opens a fragment at its lines and returns to the results', async ({
+  page,
+}, testInfo) => {
+  await openNewCampaignSources(page, `Search ${crypto.randomUUID()}`);
+  await page.getByLabel(/Archivos \.md/).setInputFiles({
+    name: 'sesion-2.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(
+      '# Sesión 2\n\nIntro.\n\n## El río\n\nTomás paga tres monedas al barquero.\n',
+    ),
+  });
+  await page.getByRole('button', { name: 'Importar 1 archivo' }).click();
+  await expect(
+    page.getByRole('article', { name: 'Sesión 2' }).getByText('Disponible', { exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  await page.getByLabel('Buscar en las notas').fill('tomas moneda');
+  const result = page.getByRole('list', { name: 'Fragmentos encontrados' }).getByRole('listitem');
+  await expect(result).toHaveCount(1);
+  await expect(result.getByText('Sesión 2 › El río, líneas 5–7')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Sesión 2' })).toHaveCount(0);
+  await expectAccessibleState(page, testInfo, 'search results');
+
+  await result.getByRole('link', { name: 'Sesión 2' }).click();
+  await expect(page).toHaveURL(/lines=5-7/);
+  const fragment = page.getByRole('region', { name: 'Fragmento encontrado: Líneas 5–7' });
+  await expect(fragment).toBeFocused();
+  await expect(fragment).toContainText('Tomás paga tres monedas al barquero.');
+  await expectAccessibleState(page, testInfo, 'fragment');
+
+  await page.getByRole('link', { name: 'Volver a la búsqueda' }).click();
+  await expect(page.getByLabel('Buscar en las notas')).toHaveValue('tomas moneda');
+  await expect(result).toHaveCount(1);
+  await page.getByRole('button', { name: 'Borrar búsqueda' }).click();
+  await expect(page.getByRole('article', { name: 'Sesión 2' })).toBeVisible();
 });
 
 async function openNewCampaignSources(page: Page, name: string): Promise<void> {

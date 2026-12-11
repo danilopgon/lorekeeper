@@ -94,6 +94,33 @@ export type SourceRemovedEventDto = {
     campaignId: string;
 };
 
+export type SourceSearchDto = {
+    results: Array<SourceSearchResultDto>;
+};
+
+export type SourceSearchResultDto = {
+    sourceId: string;
+    sourceTitle: string;
+    chunkId: string;
+    headingPath: Array<string>;
+    startLine: number | string;
+    endLine: number | string;
+    text: string;
+};
+
+export type SourceTextChunkDto = {
+    id: string;
+    headingPath: Array<string>;
+    startLine: number | string;
+    endLine: number | string;
+};
+
+export type SourceTextDto = {
+    source: SourceDto;
+    text: string;
+    chunks: Array<SourceTextChunkDto>;
+};
+
 export type FindContentMatchesData = {
     body?: null | ContentMatchesRequest;
     path: {
@@ -355,6 +382,76 @@ export type ListSourcesResponses = {
 };
 
 export type ListSourcesResponse = ListSourcesResponses[keyof ListSourcesResponses];
+
+export type SearchSourcesData = {
+    body?: never;
+    path: {
+        campaignId: string;
+    };
+    query?: {
+        q?: string;
+        limit?: number | string;
+    };
+    url: '/api/campaigns/{campaignId}/sources/search';
+};
+
+export type SearchSourcesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type SearchSourcesError = SearchSourcesErrors[keyof SearchSourcesErrors];
+
+export type SearchSourcesResponses = {
+    /**
+     * OK
+     */
+    200: SourceSearchDto;
+};
+
+export type SearchSourcesResponse = SearchSourcesResponses[keyof SearchSourcesResponses];
+
+export type GetSourceTextData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        sourceId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/sources/{sourceId}/text';
+};
+
+export type GetSourceTextErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type GetSourceTextError = GetSourceTextErrors[keyof GetSourceTextErrors];
+
+export type GetSourceTextResponses = {
+    /**
+     * OK
+     */
+    200: SourceTextDto;
+};
+
+export type GetSourceTextResponse = GetSourceTextResponses[keyof GetSourceTextResponses];
 
 export type UpdateSourceContentData = {
     body: {

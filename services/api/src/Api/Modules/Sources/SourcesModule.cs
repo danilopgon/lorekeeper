@@ -1,6 +1,7 @@
 using Api.Common.Persistence;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.FindContentMatches;
+using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Application.ImportSources;
 using Api.Modules.Sources.Application.ListSources;
 using Api.Modules.Sources.Application.PasteSource;
@@ -37,6 +38,7 @@ public static class SourcesModule
         services.AddScoped<SourceLookup>();
         services.AddScoped<IValidator<ImportSourcesCommand>, ImportSourcesValidator>();
         services.AddScoped<IValidator<FindContentMatchesQuery>, FindContentMatchesValidator>();
+        services.AddScoped<IValidator<SearchSourcesQuery>, SearchSourcesValidator>();
         services.AddScoped<IValidator<UpdateSourceContentCommand>, UpdateSourceContentValidator>();
 
         services.Configure<SourceEventsOptions>(configuration.GetSection(SourceEventsOptions.SectionName));

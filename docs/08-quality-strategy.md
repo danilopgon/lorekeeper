@@ -127,10 +127,13 @@ Docker Compose PostgreSQL 17 local development check when applicable
 deterministic retrieval evals when introduced
 Playwright critical-path suite from apps/web/e2e
 
+Lexical retrieval eval (part of the backend integration tests):
+dotnet test services/api/tests/Integration --filter LexicalRetrievalEvalTests
+LOREKEEPER_EVAL_RECORD=1 dotnet test services/api/tests/Integration --filter LexicalRetrievalEvalTests  # rewrite the baseline
+
 Optional AI workbench, only after a later block introduces it:
 uv sync --frozen
 uv run pytest
-[reproducible benchmark/eval command]
 ```
 
 Adapt script names to the repository during scaffold, then replace this block with verified commands. Do not leave fictional commands in an active project. Do not make optional Python checks blocking until the workbench exists and the owning block defines which checks are required.

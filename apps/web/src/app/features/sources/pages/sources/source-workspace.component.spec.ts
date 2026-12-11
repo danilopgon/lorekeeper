@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SourceDto } from '../../../../shared/api/generated/sources';
 import { SOURCE_EVENT_SOURCE_FACTORY, SourceEventSource } from '../../api/source-events';
 import { SourceWorkspaceComponent } from './source-workspace.component';
@@ -19,6 +20,7 @@ describe('SourceWorkspaceComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         {
           provide: SOURCE_EVENT_SOURCE_FACTORY,
           useValue: () => (stream = new FakeStream()),
@@ -296,6 +298,26 @@ describe('SourceWorkspaceComponent', () => {
     await settle();
 
     expect(text()).not.toContain('Ajena');
+  });
+
+  it('replaces the page below the search box with results while there is search text', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    type('#source-search', 'faro');
+    expect(text()).not.toContain('Importar archivos');
+    expect(text()).not.toContain('Sesión 1');
+    let search: ReturnType<HttpTestingController['expectOne']> | undefined;
+    await vi.waitFor(() => {
+      search = http.expectOne((request) => request.url === `${listUrl}/search`);
+    });
+    search!.flush({ results: [] });
+    await settle();
+    expect(text()).toContain('Ningún fragmento coincide con «faro».');
+
+    click('Borrar búsqueda');
+    await settle();
+    expect(text()).toContain('Sesión 1');
+    expect(text()).toContain('Importar archivos');
   });
 
   async function flushList(sources: SourceDto[]): Promise<void> {

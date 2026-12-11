@@ -1,4 +1,6 @@
 using Api.Modules.Sources.Application.FindContentMatches;
+using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.SearchSources;
 
 namespace Api.Modules.Sources.Application;
 
@@ -10,4 +12,10 @@ public interface ISourceQueries
 
     /// <summary>Non-removed sources of the campaign whose published or pending version has one of the hashes.</summary>
     Task<IReadOnlyList<ContentMatchDto>> FindContentMatchesAsync(Guid campaignId, IReadOnlyList<string> hashes, CancellationToken cancellationToken);
+
+    /// <summary>Chunks of the published versions of the campaign's non-removed sources that match the words, most relevant first.</summary>
+    Task<IReadOnlyList<SourceSearchResultDto>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The published text and chunk locators of a non-removed source, or null when nothing is published.</summary>
+    Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }

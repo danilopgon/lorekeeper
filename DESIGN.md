@@ -92,6 +92,8 @@ Reglas:
 | Workspace | `campaign-workspace-shell` | El `h1` es la campaña con "Creada" + fecha mono en el margen; la navegación Chat / Fuentes (`aria-current`) y "Todas las campañas" forman la rúbrica de margen de la sección. Los estados (cargando, enlace no válido, no encontrada, error recuperable) sustituyen el `h1` por el estado y conservan el enlace a Campañas. |
 | Fila de fuente (`SourceStatusRow`) | `features/sources/ui/source-row` | Título (`h3`), estado en texto mono (Disponible en tinta, Error en pimentón profundo, En cola y Procesando en tinta secundaria), origen · categoría · estado de conocimiento · fecha de la última publicación. Una actualización pendiente o fallida va en su propia línea, aparte de la disponibilidad. Las acciones son `action-link`; editar, actualizar y quitar se abren en una zona hundida dentro de la fila y devuelven el foco a la acción que las abrió, o al título de la fila si esa acción ya no existe. Los cambios de estado se anuncian en una región `aria-live` educada. |
 | Importación (`IngestionDropzone`) | `features/sources/ui/file-import` | Zona de borde punteado con un `input type="file"` etiquetado y arrastrar y soltar como atajo. La revisión lista cada archivo en mono con formato, título editable, categoría, estado de conocimiento y destino; los archivos no válidos y los duplicados dicen por qué en texto. Una `action-primary` con el recuento («Importar 2 archivos») y un resumen final por archivo. |
+| Búsqueda (`SourceSearch`) | `features/sources/ui/source-search` | Formulario `role="search"` con etiqueta visible encima de la lista de Fuentes. Mientras tiene texto, sus resultados sustituyen todo lo que hay debajo (importar, pegar y lista); «Borrar búsqueda» lo devuelve. Cada resultado: título de la fuente como enlace (`h3`), localizador en `folio` («Sesión 2 › El río, líneas 5–7», sin `·`) y el fragmento en `font-serif italic text-ink-secondary`, recortado a cuatro líneas. Buscando, sin resultados y error son texto; el recuento se anuncia en una región `aria-live` educada. |
+| Fragmento (`SourceInspect`) | `features/sources/pages/source-inspect` | Texto publicado en una zona hundida con el número de línea en mono `ink-tertiary` (oculto a lectores de pantalla). Las líneas citadas forman una `section` con nombre («Fragmento encontrado: Líneas 5–7»), filete izquierdo pimentón y fondo `surface-accent-tint`, y reciben el foco. Si la fuente cambió y esas líneas ya no son un fragmento, no se marca nada y se dice. |
 | Fechas | `formatCampaignDate` | Fecha corta en español y UTC (`29 oct 2026`) dentro de `<time datetime>`, en mono pimentón profundo. |
 
 ### Reglas de la marginalia
@@ -112,7 +114,7 @@ Reglas:
 
 ### Patrones futuros (documentados, no implementados)
 
-Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), búsqueda (05A), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
+Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
 
 #### A. Frontispicio
 

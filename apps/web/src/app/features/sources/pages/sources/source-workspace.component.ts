@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { KnowledgeStatusDto, SourceCategoryDto } from '../../../../shared/api/generated/sources';
 import { sourceErrorMessage, SourceField, toSourceApiError } from '../../api/source-api-error';
 import { SourceCommands } from '../../api/source-commands.service';
@@ -16,10 +17,11 @@ import { categoryOptions, knowledgeStatusOptions } from '../../models/source-sta
 import { SourceListStore } from '../../state/source-list.store';
 import { FileImportComponent } from '../../ui/file-import/file-import.component';
 import { SourceRowComponent } from '../../ui/source-row/source-row.component';
+import { SourceSearchComponent } from '../../ui/source-search/source-search.component';
 
 /** Sources section of one campaign: import files or pasted text and follow every source live. */
 @Component({
-  imports: [FileImportComponent, FormsModule, SourceRowComponent],
+  imports: [FileImportComponent, FormsModule, SourceRowComponent, SourceSearchComponent],
   providers: [SourceListStore],
   selector: 'app-source-workspace',
   templateUrl: './source-workspace.component.html',
@@ -30,6 +32,12 @@ export class SourceWorkspaceComponent {
 
   protected readonly store = inject(SourceListStore);
   private readonly commands = inject(SourceCommands);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** Search text, mirrored in the `q` query parameter; while it has text, results replace the page below. */
+  protected readonly searchQuery = signal('');
+  protected readonly searching = computed(() => this.searchQuery().trim() !== '');
 
   protected readonly categoryOptions = categoryOptions;
   protected readonly knowledgeStatusOptions = knowledgeStatusOptions;
@@ -56,9 +64,23 @@ export class SourceWorkspaceComponent {
     effect(() => {
       const campaignId = this.campaignId();
       untracked(() => {
+        this.searchQuery.set(this.route.snapshot.queryParamMap.get('q') ?? '');
         this.importOpen.set(false);
         this.pasteOpen.set(false);
         this.store.start(campaignId);
+      });
+    });
+    effect(() => {
+      const q = this.searchQuery().trim();
+      untracked(() => {
+        if ((this.route.snapshot.queryParamMap.get('q') ?? '') !== q) {
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: q === '' ? null : q },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          });
+        }
       });
     });
     effect(() => {
