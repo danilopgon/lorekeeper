@@ -1,0 +1,78 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { KnowledgeStatusDto, SourceCategoryDto } from '../../../../shared/api/generated/sources';
+import { sourceErrorMessage, SourceField, toSourceApiError } from '../../api/source-api-error';
+import { SourceCommands } from '../../api/source-commands.service';
+import { categoryOptions, knowledgeStatusOptions } from '../../models/source-status';
+import { SourceListStore } from '../../state/source-list.store';
+import { SourceRowComponent } from '../../ui/source-row/source-row.component';
+
+/** Sources section of one campaign: add pasted text and follow every source's state live. */
+@Component({
+  imports: [FormsModule, SourceRowComponent],
+  providers: [SourceListStore],
+  selector: 'app-source-workspace',
+  templateUrl: './source-workspace.component.html',
+})
+export class SourceWorkspaceComponent {
+  readonly campaignId = input.required<string>();
+
+  protected readonly store = inject(SourceListStore);
+  private readonly commands = inject(SourceCommands);
+
+  protected readonly categoryOptions = categoryOptions;
+  protected readonly knowledgeStatusOptions = knowledgeStatusOptions;
+  protected title = '';
+  protected text = '';
+  protected category: SourceCategoryDto | '' = '';
+  protected knowledgeStatus: KnowledgeStatusDto = 'unknown';
+  protected readonly adding = signal(false);
+  protected readonly fieldErrors = signal<Partial<Record<SourceField, string>>>({});
+  protected readonly addError = signal<string | null>(null);
+  protected readonly countFolio = computed(() => {
+    const count = this.store.sources().length;
+    if (count === 0) {
+      return undefined;
+    }
+    return count === 1 ? '1 fuente' : `${count} fuentes`;
+  });
+
+  constructor() {
+    effect(() => this.store.start(this.campaignId()));
+  }
+
+  /** Adds the pasted text as a new source of this campaign. */
+  protected async paste(): Promise<void> {
+    if (this.adding()) {
+      return;
+    }
+    const campaignId = this.campaignId();
+    this.adding.set(true);
+    this.fieldErrors.set({});
+    this.addError.set(null);
+
+    try {
+      const source = await this.commands.paste(campaignId, {
+        title: this.title,
+        text: this.text,
+        category: this.category === '' ? null : this.category,
+        knowledgeStatus: this.knowledgeStatus,
+      });
+      this.store.upsert(source);
+      this.title = '';
+      this.text = '';
+      this.category = '';
+      this.knowledgeStatus = 'unknown';
+    } catch (error) {
+      const apiError = toSourceApiError(error);
+      if (apiError.kind === 'fieldError') {
+        const field = apiError.field === 'content' ? 'text' : apiError.field;
+        this.fieldErrors.set({ [field]: sourceErrorMessage(apiError.code) });
+      } else {
+        this.addError.set(sourceErrorMessage(apiError.code));
+      }
+    } finally {
+      this.adding.set(false);
+    }
+  }
+}

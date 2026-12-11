@@ -1,0 +1,307 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SourceDto } from '../../../../shared/api/generated/sources';
+import { SOURCE_EVENT_SOURCE_FACTORY, SourceEventSource } from '../../api/source-events';
+import { SourceWorkspaceComponent } from './source-workspace.component';
+
+const campaignId = '00000000-0000-0000-0000-0000000000aa';
+const listUrl = `/api/campaigns/${campaignId}/sources`;
+
+describe('SourceWorkspaceComponent', () => {
+  let fixture: ComponentFixture<SourceWorkspaceComponent>;
+  let http: HttpTestingController;
+  let stream: FakeStream;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SourceWorkspaceComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: SOURCE_EVENT_SOURCE_FACTORY,
+          useValue: () => (stream = new FakeStream()),
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SourceWorkspaceComponent);
+    fixture.componentRef.setInput('campaignId', campaignId);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('shows loading, then the empty state with the paste form open', async () => {
+    expect(text()).toContain('Cargando fuentes…');
+
+    await flushList([]);
+
+    expect(text()).toContain('Esta campaña aún no tiene fuentes.');
+    expect(element<HTMLDetailsElement>('details').open).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.folio')).toBeNull();
+  });
+
+  it('shows a load error with a way to load again', async () => {
+    http.expectOne(listUrl).flush(null, { status: 0, statusText: 'Unknown Error' });
+    await settle();
+
+    expect(text()).toContain('No se pudieron cargar las fuentes.');
+    click('Volver a cargar');
+    await flushList([source({ title: 'Sesión 1' })]);
+    expect(text()).toContain('Sesión 1');
+  });
+
+  it('shows each state in text and updates it live, announcing the change', async () => {
+    await flushList([source({ title: 'Sesión 1', state: 'queued' })]);
+    expect(rowText()).toContain('En cola');
+
+    stream.emit('source-changed', source({ title: 'Sesión 1', state: 'processing' }));
+    await settle();
+    expect(rowText()).toContain('Procesando');
+
+    stream.emit('source-changed', source({ title: 'Sesión 1' }));
+    await settle();
+    expect(rowText()).toContain('Disponible');
+    expect(element('[aria-live="polite"]').textContent).toContain('«Sesión 1»: Disponible.');
+  });
+
+  it('shows a pending update apart from the available version', async () => {
+    await flushList([source({ title: 'Sesión 1', state: 'processing', available: true })]);
+
+    expect(rowText()).toContain('Disponible');
+    expect(rowText()).toContain('Procesando actualización');
+    expect(buttons()).not.toContain('Actualizar contenido');
+  });
+
+  it('pastes text and lists the queued source', async () => {
+    await flushList([]);
+
+    type('#paste-title', 'Sesión 2');
+    type('#paste-text', 'El barquero cobra dos monedas.');
+    submit('details form');
+    const request = http.expectOne({ method: 'POST', url: `${listUrl}/pastes` });
+    expect(request.request.body).toEqual({
+      title: 'Sesión 2',
+      text: 'El barquero cobra dos monedas.',
+      category: null,
+      knowledgeStatus: 'unknown',
+    });
+    request.flush(source({ title: 'Sesión 2', state: 'queued' }), {
+      status: 202,
+      statusText: 'Accepted',
+    });
+    await settle();
+
+    expect(rowText()).toContain('Sesión 2');
+    expect(rowText()).toContain('En cola');
+    expect(element<HTMLInputElement>('#paste-title').value).toBe('');
+  });
+
+  it('shows a field error next to the field that failed', async () => {
+    await flushList([]);
+
+    submit('details form');
+    http
+      .expectOne(`${listUrl}/pastes`)
+      .flush({ code: 'source_title_invalid' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    const title = element<HTMLInputElement>('#paste-title');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(element(`#${title.getAttribute('aria-describedby')}`).textContent).toContain(
+      'Escribe un título de entre 1 y 120 caracteres.',
+    );
+  });
+
+  it('retries a failed source', async () => {
+    await flushList([
+      source({ title: 'Sesión 1', state: 'failed', errorCode: 'source_processing_failed' }),
+    ]);
+    expect(rowText()).toContain('No se pudo procesar el contenido.');
+
+    click('Reintentar');
+    http
+      .expectOne({ method: 'POST', url: `${listUrl}/${sourceId}/retry` })
+      .flush(source({ title: 'Sesión 1', state: 'queued' }), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+    await settle();
+
+    expect(rowText()).toContain('En cola');
+    expect(buttons()).not.toContain('Reintentar');
+  });
+
+  it('edits metadata and returns focus to the action that opened the form', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    click('Editar datos');
+    await settle();
+    expect(document.activeElement?.id).toBe(`edit-title-${sourceId}`);
+    type(`#edit-title-${sourceId}`, 'Sesión 1: el puerto');
+    submit('app-source-row form');
+    const request = http.expectOne({ method: 'PATCH', url: `${listUrl}/${sourceId}` });
+    expect(request.request.body).toEqual({
+      title: 'Sesión 1: el puerto',
+      category: null,
+      knowledgeStatus: 'unknown',
+    });
+    request.flush(source({ title: 'Sesión 1: el puerto' }));
+    await settle();
+
+    expect(rowText()).toContain('Sesión 1: el puerto');
+    expect((document.activeElement as HTMLElement | null)?.textContent?.trim()).toBe(
+      'Editar datos',
+    );
+  });
+
+  it('says nothing changed when the new content equals the published one', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    click('Actualizar contenido');
+    await settle();
+    type(`#update-text-${sourceId}`, 'Mismo texto');
+    submit('app-source-row form');
+    const request = http.expectOne({ method: 'PUT', url: `${listUrl}/${sourceId}/content` });
+    expect((request.request.body as FormData).get('text')).toBe('Mismo texto');
+    request.flush(source({ title: 'Sesión 1' }), { status: 200, statusText: 'OK' });
+    await settle();
+
+    expect(rowText()).toContain('El contenido es igual al publicado; no ha cambiado nada.');
+  });
+
+  it('asks before removing and drops the source after removal', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    click('Quitar');
+    await settle();
+    expect(rowText()).toContain('¿Quitar «Sesión 1»?');
+    click('Quitar');
+    http
+      .expectOne({ method: 'DELETE', url: `${listUrl}/${sourceId}` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(text()).toContain('Esta campaña aún no tiene fuentes.');
+  });
+
+  it('ignores events of another campaign', async () => {
+    await flushList([]);
+
+    stream.emit('source-changed', {
+      ...source({ title: 'Ajena' }),
+      campaignId: '00000000-0000-0000-0000-0000000000bb',
+    });
+    await settle();
+
+    expect(text()).not.toContain('Ajena');
+  });
+
+  async function flushList(sources: SourceDto[]): Promise<void> {
+    http.expectOne({ method: 'GET', url: listUrl }).flush(sources);
+    await settle();
+  }
+
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function element<T extends Element = HTMLElement>(selector: string): T {
+    const found = (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+    if (!found) {
+      throw new Error(`No element for ${selector}`);
+    }
+    return found;
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  function rowText(): string {
+    return element('app-source-row').textContent ?? '';
+  }
+
+  function buttons(): string[] {
+    return [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map(
+      (button) => button.textContent?.trim() ?? '',
+    );
+  }
+
+  function click(label: string): void {
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .filter((candidate) => candidate.textContent?.trim() === label)
+      .at(-1);
+    if (!button) {
+      throw new Error(`No button ${label}`);
+    }
+    button.click();
+    fixture.detectChanges();
+  }
+
+  function type(selector: string, value: string): void {
+    const field = element<HTMLInputElement | HTMLTextAreaElement>(selector);
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function submit(selector: string): void {
+    element<HTMLFormElement>(selector).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+  }
+});
+
+const sourceId = '00000000-0000-0000-0000-000000000001';
+
+function source(options: {
+  title: string;
+  state?: 'queued' | 'processing' | 'failed';
+  errorCode?: string;
+  available?: boolean;
+}): SourceDto {
+  const available = options.available ?? !options.state;
+  return {
+    id: sourceId,
+    campaignId,
+    title: options.title,
+    origin: 'paste',
+    category: null,
+    knowledgeStatus: 'unknown',
+    availability: available ? 'available' : 'unavailable',
+    lastPublishedAt: available ? '2026-12-10T10:00:00Z' : null,
+    processing: options.state
+      ? { state: options.state, errorCode: options.errorCode ?? null, attempts: 0 }
+      : null,
+    createdAt: '2026-12-10T09:00:00Z',
+    updatedAt: '2026-12-10T09:00:00Z',
+  };
+}
+
+class FakeStream implements SourceEventSource {
+  readyState = 1;
+  onopen: ((event: Event) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  private readonly listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  close(): void {
+    this.readyState = 2;
+  }
+
+  emit(type: string, data: unknown): void {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(new MessageEvent(type, { data: JSON.stringify(data) }));
+    }
+  }
+}

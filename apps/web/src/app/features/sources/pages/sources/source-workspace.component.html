@@ -1,0 +1,128 @@
+<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+  <h2 id="workspace-section-heading" class="text-3xl">Fuentes</h2>
+  @if (countFolio(); as folio) {
+    <p class="folio">{{ folio }}</p>
+  }
+</div>
+<p class="mt-1 text-ink-secondary">
+  @switch (store.live()) {
+    @case ('live') {
+      Los estados se actualizan solos.
+    }
+    @case ('offline') {
+      Sin conexión en directo; reconectando…
+    }
+    @default {
+      Conectando…
+    }
+  }
+</p>
+<p class="sr-only" aria-live="polite" role="status">{{ store.announcement() }}</p>
+
+<details class="mt-6 bg-surface-sunken p-5 sm:p-6" [open]="store.sources().length === 0">
+  <summary class="action-link cursor-pointer text-xl">Pegar texto</summary>
+  <form class="mt-4 flex flex-col gap-4" (ngSubmit)="paste()" novalidate>
+    <div>
+      <label for="paste-title" class="mb-2 block text-lg">Título</label>
+      <input
+        id="paste-title"
+        name="title"
+        type="text"
+        class="field-input w-full"
+        [(ngModel)]="title"
+        [disabled]="adding()"
+        [attr.aria-invalid]="fieldErrors().title ? 'true' : null"
+        [attr.aria-describedby]="fieldErrors().title ? 'paste-title-error' : null"
+      />
+      @if (fieldErrors().title; as message) {
+        <p id="paste-title-error" class="mt-2 font-semibold text-pimenton-deep">{{ message }}</p>
+      }
+    </div>
+    <div>
+      <label for="paste-text" class="mb-2 block text-lg">Texto</label>
+      <textarea
+        id="paste-text"
+        name="text"
+        rows="8"
+        class="field-input w-full font-serif"
+        [(ngModel)]="text"
+        [disabled]="adding()"
+        [attr.aria-invalid]="fieldErrors().text ? 'true' : null"
+        [attr.aria-describedby]="fieldErrors().text ? 'paste-text-error' : null"
+      ></textarea>
+      @if (fieldErrors().text; as message) {
+        <p id="paste-text-error" class="mt-2 font-semibold text-pimenton-deep">{{ message }}</p>
+      }
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="paste-category" class="mb-2 block text-lg">Categoría</label>
+        <select
+          id="paste-category"
+          name="category"
+          class="field-input w-full"
+          [(ngModel)]="category"
+          [disabled]="adding()"
+        >
+          <option value="">Sin categoría</option>
+          @for (option of categoryOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label for="paste-knowledge" class="mb-2 block text-lg">Estado de conocimiento</label>
+        <select
+          id="paste-knowledge"
+          name="knowledgeStatus"
+          class="field-input w-full"
+          [(ngModel)]="knowledgeStatus"
+          [disabled]="adding()"
+        >
+          @for (option of knowledgeStatusOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div>
+      <button type="submit" class="action-primary" [disabled]="adding()">
+        {{ adding() ? 'Añadiendo…' : 'Añadir texto' }}
+      </button>
+    </div>
+    @if (addError(); as message) {
+      <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+    }
+  </form>
+</details>
+
+<div class="mt-8">
+  @switch (store.loadState()) {
+    @case ('loading') {
+      <p class="text-ink-secondary" role="status">Cargando fuentes…</p>
+    }
+    @case ('error') {
+      <p class="mb-4 font-semibold text-pimenton-deep" role="alert">
+        No se pudieron cargar las fuentes. Comprueba la conexión y vuelve a intentarlo.
+      </p>
+      <button type="button" class="action-link py-2 text-lg" (click)="store.reload()">
+        Volver a cargar
+      </button>
+    }
+    @default {
+      @if (store.sources().length === 0) {
+        <p class="text-ink-secondary" role="status">
+          Esta campaña aún no tiene fuentes. Pega un texto para empezar.
+        </p>
+      } @else {
+        <ul class="m-0 list-none p-0" aria-label="Fuentes de la campaña">
+          @for (source of store.sources(); track source.id) {
+            <li class="border-b border-dotted border-border-strong py-5 first:pt-0 last:border-b-0">
+              <app-source-row [source]="source" [campaignId]="campaignId()" />
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</div>

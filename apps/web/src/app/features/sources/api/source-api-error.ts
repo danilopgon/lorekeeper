@@ -52,6 +52,10 @@ export function sourceErrorMessage(code: string | null | undefined): string {
 
 /** Maps transport and Problem Details failures into UI-facing source errors. */
 export function toSourceApiError(error: unknown): SourceApiError {
+  if (isSourceApiError(error)) {
+    return error;
+  }
+
   if (!(error instanceof HttpErrorResponse)) {
     return { kind: 'recoverableError', code: 'unknown_error' };
   }
@@ -78,4 +82,14 @@ export function toSourceApiError(error: unknown): SourceApiError {
   return code && field
     ? { kind: 'fieldError', code, field }
     : { kind: 'recoverableError', code: code ?? 'unknown_error' };
+}
+
+function isSourceApiError(value: unknown): value is SourceApiError {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !(value instanceof HttpErrorResponse) &&
+    'kind' in value &&
+    'code' in value
+  );
 }
