@@ -28,18 +28,20 @@ describe('SourceWorkspaceComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SourceWorkspaceComponent);
     fixture.componentRef.setInput('campaignId', campaignId);
+    fixture.componentRef.setInput('campaignName', 'Ash Crown');
     fixture.detectChanges();
   });
 
   afterEach(() => http.verify());
 
-  it('shows loading, then the empty state with the paste form open', async () => {
+  it('shows loading, then the empty state with file import open', async () => {
     expect(text()).toContain('Cargando fuentes…');
 
     await flushList([]);
 
     expect(text()).toContain('Esta campaña aún no tiene fuentes.');
     expect(element<HTMLDetailsElement>('details').open).toBe(true);
+    expect(element('details summary').textContent).toContain('Importar archivos');
     expect((fixture.nativeElement as HTMLElement).querySelector('.folio')).toBeNull();
   });
 
@@ -77,10 +79,11 @@ describe('SourceWorkspaceComponent', () => {
 
   it('pastes text and lists the queued source', async () => {
     await flushList([]);
+    openPaste();
 
     type('#paste-title', 'Sesión 2');
     type('#paste-text', 'El barquero cobra dos monedas.');
-    submit('details form');
+    submit('details:has(#paste-title) form');
     const request = http.expectOne({ method: 'POST', url: `${listUrl}/pastes` });
     expect(request.request.body).toEqual({
       title: 'Sesión 2',
@@ -97,16 +100,17 @@ describe('SourceWorkspaceComponent', () => {
     expect(rowText()).toContain('Sesión 2');
     expect(rowText()).toContain('En cola');
     expect(element<HTMLInputElement>('#paste-title').value).toBe('');
-    expect(element<HTMLDetailsElement>('details').open).toBe(true);
+    expect(element<HTMLDetailsElement>('details:has(#paste-title)').open).toBe(true);
     expect(document.activeElement?.id).toBe('paste-title');
   });
 
   it('keeps text typed while a paste was being sent', async () => {
     await flushList([]);
+    openPaste();
 
     type('#paste-title', 'Sesión 2');
     type('#paste-text', 'Primera nota.');
-    submit('details form');
+    submit('details:has(#paste-title) form');
     type('#paste-text', 'Segunda nota en curso.');
     http.expectOne(`${listUrl}/pastes`).flush(source({ title: 'Sesión 2', state: 'queued' }), {
       status: 202,
@@ -119,8 +123,9 @@ describe('SourceWorkspaceComponent', () => {
 
   it('shows a field error next to the field that failed', async () => {
     await flushList([]);
+    openPaste();
 
-    submit('details form');
+    submit('details:has(#paste-title) form');
     http
       .expectOne(`${listUrl}/pastes`)
       .flush({ code: 'source_title_invalid' }, { status: 400, statusText: 'Bad Request' });
@@ -135,10 +140,11 @@ describe('SourceWorkspaceComponent', () => {
 
   it('places an oversized text error next to the text field', async () => {
     await flushList([]);
+    openPaste();
 
     type('#paste-title', 'Sesión 3');
     type('#paste-text', 'x');
-    submit('details form');
+    submit('details:has(#paste-title) form');
     http
       .expectOne(`${listUrl}/pastes`)
       .flush({ code: 'source_too_large' }, { status: 400, statusText: 'Bad Request' });
@@ -303,6 +309,13 @@ describe('SourceWorkspaceComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
     }
+    fixture.detectChanges();
+  }
+
+  function openPaste(): void {
+    const details = element<HTMLDetailsElement>('details:has(#paste-title)');
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     fixture.detectChanges();
   }
 

@@ -21,6 +21,17 @@
 
 <details
   class="mt-6 bg-surface-sunken p-5 sm:p-6"
+  [open]="importOpen()"
+  (toggle)="toggleImport($event)"
+>
+  <summary class="action-link cursor-pointer text-xl">Importar archivos</summary>
+  <div class="mt-4">
+    <app-file-import [campaignId]="campaignId()" [campaignName]="campaignName()" />
+  </div>
+</details>
+
+<details
+  class="mt-6 bg-surface-sunken p-5 sm:p-6"
   [open]="pasteOpen()"
   (toggle)="togglePaste($event)"
 >
@@ -122,7 +133,7 @@
     @default {
       @if (store.sources().length === 0) {
         <p class="text-ink-secondary" role="status">
-          Esta campaña aún no tiene fuentes. Pega un texto para empezar.
+          Esta campaña aún no tiene fuentes. Importa archivos o pega un texto para empezar.
         </p>
       } @else {
         <ul class="m-0 list-none p-0" aria-label="Fuentes de la campaña">
