@@ -8,8 +8,8 @@ estabilizarlo pero falla la tirada.
 
 Los PJs llegan a la otra orilla empapados. Iria se queda con el amuleto de Tomás (un pez de latón).
 
-| quién       | qué                                                                  |
-| ----------- | -------------------------------------------------------------------- |
-| Kael        | herido leve                                                          |
-| Iria        | amuleto de Tomás                                                     |
+| quién | qué |
+|---|---|
+| Kael | herido leve |
+| Iria | amuleto de Tomás |
 | Sombra (PJ) | mató a un arquero, encontró una carta sellada con una corona quemada |
