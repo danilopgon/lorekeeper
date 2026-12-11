@@ -75,6 +75,33 @@ public sealed partial class ArchitectureTests
         handlersOutsideMediatR.Concat(controllersInjectingHandlers).Should().BeEmpty();
     }
 
+    [Fact]
+    public void OnlyInfrastructureTouchesAiProviderSdks()
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        // Signatures, fields and hoisted async locals; a synchronous local inside a method body is not visible here.
+        var violations = ApiTypes
+            .Where(type => type.Namespace?.Contains(".Infrastructure", StringComparison.Ordinal) != true)
+            .SelectMany(type => type.GetFields(members).Select(field => field.FieldType)
+                .Concat(type.GetProperties(members).Select(property => property.PropertyType))
+                .Concat(type.GetMethods(members).SelectMany(method => method.GetParameters().Select(parameter => parameter.ParameterType).Append(method.ReturnType)))
+                .Concat(type.GetConstructors(members).SelectMany(constructor => constructor.GetParameters().Select(parameter => parameter.ParameterType)))
+                .Where(ReferencesAiProviderSdk)
+                .Select(used => $"{type.FullName} uses {used}; keep provider SDKs behind Common/Ai ports in an Infrastructure namespace (AGENTS, `05`)"))
+            .Distinct()
+            .ToList();
+
+        violations.Should().BeEmpty();
+    }
+
+    private static readonly string[] AiProviderSdkAssemblies = ["OpenAI", "Microsoft.Extensions.AI", "Microsoft.Extensions.AI.Abstractions", "Microsoft.Extensions.AI.OpenAI"];
+
+    private static bool ReferencesAiProviderSdk(Type type) =>
+        AiProviderSdkAssemblies.Contains(type.Assembly.GetName().Name)
+        || (type.IsGenericType && type.GetGenericArguments().Any(ReferencesAiProviderSdk))
+        || (type.HasElementType && ReferencesAiProviderSdk(type.GetElementType()!));
+
     private static bool IsRequestHandler(Type contract) =>
         contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IRequestHandler<,>);
 

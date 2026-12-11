@@ -35,6 +35,7 @@ services/api/
 ├── src/
 │   ├── Api/                  # composition root, middleware, endpoints
 │   ├── Common/               # proven cross-module application concerns
+│   │   ├── Ai/               # AI ports (IEmbeddingGenerator, IChatModel) and errors; adapters in Ai/Infrastructure/
 │   │   ├── Persistence/      # module database registry and the `migrate` command
 │   │   └── Presentation/     # shared HTTP infrastructure, including Error → Problem Details
 │   ├── Modules/
@@ -111,7 +112,7 @@ Query   → Handler → Module read interface → DTO projection
 
 ## Observability
 
-Block 04A adds the Aspire `ServiceDefaults` project (`services/api/src/ServiceDefaults`) to the API and enables OpenTelemetry traces for ASP.NET Core, HttpClient, Npgsql and the ingestion jobs, metrics for ASP.NET Core, HttpClient, the .NET runtime and the ingestion jobs, and logs. Locally they appear in the Aspire dashboard (ADR-007, whose review trigger is background work); the OTLP exporter is enabled only when the orchestrator sets `OTEL_EXPORTER_OTLP_ENDPOINT`. Application spans and meters use the `Lorekeeper.*` names: each ingestion attempt is an `ingestion.job` span tagged with job, campaign and source ids, attempt, outcome and, on failure, the exception type and error code, plus the `lorekeeper.ingestion.jobs` counter (also counting jobs failed when a crashed attempt's lease expires, as `exhausted`) and `lorekeeper.ingestion.job.duration` histogram. Database commands are traced only inside a request or a job, so idle polling adds no traces, and pooled physical opens are not traced. The template's `/health` and `/alive` endpoints are not added; the API keeps its own `/health`. A job's trace is not yet linked to the request that queued it. Telemetry never records note content, source titles or prompts; see `07`. AI calls add `Microsoft.Extensions.AI` OpenTelemetry instrumentation from block 03 onward.
+Block 04A adds the Aspire `ServiceDefaults` project (`services/api/src/ServiceDefaults`) to the API and enables OpenTelemetry traces for ASP.NET Core, HttpClient, Npgsql and the ingestion jobs, metrics for ASP.NET Core, HttpClient, the .NET runtime and the ingestion jobs, and logs. Locally they appear in the Aspire dashboard (ADR-007, whose review trigger is background work); the OTLP exporter is enabled only when the orchestrator sets `OTEL_EXPORTER_OTLP_ENDPOINT`. Application spans and meters use the `Lorekeeper.*` names: each ingestion attempt is an `ingestion.job` span tagged with job, campaign and source ids, attempt, outcome and, on failure, the exception type and error code, plus the `lorekeeper.ingestion.jobs` counter (also counting jobs failed when a crashed attempt's lease expires, as `exhausted`) and `lorekeeper.ingestion.job.duration` histogram. Database commands are traced only inside a request or a job, so idle polling adds no traces, and pooled physical opens are not traced. The template's `/health` and `/alive` endpoints are not added; the API keeps its own `/health`. A job's trace is not yet linked to the request that queued it. Telemetry never records note content, source titles or prompts; see `07`. From block 03, AI calls emit `Microsoft.Extensions.AI` OpenTelemetry spans and `gen_ai.client.*` metrics under the `Lorekeeper.Ai` source (provider, model, duration, token counts) with sensitive data explicitly off, so prompts and completions are not recorded; retried attempts appear as HttpClient spans beneath them.
 
 ## Angular rules
 
@@ -145,6 +146,8 @@ IChatModel / IEmbeddingGenerator / IReranker
     ↓ Infrastructure adapters
 Microsoft.Extensions.AI / provider HTTP API / measured local inference adapter
 ```
+
+The ports live in `Common/Ai/` because embeddings serve Sources (05B) and chat serves Chat (06); neither module owns the provider. The OpenAI-compatible adapter over `Microsoft.Extensions.AI` lives in `Common/Ai/Infrastructure/`, and an architecture test fails if a type outside an `Infrastructure` namespace exposes an `OpenAI` or `Microsoft.Extensions.AI` type. Ports return `Result<T>`; provider failures are `ErrorKind.Unavailable` errors (`ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`), mapped to `503`. Deterministic fakes live in the integration test project, which runs the same contract tests against them and, when `LOREKEEPER_OLLAMA_ENDPOINT` is set, against Ollama.
 
 Angular never receives provider credentials and never calls providers directly. Retrieval, context construction, validation, cost controls and audit metadata belong in the backend.
 

@@ -4,7 +4,10 @@ public enum ErrorKind
 {
     Validation,
     NotFound,
-    Conflict
+    Conflict,
+
+    /// <summary>An external dependency, such as the AI provider, failed or refused; the operation may be retried later.</summary>
+    Unavailable
 }
 
 public sealed record FieldError(string Field, string Code);
@@ -17,6 +20,8 @@ public sealed record Error(string Code, ErrorKind Kind, string Message, IReadOnl
     public static Error NotFound(string code, string message) => new(code, ErrorKind.NotFound, message, []);
 
     public static Error Conflict(string code, string message) => new(code, ErrorKind.Conflict, message, []);
+
+    public static Error Unavailable(string code, string message) => new(code, ErrorKind.Unavailable, message, []);
 
     /// <summary>Several invalid fields; the first one's code becomes the error code.</summary>
     public static Error InvalidFields(string message, IReadOnlyList<FieldError> fields) =>

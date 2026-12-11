@@ -1,5 +1,6 @@
 using Api.Modules.Campaigns;
 using Api.Modules.Sources;
+using Api.Common.Ai.Infrastructure;
 using Api.Common.Persistence;
 using Api.Common.Presentation.ExceptionHandling;
 using Api.Common.Presentation.OpenApi;
@@ -20,6 +21,7 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddMediatR(configuration => configuration.RegisterServicesFromAssemblyContaining<Program>());
 builder.Services.AddCampaignsModule(builder.Configuration);
 builder.Services.AddSourcesModule(builder.Configuration);
+builder.Services.AddAiProvider(builder.Configuration);
 
 var app = builder.Build();
 
