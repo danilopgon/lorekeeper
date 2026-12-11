@@ -101,6 +101,22 @@ describe('SourceWorkspaceComponent', () => {
     expect(document.activeElement?.id).toBe('paste-title');
   });
 
+  it('keeps text typed while a paste was being sent', async () => {
+    await flushList([]);
+
+    type('#paste-title', 'Sesión 2');
+    type('#paste-text', 'Primera nota.');
+    submit('details form');
+    type('#paste-text', 'Segunda nota en curso.');
+    http.expectOne(`${listUrl}/pastes`).flush(source({ title: 'Sesión 2', state: 'queued' }), {
+      status: 202,
+      statusText: 'Accepted',
+    });
+    await settle();
+
+    expect(element<HTMLTextAreaElement>('#paste-text').value).toBe('Segunda nota en curso.');
+  });
+
   it('shows a field error next to the field that failed', async () => {
     await flushList([]);
 

@@ -78,18 +78,22 @@ export class SourceWorkspaceComponent {
     this.fieldErrors.set({});
     this.addError.set(null);
 
+    const sent = { title: this.title, text: this.text };
     try {
       const source = await this.commands.paste(campaignId, {
-        title: this.title,
-        text: this.text,
+        title: sent.title,
+        text: sent.text,
         category: this.category === '' ? null : this.category,
         knowledgeStatus: this.knowledgeStatus,
       });
       this.store.upsert(source);
-      this.title = '';
-      this.text = '';
-      this.category = '';
-      this.knowledgeStatus = 'unknown';
+      // Clear only what was sent; anything typed while the request ran is kept.
+      if (this.title === sent.title && this.text === sent.text) {
+        this.title = '';
+        this.text = '';
+        this.category = '';
+        this.knowledgeStatus = 'unknown';
+      }
       this.host.nativeElement.querySelector<HTMLElement>('#paste-title')?.focus();
     } catch (error) {
       const apiError = toSourceApiError(error);
