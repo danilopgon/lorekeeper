@@ -8,7 +8,7 @@ namespace Api.Common.Ai.Infrastructure;
 
 /// <summary>
 /// Builds the ports over the OpenAI .NET client. Its retry policy is the only retry layer: it retries timeouts,
-/// network failures, <c>408</c>, <c>429</c> and <c>5xx</c> with growing delay; each attempt has its own timeout (`05`).
+/// network failures, <c>408</c>, <c>429</c>, <c>500</c>, <c>502</c>, <c>503</c> and <c>504</c> with growing delay; each attempt has its own timeout (`05`).
 /// </summary>
 public static class OpenAiCompatibleProvider
 {

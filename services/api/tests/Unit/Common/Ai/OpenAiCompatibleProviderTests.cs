@@ -116,6 +116,31 @@ public sealed class OpenAiCompatibleProviderTests
     }
 
     [Fact]
+    public async Task AProviderThatStaysUnreachableAfterEveryRetryIsUnavailable()
+    {
+        var provider = new StubProvider(_ => throw new HttpRequestException("Connection refused."));
+        var generator = OpenAiCompatibleProvider.CreateEmbeddingGenerator(Options(maxRetries: 2), transport: provider.Client);
+
+        var result = await generator.GenerateAsync(["texto"], CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Unavailable);
+        provider.Calls.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task EveryAttemptTimingOutIsUnavailable()
+    {
+        var provider = new StubProvider(_ => ChatCompletion("Tarde."), delay: TimeSpan.FromSeconds(5));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(
+            Options(maxRetries: 2, timeout: TimeSpan.FromMilliseconds(200)), transport: provider.Client);
+
+        var result = await chat.CompleteAsync(new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Unavailable);
+        provider.Calls.Should().Be(3);
+    }
+
+    [Fact]
     public async Task TheCallersCancellationPropagates()
     {
         var provider = new StubProvider(_ => Embeddings([1, 0, 0, 0]), delay: TimeSpan.FromSeconds(5));
@@ -145,6 +170,34 @@ public sealed class OpenAiCompatibleProviderTests
         var generator = OpenAiCompatibleProvider.CreateEmbeddingGenerator(Options(), transport: provider.Client);
 
         var result = await generator.GenerateAsync(["uno", "dos"], CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.InvalidResponse);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    [InlineData("""{"data":[{"embedding":"not a vector"}]}""")]
+    public async Task AMalformedEmbeddingResponseIsAnInvalidResponse(string body)
+    {
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = Json(body) });
+        var generator = OpenAiCompatibleProvider.CreateEmbeddingGenerator(Options(), transport: provider.Client);
+
+        var result = await generator.GenerateAsync(["texto"], CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.InvalidResponse);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    [InlineData("""{"choices":"not a list"}""")]
+    public async Task AMalformedChatResponseIsAnInvalidResponse(string body)
+    {
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = Json(body) });
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var result = await chat.CompleteAsync(new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None);
 
         result.Error.Should().Be(AiErrors.InvalidResponse);
     }

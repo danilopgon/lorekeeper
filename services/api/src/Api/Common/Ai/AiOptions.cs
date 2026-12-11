@@ -31,7 +31,7 @@ public sealed class AiOptions : IValidatableObject
 
     public TimeSpan ChatTimeout { get; set; } = TimeSpan.FromSeconds(120);
 
-    /// <summary>Retries after the first attempt, only for timeouts, network failures, <c>429</c> and <c>5xx</c>.</summary>
+    /// <summary>Retries after the first attempt, only for timeouts, network failures, <c>408</c>, <c>429</c>, <c>500</c>, <c>502</c>, <c>503</c> and <c>504</c>.</summary>
     [Range(0, 5)]
     public int MaxRetries { get; set; } = 2;
 
