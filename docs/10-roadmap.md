@@ -37,7 +37,7 @@ Block IDs are kept for traceability with issues and history; the order column is
 | 7b | 06B | Campaign state (US-08) | 06 | Entity, fact and proposal schema, proposal job lifecycle, matching suggestions, State section design, proposal evaluation cases | Proposals from occurred/canon sources only; nothing enters the state without acceptance; Chat cites accepted facts; isolation verified | Not started |
 | 8 | 04B | Notion ingestion | 04A | Token, root and manual sync decided 2026-12-10 (US-06, `07`). Pending: traversal, supported blocks, contract | Notion uses the same canonical pipeline and source lifecycle; campaign isolation verified | Not started |
 | 9 | 07 | Regression gates | 06 | Measured thresholds/tolerances, frozen versus live eval execution in 08; whether Langfuse or equivalent adds value beyond OpenTelemetry | Repeatable gates with documented baseline and cost/variance policy | Not started |
-| 10 | 08 | Complete flow and deployment | 07 | Hosting decided in ADR-014 and budget in `09` (2026-12-10). Pending: hostnames, backups, limits, rollback, worker idle behaviour on Neon, cross-origin Access cookies and CORS for API calls and SSE between the two hostnames (spike first; a same-origin proxy would change ADR-014), Access JWT rule replacing the local-only authorization notes in `06` | Critical flow passes; any remote exposure passes Access/origin-bypass smoke verification | Not started |
+| 10 | 08 | Complete flow and deployment | 07 | Hosting decided in ADR-014 and budget in `09` (2026-12-10). Pending: hostnames, backups, limits, rollback, worker idle behaviour on Neon, cross-origin Access cookies and CORS for API calls and SSE between the two hostnames (spike first; a same-origin proxy would change ADR-014), Access JWT rule replacing the local-only authorization notes in `06` | Critical flow passes; any remote exposure passes Access/origin-bypass smoke verification and the pre-exposure OWASP review (`08`) | Not started |
 
 Rows sharing an order number may run in parallel. 04B may be scheduled any time after 04A; it is placed after 06 because Markdown exports already cover Notion content for the first useful version, and it should reuse a pipeline proven by 05A.
 
@@ -54,6 +54,7 @@ Approved by the maintainer on 2026-12-10 (epic #49). The MVP is done when all of
 5. Provider failures are explicit in the UI.
 6. Access and origin-bypass smoke evidence, startup and operation instructions recorded in `09`.
 7. No open critical defect; all gates pass.
+8. The final [OWASP security review](08-quality-strategy.md#owasp-security-review) has no open critical or high finding (added by the maintainer on 2026-12-11).
 
 ## Guardrail milestones
 
@@ -67,6 +68,7 @@ Found in the readiness audit of 2026-12-10 (epic #49). Each is delivered no late
 | pgvector-enabled PostgreSQL image in Testcontainers and CI | Done 2026-12-10 |
 | Adversarial fixtures: prompt injection through notes, cross-campaign leakage, contradictions | 06 |
 | Live-model evaluation runnable on demand, separate from deterministic gates | 06 |
+| OWASP security review before Internet exposure (`08`), repeated as the final pass | 08 |
 
 ## Revision 2026-12-10
 

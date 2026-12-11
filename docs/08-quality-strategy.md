@@ -167,6 +167,18 @@ Record readiness evidence in `10-roadmap.md`. If any required decision is unreso
 
 Use at least two campaigns with overlapping NPC names. Test retrieval/citations, invalid cross-campaign references and ingestion/reindex/removal boundaries against real persistence. Test cache isolation if caching is implemented. No user/account scaffolding is needed for these checks.
 
+## OWASP security review
+
+Decided by the maintainer on 2026-12-11 (epic #49). A structured security review against OWASP runs twice: before any Internet exposure in block 08, and as the final pass before the MVP closes. It complements the per-PR reviews; it does not replace them.
+
+- **Scope:** the deployed shape (web app, API, PostgreSQL, the AI provider and the Access boundary), reviewed against three lists:
+  - [OWASP Top 10 (2021)](https://owasp.org/Top10/) for the web app and the API;
+  - [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/), with object-level authorization by `campaignId`, unrestricted resource consumption (uploads, search, chat, provider cost) and security misconfiguration first;
+  - [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/), with prompt injection through notes, improper output handling, sensitive information disclosure through prompts and telemetry, and unbounded consumption first.
+- **Method:** one row per category of each list, with a verdict (*addressed*, *not applicable* or *finding*) and its evidence: a test, a code reference, a configuration or the reason it does not apply. Automated input is allowed and recorded (dependency audits for NuGet and pnpm, secret scanning, a security-focused code review, an unauthenticated scan of the deployed origins), but a tool's silence is not evidence on its own.
+- **Outcome:** the review is the body of a pull request, linked from #49. A critical or high finding blocks Internet exposure (first pass) or MVP completion (final pass) until it is fixed and re-verified; medium and low findings become issues with an owner block or an explicit acceptance by the maintainer.
+- **Data:** synthetic fixtures only; no real campaign content in the review, its evidence or its tooling (`07`).
+
 ## Evaluation sequencing
 
 Create fixed questions and expected sources before block 05A. Measure the lexical baseline in 05A, the vector baseline in 05B and fusion/reranking in 06. Block 07 consolidates measured regression thresholds; it is not the first evaluation activity. Live-provider variability must not be labelled deterministic.
