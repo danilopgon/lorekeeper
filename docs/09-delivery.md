@@ -141,7 +141,7 @@ Provisioning schedule. Each item is a planned maintainer touchpoint, requested b
 
 | Resource | Needed before |
 | --- | --- |
-| Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama with `bge-m3`, GPU, Playwright, `gh` with merge rights | 03 |
+| Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama 0.40 or newer with `bge-m3` and `qwen3:8b`, GPU, Playwright, `gh` with merge rights | 03 |
 | Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B |
 | Notion internal-integration token and a synthetic test workspace | 04B |
 | Railway, Vercel and Neon resources; a domain managed in Cloudflare; Access application and allowed email | 08 |
