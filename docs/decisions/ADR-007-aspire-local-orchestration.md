@@ -83,4 +83,6 @@ The AppHost uses the same known development user and password as `docker-compose
 
 ## Future review
 
-Review when 04A adds background work or AI providers that need telemetry, or if the memory overhead becomes a measured problem. The optional YARP and single-origin comparison and the architecture review in #20 were not part of this spike; open them only if a concrete need appears.
+Review when 04A adds background work or AI providers that need telemetry, or if the memory overhead becomes a measured problem.
+
+**Review 2026-12-10 (04A background work):** the decision holds. 04A added the `ServiceDefaults` project, so the API now sends traces, metrics and logs to the Aspire dashboard (`04`, Observability); the trade-off above about traces no longer applies. The optional YARP and single-origin comparison and the architecture review in #20 were not part of this spike; open them only if a concrete need appears.
