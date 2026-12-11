@@ -158,7 +158,7 @@ OpenTelemetry remains the default system-wide observability stack. Langfuse, Gen
 
 ## Cross-cutting gates
 
-- Any Internet exposure, including an early preview, uses the Cloudflare Access boundary selected by ADR-002 and requires verified control of both UI and API plus prevention of direct-origin bypass. Selection alone does not unblock exposure.
+- Any Internet exposure, including an early preview, uses the Cloudflare Access boundary selected by ADR-002 and requires verified control of both UI and API plus prevention of direct-origin bypass, and the pre-exposure [OWASP security review](08-quality-strategy.md#owasp-security-review). Selection alone does not unblock exposure.
 - Campaign boundaries are enforced from the first persistence slice onward.
 - Preparation, actual events and player knowledge must be modelled before ingestion; a DM note is not proof of player discovery.
 - Evaluation starts before retrieval implementation: the corpus and expected sources are committed in 04A/05A; block 07 formalises gates.

@@ -171,11 +171,13 @@ Use at least two campaigns with overlapping NPC names. Test retrieval/citations,
 
 Decided by the maintainer on 2026-12-11 (epic #49). A structured security review against OWASP runs twice: before any Internet exposure in block 08, and as the final pass before the MVP closes. It complements the per-PR reviews; it does not replace them.
 
-- **Scope:** the deployed shape (web app, API, PostgreSQL, the AI provider and the Access boundary), reviewed against three lists:
-  - [OWASP Top 10 (2021)](https://owasp.org/Top10/) for the web app and the API;
+- **Scope:** the deployed shape (web app, API, PostgreSQL, the AI provider and the Access boundary), reviewed against three lists, each pinned to the edition current when the review was adopted so its rows stay stable; a newer edition is adopted on purpose in a later pass, not silently:
+  - [OWASP Top 10 (2025)](https://top10.owasp.org/) for the web app and the API;
   - [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/), with object-level authorization by `campaignId`, unrestricted resource consumption (uploads, search, chat, provider cost) and security misconfiguration first;
-  - [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/), with prompt injection through notes, improper output handling, sensitive information disclosure through prompts and telemetry, and unbounded consumption first.
+  - [OWASP Top 10 for LLM Applications (2025)](https://genai.owasp.org/llm-top-10/), with prompt injection through notes, improper output handling, sensitive information disclosure through prompts and telemetry, and unbounded consumption first.
+- **When the first pass runs:** the platform URLs of Railway and Vercel are public as soon as anything is deployed (`07`, `09`), so the first pass runs against the staging environment with synthetic data only, after Access and Vercel Deployment Protection are in place and before the maintainer authorises exposure. Scanning a deployed origin is itself part of the exposure step the maintainer authorises.
 - **Method:** one row per category of each list, with a verdict (*addressed*, *not applicable* or *finding*) and its evidence: a test, a code reference, a configuration or the reason it does not apply. Automated input is allowed and recorded (dependency audits for NuGet and pnpm, secret scanning, a security-focused code review, an unauthenticated scan of the deployed origins), but a tool's silence is not evidence on its own.
+- **Severity:** findings are rated with the [OWASP Risk Rating Methodology](https://owasp.org/www-community/OWASP_Risk_Rating_Methodology); dependency advisories keep their published CVSS severity. The rating and its likelihood and impact factors are recorded with each finding, so a finding cannot be graded down without saying why.
 - **Outcome:** the review is the body of a pull request, linked from #49. A critical or high finding blocks Internet exposure (first pass) or MVP completion (final pass) until it is fixed and re-verified; medium and low findings become issues with an owner block or an explicit acceptance by the maintainer.
 - **Data:** synthetic fixtures only; no real campaign content in the review, its evidence or its tooling (`07`).
 
