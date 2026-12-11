@@ -39,6 +39,7 @@ public sealed class SourceIngestionRunner(
 
         foreach (var exhausted in claim.Exhausted)
         {
+            IngestionTelemetry.Exhausted();
             events.Changed(exhausted);
         }
 
@@ -50,11 +51,14 @@ public sealed class SourceIngestionRunner(
         var source = new SourceKey(job.CampaignId, job.SourceId);
         events.Changed(source);
 
+        using var activity = IngestionTelemetry.StartJob(job.JobId, job.CampaignId, job.SourceId, job.Attempts);
+        var started = timeProvider.GetTimestamp();
         try
         {
             await using var processScope = scopeFactory.CreateAsyncScope();
             var sender = processScope.ServiceProvider.GetRequiredService<ISender>();
             var outcome = (await sender.Send(new ProcessSourceVersionCommand(job), cancellationToken)).Value;
+            IngestionTelemetry.Finished(activity, outcome, timeProvider.GetElapsedTime(started));
             logger.LogInformation("Ingestion job {JobId} finished as {Outcome} after {Attempts} attempt(s).", job.JobId, outcome, job.Attempts);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -62,6 +66,8 @@ public sealed class SourceIngestionRunner(
             var outcome = IsTransient(exception)
                 ? options.Value.RetryPolicy.AfterTransientFailure(job.Attempts, timeProvider.GetUtcNow())
                 : IngestionRetryPolicy.AfterUnexpectedFailure();
+            IngestionTelemetry.Failed(
+                activity, exception, outcome.State != IngestionJobState.Failed, outcome.ErrorCode, timeProvider.GetElapsedTime(started));
 
             logger.LogWarning(
                 "Ingestion job {JobId} failed on attempt {Attempts} with {ExceptionType}; next state {State} {ErrorCode}.",

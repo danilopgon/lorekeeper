@@ -15,7 +15,7 @@ public static class CampaignsModule
         {
             var connectionString = configuration.GetConnectionString("Campaigns")
                 ?? throw new InvalidOperationException("Connection string 'Campaigns' is not configured.");
-            options.UseNpgsql(connectionString);
+            options.UseNpgsql(connectionString, npgsql => npgsql.TraceOnlyWithinOperations());
         });
 
         services.AddModuleDatabase<CampaignsDbContext>();

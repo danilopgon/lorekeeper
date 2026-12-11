@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { CampaignSelectionPage } from './features/campaigns/pages/campaign-selection/campaign-selection.page';
 import { ChatShellPage } from './features/campaigns/pages/chat-shell/chat-shell.page';
-import { SourcesShellPage } from './features/campaigns/pages/sources-shell/sources-shell.page';
+import { SourcesPage } from './features/sources/pages/sources/sources.page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'campaigns' },
@@ -10,6 +10,6 @@ export const routes: Routes = [
   {
     path: 'campaigns/:campaignId/sources',
     title: 'Fuentes — Lorekeeper',
-    component: SourcesShellPage,
+    component: SourcesPage,
   },
 ];
