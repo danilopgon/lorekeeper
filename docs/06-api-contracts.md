@@ -185,6 +185,11 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
     "errorCode": "source_processing_failed",
     "attempts": 3
   },
+  "semanticIndex": {
+    "state": "ready",
+    "errorCode": null,
+    "attempts": 1
+  },
   "createdAt": "2026-11-10T09:00:00+00:00",
   "updatedAt": "2026-11-11T10:05:00+00:00"
 }
@@ -196,6 +201,7 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
 - `availability`: `available` when a version is published, otherwise `unavailable`.
 - `lastPublishedAt`: when the published version became available, or `null`.
 - `processing`: the pending version's job (`queued`, `processing` or `failed`), or `null` when nothing is pending. `errorCode` is set only when `failed`: `source_processing_unavailable` (transient failures persisted after the automatic retries) or `source_processing_failed` (unexpected failure that is not retried). Content errors are rejected before a job exists, so they never appear here. A source can be `available` and have a failed `processing` at once: the old version stays usable after a failed update.
+- `semanticIndex` (05B): the embedding job of the published version (`queued`, `processing`, `ready` or `failed`), or `null` when nothing is published. It never affects `availability` or lexical search. `errorCode` is set only when `failed`: `source_embedding_unavailable` (the AI provider stayed unavailable after the automatic retries) or `source_embedding_failed` (the provider rejected the request or returned an invalid response, or an unexpected failure; not retried automatically).
 
 ### `GET /sources`
 
@@ -266,7 +272,7 @@ Edits metadata without creating a version. Any subset of `title`, `category` (`n
 
 ### `POST /sources/{sourceId}/retry`
 
-Manually retries the failed pending version: the same version is queued again and its attempt count restarts at 0, so it gets the automatic retries again (ADR-009). `202` with `SourceDto`. Errors: `400 source_id_invalid`, `404 source_not_found`, `409 source_retry_unavailable` (nothing has failed).
+Manually retries what failed: the failed pending version if there is one, otherwise the failed embedding job of the published version (05B). The job is queued again and its attempt count restarts at 0, so it gets the automatic retries again (ADR-009). `202` with `SourceDto`. Errors: `400 source_id_invalid`, `404 source_not_found`, `409 source_retry_unavailable` (nothing has failed).
 
 ### `DELETE /sources/{sourceId}`
 

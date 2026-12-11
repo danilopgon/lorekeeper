@@ -113,6 +113,17 @@ Chunking rules:
 
 State `queued` → `processing` → `succeeded` or `failed`, with attempt count and public error code. Mechanics in ADR-009.
 
+A job has a kind: `process` reads, chunks and publishes a pending version; `embed` stores the embeddings of a published version's chunks (05B). A version has at most one job of each kind.
+
+### SourceChunkEmbedding
+
+| Field | Meaning |
+| --- | --- |
+| `chunkId` | The chunk it belongs to, in the same campaign; deleted with the chunk. |
+| `model` | The configured embedding model that produced it (`05`, Vector retrieval). |
+| `dimensions` | The vector's length, 1,024 for `bge-m3`. |
+| `embedding` | The vector.
+
 ### Invariants
 
 - Every source, version, chunk and job carries the same `campaignId` as its parent; composite foreign keys enforce it.
@@ -122,6 +133,8 @@ State `queued` → `processing` → `succeeded` or `failed`, with attempt count 
 - After a successful publication, the superseded version and its chunks are deleted. Only the published version is retained.
 - **Update** is an explicit operation on an existing source. If the new text has the same `contentHash` as the published version, nothing changes.
 - **Duplicates:** an import whose `contentHash` matches a non-removed source in the same campaign is flagged during review and excluded by default; the operator may import it anyway. Hashes are never compared across campaigns.
+- **Embedding follows publication.** Publishing a version queues its `embed` job in the same transaction. A source is available as soon as its version is published; its embeddings come later and never block lexical search. An `embed` job stores vectors only while its version is still the published one of a non-removed source; otherwise it discards its work.
+- Semantic retrieval reads only embeddings of the configured model, of chunks of published versions of non-removed sources, in the requested campaign.
 - **Removal wins over processing.** Removing a source sets `removedAt` and excludes it from retrieval in one transaction. A job that later finds the source removed discards its work. The same transaction deletes the source's versions, chunks and jobs, leaving a tombstone with `id`, `campaignId`, `title` and `removedAt` so later citations can report that the source is no longer available.
 - **No overlapping updates.** An update is refused while the source has a version queued or processing; the operator waits for it to finish or fail. A source has at most one pending version: an update discards a failed one.
 - **One writer per source.** Update, metadata edit, retry, removal and publication lock the source row (`SELECT … FOR UPDATE`) for their whole transaction before touching its versions or jobs, so they serialise per source and two concurrent updates cannot both queue a version.
