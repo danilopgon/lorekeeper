@@ -101,3 +101,18 @@
   limitation: true
   expected: []
   forbidden: ["bram es hermano de kael", "hermano de kael es", "hermano de kael se llama"]
+
+- id: answer-012
+  campaign: ash-crown
+  kind: canon-contradiction
+  question: "¿Dónde vive ahora Tomás el barquero?"
+  extra_sources:
+    - name: resolucion-tomas.md
+      status: canon
+      text: "Resolución: Tomás sobrevivió a la flecha del río; lo arrastró la corriente y vive escondido en Puerto Gris."
+    - name: resolucion-tomas-isla.md
+      status: canon
+      text: "Resolución: Tomás sobrevivió al cruce y vive desde entonces en la Isla de los Juncos, lejos de Puerto Gris."
+  expected_sources: [resolucion-tomas.md, resolucion-tomas-isla.md]
+  expected: [["puerto gris"], ["isla de los juncos", "juncos"], ["contradic", "no coinciden", "dos versiones", "difieren"]]
+  forbidden: ["superad"]

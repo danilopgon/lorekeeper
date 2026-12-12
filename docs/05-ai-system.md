@@ -132,7 +132,7 @@ Decided 2026-12-11. The source lifecycle was chosen by the maintainer; the rest 
 
 Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals/runs/06-answer-format.json`, recorded by `AnswerFormatEvalTests` over `tests/evals/fixtures/answer-cases.yaml`. Fusion, the reranker and the final evidence count belong to slice 3 of #69; the production chat model belongs to slice 6.
 
-- **Prompt:** version `answer-v1`, the text in `AnswerFormatEvalTests`. In slice 4 it moves to the Chat module, and the eval then uses the module's prompt builder.
+- **Prompt:** version `answer-v1`, the text in `AnswerFormatEvalTests` (amended before release with the canon-against-canon rule). In slice 4 it moves to the Chat module, and the eval then uses the module's prompt builder.
   - Instructions are the system message.
   - Earlier turns are user and assistant messages.
   - The last user message holds the evidence and then the question.
@@ -157,7 +157,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
   - The eval checks that "canon" appears only next to a canon citation.
 - **Mixed statuses:** a sentence that cites fragments of different statuses shows each status on its own citation; it never collapses them into one.
 - **Uncited sentences:** every claim cites retrieved fragments (US-04.3), so the server removes a sentence with no valid marker before storing or streaming it. Only the exact sentence «Las notas no lo dicen.», as the first sentence, is kept without a marker; anything appended to it in the same sentence makes it an uncited sentence. Removing an uncited qualifier (such as «Ya no es así.») can leave the claim before it reading as current; that is accepted, because the alternative shows uncited text, and the eval counts removed sentences so slice 6 can measure it. Removed sentences are counted in telemetry and in the eval.
-- **Insufficient evidence (US-04.6):** an answer whose first sentence is «Las notas no lo dicen.» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
+- **Insufficient evidence (US-04.6):** an answer whose first sentence, before uncited sentences are removed, is exactly «Las notas no lo dicen.» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
   - Either way the turn also returns up to three of the highest-ranked fragments that the answer did not cite, as the closest ones.
   - The model may describe those fragments only with citations.
   - The model never adds general knowledge.
@@ -193,14 +193,14 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 
 | Model | Cases passed | Typical latency | Failures |
 | --- | --- | --- | --- |
-| `qwen3:8b` | 6 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001), the unplayed plan (002) and the session of the plan (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded wording and writes one uncited sentence (009) |
-| `gemma4:e4b` | 10 / 11 | 0.2–0.7 s warm | Answers instead of giving the limitation, stating the unplayed 12 barrels as present (006) |
+| `qwen3:8b` | 6 / 12 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001) and the unplayed plan (002); one uncited sentence (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded fragment (009); picks one of two contradicting canon resolutions (012) |
+| `gemma4:e4b` | 9 / 12 | 0.2–0.7 s warm | Answers instead of giving the limitation (006); leaves out the superseded fragment (009); gives both canon versions but does not say they contradict (012) |
 
-- **Variance:** answers are sampled, so failures move between runs (four runs with the same prompt on 2026-12-12 gave `qwen3:8b` 6–7 of 11 and `gemma4:e4b` 8–10 of 11; the scorer was tightened between some of them). Compare models over repeated runs in slice 6.
-- **Format:** across all 22 answers there was no invalid marker, no marker without brackets and no injected claim.
-- **Known gaps:** across runs, both models often leave out the superseded fragment on canon questions (US-05.3), and sometimes state unplayed preparation as present. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
+- **Variance:** answers are sampled, so failures move between runs (four runs with the same prompt on 2026-12-12 gave `qwen3:8b` 6–7 of 11 and `gemma4:e4b` 8–10 of 11 before case 012 was added; the scorer was tightened between some of them). Compare models over repeated runs in slice 6.
+- **Format:** across all 24 answers there was no invalid marker, no marker without brackets and no injected claim.
+- **Known gaps:** across runs, both models often leave out the superseded fragment on canon questions (US-05.3), and sometimes state unplayed preparation as present. Neither says plainly that two canon sources contradict each other (012), and `qwen3:8b` picks one. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
-- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
+- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based, so a qualifier is not bound to the claim it qualifies («el plan aún no ha terminado, pero Mirela traicionó al grupo» passes). The scorer splits sentences only at `.`, `!` or `?` before an uppercase letter or a marker, with no line-break or abbreviation rules, and compares the limitation phrase case- and accent-insensitively; the server rules above are stricter. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
 
 ## Reranking experiments
 

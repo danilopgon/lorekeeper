@@ -174,7 +174,7 @@ Deleting a thread deletes its turns and citations. Nothing else refers to them.
 | `question` | Trimmed, 1–1,000 characters, never U+0000. |
 | `state` | `streaming`, `completed` or `failed`. |
 | `answer` | The answer text with markers renumbered to citation numbers (`05`, Grounded answers). While streaming, it holds the text so far. In a failed turn it is kept for diagnosis but never shown as an answer. |
-| `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (the answer starts with the limitation phrase or no valid citation is left, `05`). |
+| `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (its first sentence is exactly the limitation phrase, or no valid citation is left, `05`). |
 | `errorCode` | Set only when failed: one of the `ai_*` codes (`05`) or `chat_turn_interrupted`. |
 | `model` | The chat model that answered. |
 | `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
