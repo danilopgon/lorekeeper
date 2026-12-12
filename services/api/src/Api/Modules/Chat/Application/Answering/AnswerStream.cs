@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Api.Modules.Chat.Domain;
@@ -34,8 +35,9 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
     public const string LimitationPhrase = "Las notas no lo dicen.";
     public const int MaxClosestFragments = 3;
 
-    private static readonly Regex Marker = new(@"\[F(\d+)\]", RegexOptions.CultureInvariant);
-    private static readonly Regex InvalidMarkerWithSpace = new(@"\s*\[F(\d+)\]", RegexOptions.CultureInvariant);
+    /// <summary>A marker with the whitespace before it; only ASCII digits make one (`05`).</summary>
+    private static readonly Regex Marker = new(@"(?<space>\s*)\[F(?<number>[0-9]+)\]", RegexOptions.CultureInvariant);
+    private static readonly Regex BareMarker = new(@"\[F[0-9]+\]", RegexOptions.CultureInvariant);
     private static readonly HashSet<string> Abbreviations = new(StringComparer.Ordinal) { "Sr", "Sra", "Srta", "Dr", "Dra", "Ud", "Uds", "ej" };
 
     private readonly StringBuilder _pending = new();
@@ -125,49 +127,57 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
 
         var first = !_sawFirstSentence;
         _sawFirstSentence = true;
-        if (first && Marker.Replace(sentence, "").Trim() == LimitationPhrase)
+        if (first && WithoutMarkers(sentence).Trim() == LimitationPhrase)
         {
             _limitation = true;
         }
 
-        var valid = Marker.Matches(sentence)
-            .Select(match => int.Parse(match.Groups[1].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture))
-            .Where(IsInEvidence)
-            .ToList();
-
-        var withoutInvalid = InvalidMarkerWithSpace.Replace(sentence, match =>
+        // One pass: a marker in the evidence is renumbered, any other is dropped with the space before it.
+        var newCitations = new List<AnswerCitation>();
+        var validMarkers = 0;
+        var text = Marker.Replace(sentence, match =>
         {
-            if (IsInEvidence(match.Groups[1].Value))
+            if (EvidenceNumber(match.Groups["number"].Value) is { } number)
             {
-                return match.Value;
+                if (!_numbers.TryGetValue(number, out var citationNumber))
+                {
+                    citationNumber = _numbers[number] = _numbers.Count + 1;
+                    var citation = new AnswerCitation(citationNumber, ChatCitationRole.Cited, _byNumber[number]);
+                    _cited.Add(citation);
+                    newCitations.Add(citation);
+                }
+
+                validMarkers++;
+                return string.Create(CultureInfo.InvariantCulture, $"{match.Groups["space"].Value}[{citationNumber}]");
             }
 
             _droppedMarkers++;
-
-            // The space before a dropped marker goes with it, unless another marker follows and needs it.
             var end = match.Index + match.Length;
-            return end < sentence.Length && sentence[end] == '[' ? match.Value[..match.Value.IndexOf('[', StringComparison.Ordinal)] : "";
+            return end < sentence.Length && sentence[end] == '[' ? match.Groups["space"].Value : "";
         });
 
-        var keptUncited = first && _limitation && withoutInvalid.Trim() == LimitationPhrase;
-        if (valid.Count == 0 && !keptUncited)
+        // Dropping a marker can join text into a new one ("[F[F99]1]"): it was never checked, so it goes too.
+        while (Marker.IsMatch(text))
+        {
+            text = Marker.Replace(text, _ =>
+            {
+                _droppedMarkers++;
+                return "";
+            });
+        }
+
+        var keptUncited = first && _limitation && text.Trim() == LimitationPhrase;
+        if (validMarkers == 0 && !keptUncited)
         {
             _removedSentences++;
             return;
         }
 
-        foreach (var number in valid.Where(number => !_numbers.ContainsKey(number)))
-        {
-            _numbers[number] = _numbers.Count + 1;
-            var citation = new AnswerCitation(_numbers[number], ChatCitationRole.Cited, _byNumber[number]);
-            _cited.Add(citation);
-            events.Add(new AnswerCitationEvent(citation));
-        }
-
-        var renumbered = Marker.Replace(withoutInvalid, match =>
-            $"[{_numbers[int.Parse(match.Groups[1].ValueSpan, provider: System.Globalization.CultureInfo.InvariantCulture)]}]");
-        events.Add(Emit(renumbered));
+        events.AddRange(newCitations.Select(citation => new AnswerCitationEvent(citation)));
+        events.Add(Emit(text));
     }
+
+    private static string WithoutMarkers(string text) => Marker.Replace(text, "");
 
     private AnswerTextEvent Emit(string text)
     {
@@ -180,23 +190,32 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
         return new AnswerTextEvent(text);
     }
 
-    private bool IsInEvidence(string digits) =>
-        int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
-        && IsInEvidence(number);
-
-    private bool IsInEvidence(int number) => _byNumber.ContainsKey(number);
+    /// <summary>The fragment number of a marker's ASCII digits, or null when no fragment of the turn has it.</summary>
+    private int? EvidenceNumber(string digits) =>
+        digits.Length <= 9
+        && int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+        && _byNumber.ContainsKey(number)
+            ? number
+            : null;
 
     /// <summary>
     /// The length of the first whole sentence in <paramref name="text"/>, or null while it may still go on. A sentence
     /// ends at <c>.</c>, <c>!</c>, <c>?</c> or a line break followed by markers, whitespace and an uppercase letter,
-    /// <c>¿</c>, <c>¡</c> or the end of the reply. Markers after the stop belong to that sentence, unless the text
-    /// after them does not start a new one: then they open the next.
+    /// <c>¿</c>, <c>¡</c> or the end of the reply; a line break also ends one before a list item (a bullet or a
+    /// digit). Markers after the stop belong to that sentence, unless the text after them does not start a new one:
+    /// then they open the next. Whitespace before a sentence is part of it, so line breaks between sentences are kept.
     /// </summary>
     internal static int? NextSentence(string text, bool final)
     {
-        for (var stop = 0; stop < text.Length; stop++)
+        var start = 0;
+        while (start < text.Length && char.IsWhiteSpace(text[start]))
         {
-            if (text[stop] is not ('.' or '!' or '?' or '\n') || (text[stop] == '.' && FollowsAbbreviation(text, stop)))
+            start++;
+        }
+
+        for (var stop = start; stop < text.Length; stop++)
+        {
+            if (text[stop] is not ('.' or '!' or '?' or '\n') || (text[stop] == '.' && (FollowsAbbreviation(text, stop) || NumbersAListItem(text, stop))))
             {
                 continue;
             }
@@ -216,7 +235,7 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
                     return final ? text.Length : null;
                 }
 
-                var marker = Marker.Match(text, next);
+                var marker = BareMarker.Match(text, next);
                 if (marker.Success && marker.Index == next)
                 {
                     sawMarker = true;
@@ -232,7 +251,8 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
                 break;
             }
 
-            if (char.IsUpper(text[next]) || text[next] is '¿' or '¡')
+            if (char.IsUpper(text[next]) || text[next] is '¿' or '¡'
+                || (text[stop] == '\n' && (text[next] is '-' or '*' or '+' or '•' || char.IsAsciiDigit(text[next]))))
             {
                 return markersEnd;
             }
@@ -255,6 +275,28 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
         }
 
         return start < stop && Abbreviations.Contains(text[start..stop]);
+    }
+
+    /// <summary>True for the stop of "1." that opens a numbered list item, which never ends a sentence.</summary>
+    private static bool NumbersAListItem(string text, int stop)
+    {
+        var start = stop;
+        while (start > 0 && char.IsAsciiDigit(text[start - 1]))
+        {
+            start--;
+        }
+
+        if (start == stop)
+        {
+            return false;
+        }
+
+        while (start > 0 && text[start - 1] is ' ' or '\t')
+        {
+            start--;
+        }
+
+        return start == 0 || text[start - 1] == '\n';
     }
 
     /// <summary>True when the text from <paramref name="index"/> to its end is the start of a marker still arriving.</summary>

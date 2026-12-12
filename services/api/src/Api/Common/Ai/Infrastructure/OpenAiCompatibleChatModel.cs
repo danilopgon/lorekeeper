@@ -66,7 +66,8 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
             finishReason = update.FinishReason ?? finishReason;
             if (!string.IsNullOrEmpty(update.Text))
             {
-                streamedText = true;
+                // Whitespace alone is no answer, as in CompleteAsync.
+                streamedText |= !string.IsNullOrWhiteSpace(update.Text);
                 yield return new ChatTextDelta(update.Text);
             }
         }

@@ -411,6 +411,15 @@ public sealed class OpenAiCompatibleProviderTests
         (await StreamAsync(chat)).Should().Equal(new ChatStreamFailed(AiErrors.InvalidResponse));
     }
 
+    [Fact]
+    public async Task AStreamOfWhitespaceAloneIsAnInvalidResponse()
+    {
+        var provider = new StubProvider(_ => ChatStream([" ", "\n"]));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        (await StreamAsync(chat))[^1].Should().Be(new ChatStreamFailed(AiErrors.InvalidResponse));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, "ai_provider_rejected")]
     [InlineData(HttpStatusCode.ServiceUnavailable, "ai_provider_unavailable")]

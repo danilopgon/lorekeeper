@@ -196,6 +196,52 @@ public sealed class AnswerStreamTests
     public void Questions_and_exclamations_end_sentences(string reply, string answer) =>
         Run(reply).Outcome.Answer.Should().Be(answer);
 
+    [Theory]
+    [InlineData("Hola [F99999999999]. Mirela capitanea la Gaviota [F1].")]
+    [InlineData("Hola [F2147483648]. Mirela capitanea la Gaviota [F1].")]
+    [InlineData("Hola [F\u0661]. Mirela capitanea la Gaviota [F1].")]
+    public void A_marker_number_that_is_not_a_fragment_never_breaks_the_answer(string reply)
+    {
+        var outcome = Run(reply).Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+    }
+
+    [Fact]
+    public void Dropping_a_marker_never_leaves_a_new_one_behind()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F2] [F[F99]1].").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+        outcome.Citations.Should().ContainSingle().Which.Fragment.Number.Should().Be(2);
+        outcome.DroppedMarkers.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Mirela capitanea la Gaviota [F1].\nTomás murió en el río [F2].", "Mirela capitanea la Gaviota [1].\nTomás murió en el río [2].")]
+    [InlineData("Mirela capitanea la Gaviota [F1].\n\nTomás murió en el río [F2].", "Mirela capitanea la Gaviota [1].\n\nTomás murió en el río [2].")]
+    [InlineData("Mirela capitanea la Gaviota [F1].\n\nSin cita.\n\nTomás murió [F2].", "Mirela capitanea la Gaviota [1].\n\nTomás murió [2].")]
+    public void Line_breaks_between_sentences_are_kept(string reply, string answer)
+    {
+        Run(reply).Outcome.Answer.Should().Be(answer);
+        Run([.. reply.Select(character => character.ToString())]).Outcome.Answer.Should().Be(answer);
+    }
+
+    [Fact]
+    public void Each_list_item_needs_its_own_marker()
+    {
+        var outcome = Run("Hechos:\n- El barco se hundió [F1]\n- La reina murió\n1. Tomás vive [F2]").Outcome;
+
+        outcome.Answer.Should().Be("- El barco se hundió [1]\n1. Tomás vive [2]");
+        outcome.RemovedSentences.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Las notas no lo dicen [F1]. Mirela aparece en el puerto [F2].")]
+    [InlineData("Las notas no lo dicen. [F1] Mirela aparece en el puerto [F2].")]
+    public void Where_its_marker_sits_does_not_change_the_limitation(string reply) =>
+        Run(reply).Outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+
     private static (IReadOnlyList<AnswerEvent> Events, AnswerOutcome Outcome) Run(params string[] deltas)
     {
         var stream = new AnswerStream(Evidence);
