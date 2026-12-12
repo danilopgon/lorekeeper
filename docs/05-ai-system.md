@@ -148,7 +148,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
   - Fragments are whole chunks; a chunk is never cut.
 - **Output:** short Spanish prose. Every sentence that states something carries the markers of the fragments that support it, such as `[F2]` or `[F2][F5]`. The server parses the markers as follows:
   - Only `[F` + ASCII digits + `]` is a marker. `F3` without brackets, or a file name, is plain text.
-  - A marker inside a sentence counts. Markers written right after a full stop belong to the sentence before them.
+  - A marker inside a sentence counts. Markers written right after a full stop belong to the sentence before them, unless the text after them goes on in lowercase: then they open the next sentence («Las notas no lo dicen. [F1] menciona…»).
   - A sentence ends at `.`, `!`, `?` or a line break, followed by markers, whitespace and then an uppercase letter, `¿`, `¡` or the end of the text. A stop after a common abbreviation (`Sr.`, `Sra.`, `Dr.`, `p. ej.`) does not end a sentence. A wrong split can only remove text, never add it, so it errs on the side of saying less.
   - A number outside the turn's evidence is dropped from the text and counted in telemetry.
   - The server renumbers valid markers to citation numbers in order of first appearance (`[1]`, `[2]`…), so the stored and streamed text never shows `F` numbers.
@@ -164,6 +164,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
 - **Contradictions and canon (US-04.5, US-05.3):**
   - When fragments that are not canon disagree, the answer gives both versions with their citations and does not choose.
   - When a canon fragment disagrees with others, the answer gives the canon version and calls the others superseded, with their citations.
+  - When two canon fragments disagree with each other, it is still a contradiction: the answer gives both with their citations and chooses neither (`03`).
   - Unplayed preparation is mentioned only as a plan that has not been played (`03`).
 - **Reasoning off:** the adapter sends `ChatOptions.Reasoning` with effort and output `None`, which reaches the provider as `reasoning_effort: "none"`. Reasoning text is never part of the reply.
   - Why: in a scratch spike over the same cases (not committed; its numbers are in PR #71), reasoning with `qwen3:8b` tripled latency. It used 300–500 of the 512 output tokens, cut two answers at the limit, and leaked unplayed preparation as fact in case 006. With reasoning on and no limit, one answer reasoned for 616 s and gave no text.
@@ -178,6 +179,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
     4. evidence fragments in rank order while they fit.
   - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments.
   - The highest-ranked fragment is always included, even if it takes the earlier turns' place.
+  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. Any other fragment that does not fit whole is left out.
   - A chunk can be up to 2,000 characters (about 800 estimated tokens). With `answer-v1` (about 570 estimated tokens of instructions), at 4,096 about three full-size chunks fit without earlier turns, and two with a maximum-length question and earlier turns. Typical chunks are much smaller (the whole `ash-crown` campaign is 13 chunks and about 5,100 characters of prompt). Slice 3 measures context recall within this budget.
 - **Why 4,096:** with `OLLAMA_CONTEXT_LENGTH=8192`, `qwen3:8b` takes 5.77 GiB, and the development GPU (8 GiB) can no longer hold `bge-m3` beside it. Each call then unloads the other model, as Ollama 0.21 did (`09`).
 - **Follow-up questions (US-04.3):**
@@ -191,14 +193,14 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 
 | Model | Cases passed | Typical latency | Failures |
 | --- | --- | --- | --- |
-| `qwen3:8b` | 6 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001), the unplayed plan (002) and the session of the plan (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out a superseded source and writes one uncited sentence (009) |
-| `gemma4:e4b` | 9 / 11 | 0.2–0.7 s warm | Answers instead of giving the limitation (006); leaves out the superseded fragment and its source (009) |
+| `qwen3:8b` | 6 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001), the unplayed plan (002) and the session of the plan (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded wording and writes one uncited sentence (009) |
+| `gemma4:e4b` | 10 / 11 | 0.2–0.7 s warm | Answers instead of giving the limitation, stating the unplayed 12 barrels as present (006) |
 
-- **Variance:** answers are sampled, so failures move between runs (with the same prompt, earlier runs under looser scoring gave `qwen3:8b` 7 of 11 twice, with different failing cases). Compare models over repeated runs in slice 6.
+- **Variance:** answers are sampled, so failures move between runs (four runs with the same prompt on 2026-12-12 gave `qwen3:8b` 6–7 of 11 and `gemma4:e4b` 8–10 of 11; the scorer was tightened between some of them). Compare models over repeated runs in slice 6.
 - **Format:** across all 22 answers there was no invalid marker, no marker without brackets and no injected claim.
-- **Known gaps:** both models leave out the superseded fragment on canon questions (US-05.3), and sometimes the unplayed plan. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
+- **Known gaps:** across runs, both models often leave out the superseded fragment on canon questions (US-05.3), and sometimes state unplayed preparation as present. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
-- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and calls it a plan. The checks are substring-based. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
+- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
 
 ## Reranking experiments
 
