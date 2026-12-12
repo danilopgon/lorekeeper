@@ -36,7 +36,7 @@ services/api/
 │   ├── Api/                  # composition root, middleware, endpoints
 │   ├── Common/               # proven cross-module application concerns
 │   │   ├── Ai/               # AI ports (IEmbeddingGenerator, IChatModel) and errors; adapters in Ai/Infrastructure/
-│   │   ├── Persistence/      # module database registry and the `migrate` command
+│   │   ├── Persistence/      # module database registry, the `migrate` command and the snake-case enum converter
 │   │   └── Presentation/     # shared HTTP infrastructure, including Error → Problem Details
 │   ├── Modules/
 │   │   └── [Module]/
