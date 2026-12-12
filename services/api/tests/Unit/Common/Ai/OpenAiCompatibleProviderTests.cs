@@ -361,6 +361,180 @@ public sealed class OpenAiCompatibleProviderTests
         recorded.Should().NotContain("Mirela");
     }
 
+    [Fact]
+    public async Task AStreamedReplyArrivesAsDeltasThenCompletesWithItsModel()
+    {
+        var provider = new StubProvider(_ => ChatStream(["Mirela ", "capitanea ", "la Gaviota [F1]."]));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var updates = await StreamAsync(chat);
+
+        updates.Should().Equal(
+            new ChatTextDelta("Mirela "),
+            new ChatTextDelta("capitanea "),
+            new ChatTextDelta("la Gaviota [F1]."),
+            new ChatStreamCompleted("chatter"));
+    }
+
+    [Fact]
+    public async Task AStreamedRequestTurnsReasoningOffAndSendsTheOutputLimit()
+    {
+        var provider = new StubProvider(_ => ChatStream(["Respuesta."]));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        await StreamAsync(chat, maxOutputTokens: 512);
+
+        using var request = JsonDocument.Parse(provider.LastRequestBody!);
+        request.RootElement.GetProperty("stream").GetBoolean().Should().BeTrue();
+        request.RootElement.GetProperty("reasoning_effort").GetString().Should().Be("none");
+        request.RootElement.TryGetProperty("max_completion_tokens", out _).Should().BeFalse();
+        request.RootElement.GetProperty("max_tokens").GetInt32().Should().Be(512);
+    }
+
+    [Fact]
+    public async Task AStreamCutAtTheOutputLimitFailsAsTruncatedAfterItsText()
+    {
+        var provider = new StubProvider(_ => ChatStream(["Tomás ", "está"], finishReason: "length"));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var updates = await StreamAsync(chat);
+
+        updates.Should().Equal(new ChatTextDelta("Tomás "), new ChatTextDelta("está"), new ChatStreamFailed(AiErrors.Truncated));
+    }
+
+    [Fact]
+    public async Task AStreamWithNoTextIsAnInvalidResponse()
+    {
+        var provider = new StubProvider(_ => ChatStream([]));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        (await StreamAsync(chat)).Should().Equal(new ChatStreamFailed(AiErrors.InvalidResponse));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "ai_provider_rejected")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "ai_provider_unavailable")]
+    public async Task AStreamRefusedBeforeAnyTextFailsWithTheProviderError(HttpStatusCode status, string code)
+    {
+        var provider = new StubProvider(_ => Status(status));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(maxRetries: 1), transport: provider.Client);
+
+        var updates = await StreamAsync(chat);
+
+        updates.Should().ContainSingle().Which.Should().BeOfType<ChatStreamFailed>().Which.Error.Code.Should().Be(code);
+    }
+
+    [Fact]
+    public async Task AStreamThatBreaksAfterSomeTextFailsAsUnavailable()
+    {
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new BrokenStream(Encoding.UTF8.GetBytes(StreamChunk("Mirela ", null))))
+            {
+                Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/event-stream") }
+            }
+        });
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var updates = await StreamAsync(chat);
+
+        updates.Should().Equal(new ChatTextDelta("Mirela "), new ChatStreamFailed(AiErrors.Unavailable));
+    }
+
+    [Fact]
+    public async Task AMalformedStreamChunkIsAnInvalidResponse()
+    {
+        var provider = new StubProvider(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(StreamChunk("Mirela ", null) + "data: {not json}\n\n", Encoding.UTF8, "text/event-stream")
+        });
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var updates = await StreamAsync(chat);
+
+        updates.Should().Equal(new ChatTextDelta("Mirela "), new ChatStreamFailed(AiErrors.InvalidResponse));
+    }
+
+    [Fact]
+    public async Task TheCallersCancellationStopsTheStream()
+    {
+        var provider = new StubProvider(_ => ChatStream(["Respuesta."]), delay: TimeSpan.FromSeconds(5));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var reading = () => StreamAsync(chat, cancellationToken: cancellation.Token);
+
+        await reading.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    private static async Task<List<ChatStreamUpdate>> StreamAsync(
+        IChatModel chat, int? maxOutputTokens = null, CancellationToken cancellationToken = default)
+    {
+        var prompt = new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "Hola")]) { MaxOutputTokens = maxOutputTokens };
+        var updates = new List<ChatStreamUpdate>();
+        await foreach (var update in chat.StreamAsync(prompt, cancellationToken))
+        {
+            updates.Add(update);
+        }
+
+        return updates;
+    }
+
+    private static HttpResponseMessage ChatStream(string[] deltas, string finishReason = "stop")
+    {
+        var body = new StringBuilder();
+        foreach (var delta in deltas)
+        {
+            body.Append(StreamChunk(delta, null));
+        }
+
+        body.Append(StreamChunk(null, finishReason)).Append("data: [DONE]\n\n");
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToString(), Encoding.UTF8, "text/event-stream") };
+    }
+
+    private static string StreamChunk(string? content, string? finishReason) =>
+        "data: " + JsonSerializer.Serialize(new
+        {
+            id = "chatcmpl-stub",
+            @object = "chat.completion.chunk",
+            created = 0,
+            model = "chatter",
+            choices = new[] { new { index = 0, delta = new { content }, finish_reason = finishReason } }
+        }) + "\n\n";
+
+    /// <summary>Serves its bytes, then fails like a connection that drops in the middle of a stream.</summary>
+    private sealed class BrokenStream(byte[] bytes) : Stream
+    {
+        private int _position;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_position == bytes.Length)
+            {
+                throw new IOException("Connection reset.");
+            }
+
+            var read = Math.Min(count, bytes.Length - _position);
+            Array.Copy(bytes, _position, buffer, offset, read);
+            _position += read;
+            return read;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private static HttpResponseMessage Status(HttpStatusCode status)
     {
         var response = new HttpResponseMessage(status) { Content = Json("""{"error":{"message":"stub"}}""") };

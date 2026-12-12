@@ -22,6 +22,9 @@ public sealed class FakeAiPortContractTests : AiPortContract
 
     [Fact]
     public override Task AnswersInstructionsAndTurnsWithText() => base.AnswersInstructionsAndTurnsWithText();
+
+    [Fact]
+    public override Task StreamsTextDeltasAndThenCompletes() => base.StreamsTextDeltasAndThenCompletes();
 }
 
 /// <summary>The block 03 compatibility check against a local Ollama with the models in <c>appsettings.json</c>.</summary>
@@ -44,6 +47,28 @@ public sealed class OllamaAiPortContractTests : AiPortContract
 
     [OllamaFact]
     public override Task AnswersInstructionsAndTurnsWithText() => base.AnswersInstructionsAndTurnsWithText();
+
+    [OllamaFact]
+    public override Task StreamsTextDeltasAndThenCompletes() => base.StreamsTextDeltasAndThenCompletes();
+
+    /// <summary>Streaming must honour the limit too, and report the cut as such rather than as a short answer (`05`).</summary>
+    [OllamaFact]
+    public async Task AStreamedReplyLongerThanTheOutputLimitIsTruncated()
+    {
+        var prompt = new ChatPrompt("Responde en español.", [new ChatTurn(ChatSpeaker.User, "Escribe una historia de diez párrafos sobre un barquero.")])
+        {
+            MaxOutputTokens = 16
+        };
+
+        var updates = new List<ChatStreamUpdate>();
+        await foreach (var update in Chat.StreamAsync(prompt, CancellationToken.None))
+        {
+            updates.Add(update);
+        }
+
+        updates[^1].Should().Be(new ChatStreamFailed(AiErrors.Truncated));
+        string.Concat(updates.OfType<ChatTextDelta>().Select(delta => delta.Text)).Length.Should().BeLessThan(200);
+    }
 
     /// <summary>The context budget reserves the output limit (`05`), so the provider must honour it.</summary>
     [OllamaFact]

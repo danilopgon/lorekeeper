@@ -51,6 +51,24 @@ public abstract class AiPortContract
         result.Value.Model.Should().NotBeNullOrWhiteSpace();
     }
 
+    public virtual async Task StreamsTextDeltasAndThenCompletes()
+    {
+        var prompt = new ChatPrompt(
+            "Eres un asistente de pruebas. Responde en español con una frase corta.",
+            [new ChatTurn(ChatSpeaker.User, "Di hola.")]);
+
+        var updates = new List<ChatStreamUpdate>();
+        await foreach (var update in Chat.StreamAsync(prompt, CancellationToken.None))
+        {
+            updates.Add(update);
+        }
+
+        updates.Should().NotBeEmpty();
+        updates[^1].Should().BeOfType<ChatStreamCompleted>().Which.Model.Should().NotBeNullOrWhiteSpace();
+        updates[..^1].Should().AllBeOfType<ChatTextDelta>();
+        string.Concat(updates.OfType<ChatTextDelta>().Select(delta => delta.Text)).Should().NotBeNullOrWhiteSpace();
+    }
+
     protected static double Cosine(ReadOnlyMemory<float> left, ReadOnlyMemory<float> right)
     {
         double dot = 0, leftNorm = 0, rightNorm = 0;

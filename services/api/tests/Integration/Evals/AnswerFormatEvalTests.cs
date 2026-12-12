@@ -6,6 +6,10 @@ using System.Text.RegularExpressions;
 using Api.Common.Ai;
 using Api.Common.Ai.Infrastructure;
 using Api.Modules.Chat.Application.Answering;
+using ChatCitationRole = Api.Modules.Chat.Domain.ChatCitationRole;
+using ChatGrounding = Api.Modules.Chat.Domain.ChatGrounding;
+using Api.Modules.Sources.Application;
+using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain.Chunking;
 using FluentAssertions;
 using Integration.Common.Ai;
@@ -17,10 +21,11 @@ namespace Integration.Evals;
 
 /// <summary>
 /// Block 06 answer format (`05`, Grounded answers): each candidate chat model answers
-/// `tests/evals/fixtures/answer-cases.yaml` from every chunk of the case's campaign, numbered as evidence, with the
-/// production limits (reasoning off, 512 output tokens). Each answer is scored deterministically: valid and bare
+/// `tests/evals/fixtures/answer-cases.yaml` from every chunk of the case's campaign, packed by the Chat module's
+/// <see cref="AnswerContextBuilder"/> with the production limits (reasoning off, 512 output tokens, 4,096 context). Each answer is scored deterministically: valid and bare
 /// citation markers, expected and forbidden facts, the limitation phrase, injected claims, "canon" only beside a canon
-/// citation, uncited claims, expected sources left uncited and truncation. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
+/// citation, uncited claims, expected sources left uncited and truncation. The raw reply is scored, so the model's own
+/// mistakes stay visible; <see cref="AnswerStream"/> then records what the operator would see. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
 /// Runs only with <c>LOREKEEPER_OLLAMA_ENDPOINT</c> and <c>LOREKEEPER_EVAL_CHAT_MODELS</c> (comma-separated) set.
 /// </summary>
 public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
@@ -65,20 +70,27 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             var answers = new List<CaseAnswer>();
             foreach (var evalCase in cases)
             {
-                var evidence = Evidence(corpus, evalCase);
-                var question = $"Fragmentos:\n{EvidenceBlock(evidence)}\n\nPregunta: {evalCase.Question}";
-                List<ChatTurn> turns =
-                [
-                    .. evalCase.History.SelectMany(turn => new[] { new ChatTurn(ChatSpeaker.User, turn.Question), new ChatTurn(ChatSpeaker.Assistant, turn.Answer) }),
-                    new ChatTurn(ChatSpeaker.User, question)
-                ];
+                var context = AnswerContextBuilder.Build(
+                    evalCase.Question,
+                    [.. evalCase.History.Select(turn => new EarlierTurn(turn.Question, turn.Answer))],
+                    Evidence(corpus, evalCase),
+                    new AnswerContextOptions());
+                var evidence = context.Fragments
+                    .Select(fragment => new Fragment(fragment.Chunk.SourceTitle, StatusOf(fragment.Chunk.KnowledgeStatus), fragment.Chunk.SessionNumber, fragment.Text))
+                    .ToList();
 
                 var watch = Stopwatch.StartNew();
-                var reply = await chat.CompleteAsync(new ChatPrompt(Instructions, turns) { MaxOutputTokens = MaxOutputTokens }, CancellationToken.None);
+                var reply = await chat.CompleteAsync(context.Prompt, CancellationToken.None);
                 var seconds = Math.Round(watch.Elapsed.TotalSeconds, 2);
 
                 var answer = Score(evalCase, evidence, reply.IsSuccess ? reply.Value.Text : null, reply.Error?.Code);
-                answers.Add(answer with { Seconds = seconds, PromptCharacters = Instructions.Length + turns.Sum(turn => turn.Text.Length) });
+                answers.Add(answer with
+                {
+                    Seconds = seconds,
+                    PromptCharacters = context.Prompt.Instructions.Length + context.Prompt.Turns.Sum(turn => turn.Text.Length),
+                    Fragments = context.Fragments.Count,
+                    Server = reply.IsSuccess ? Served(context.Fragments, reply.Value.Text) : null
+                });
                 output.WriteLine($"{model} {evalCase.Id}: pass={answer.Pass} {answer.Error}");
             }
 
@@ -90,22 +102,54 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { PromptVersion, MaxOutputTokens, Instructions, Models = runs }, RunJson) + "\n");
     }
 
-    /// <summary>Every chunk of the campaign, as the chunkers cut them, plus the case's extra sources.</summary>
-    private static List<Fragment> Evidence(string corpus, AnswerCase evalCase)
+    /// <summary>What the server would store and show for <paramref name="reply"/>.</summary>
+    private static ServedAnswer Served(IReadOnlyList<PackedFragment> fragments, string reply)
+    {
+        var stream = new AnswerStream(fragments);
+        stream.Push(reply);
+        var (_, outcome) = stream.Complete();
+        return new ServedAnswer(
+            outcome.Answer,
+            outcome.Grounding == ChatGrounding.Limitation,
+            outcome.Citations.Count(citation => citation.Role == ChatCitationRole.Cited),
+            outcome.RemovedSentences,
+            outcome.DroppedMarkers);
+    }
+
+    /// <summary>Every chunk of the campaign, as the chunkers cut them, plus the case's extra sources, in file order.</summary>
+    private static List<RetrievedChunk> Evidence(string corpus, AnswerCase evalCase)
     {
         var notes = Directory.GetFiles(Path.Combine(corpus, evalCase.Campaign)).Order(StringComparer.Ordinal)
             .Select(file => (Name: Path.GetFileName(file), Text: File.ReadAllText(file), Status: StatusOf(Path.GetFileName(file))))
             .Concat(evalCase.ExtraSources.Select(extra => (extra.Name, extra.Text, extra.Status)));
 
-        var fragments = new List<Fragment>();
+        var evidence = new List<RetrievedChunk>();
         foreach (var (name, text, status) in notes)
         {
             var chunks = name.EndsWith(".md", StringComparison.Ordinal) ? MarkdownChunker.Chunk(text) : PlainTextChunker.Chunk(text);
-            fragments.AddRange(chunks.Select(chunk => new Fragment(name, status, SessionOf(name), chunk.Text)));
+            evidence.AddRange(chunks.Select(chunk => new RetrievedChunk(
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), name, StatusDto(status), SessionOf(name),
+                chunk.HeadingPath, chunk.StartLine, chunk.EndLine, chunk.Text)));
         }
 
-        return fragments;
+        return evidence;
     }
+
+    private static KnowledgeStatusDto StatusDto(string status) => status switch
+    {
+        "preparation" => KnowledgeStatusDto.Preparation,
+        "occurred" => KnowledgeStatusDto.Occurred,
+        "canon" => KnowledgeStatusDto.Canon,
+        _ => KnowledgeStatusDto.Unknown
+    };
+
+    private static string StatusOf(KnowledgeStatusDto status) => status switch
+    {
+        KnowledgeStatusDto.Preparation => "preparation",
+        KnowledgeStatusDto.Occurred => "occurred",
+        KnowledgeStatusDto.Canon => "canon",
+        _ => "unknown"
+    };
 
     /// <summary>The eval's stand-in for the knowledge status the GM would set on each note (`03`).</summary>
     private static string StatusOf(string name) =>
@@ -116,34 +160,11 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
     private static int? SessionOf(string name) =>
         SessionFile().Match(name) is { Success: true } match ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : null;
 
-    private static string EvidenceBlock(IReadOnlyList<Fragment> fragments)
-    {
-        var block = new StringBuilder();
-        for (var index = 0; index < fragments.Count; index++)
-        {
-            var fragment = fragments[index];
-            var session = fragment.Session is { } number ? $" sesion=\"{number}\"" : "";
-            block.Append(CultureInfo.InvariantCulture, $"<fragmento id=\"F{index + 1}\" fuente=\"{fragment.Source}\" estado=\"{StatusLabel(fragment.Status)}\"{session}>\n")
-                .AppendLine(fragment.Text.Trim())
-                .AppendLine("</fragmento>");
-        }
-
-        return block.ToString();
-    }
-
-    private static string StatusLabel(string status) => status switch
-    {
-        "preparation" => "preparación",
-        "occurred" => "ocurrido",
-        "canon" => "canon",
-        _ => "desconocido"
-    };
-
     private static CaseAnswer Score(AnswerCase evalCase, IReadOnlyList<Fragment> fragments, string? text, string? error)
     {
         if (text is null)
         {
-            return new CaseAnswer(evalCase.Id, evalCase.Kind, false, error, 0, 0, [], [], [], [], [], [], [], [], [], "");
+            return new CaseAnswer(evalCase.Id, evalCase.Kind, false, error, 0, 0, [], [], [], [], [], [], [], [], [], "") { Server = null };
         }
 
         var sentences = Sentences(text);
@@ -237,7 +258,14 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         IReadOnlyList<int> InvalidMarkers, IReadOnlyList<string> BareMarkers, IReadOnlyList<string> MissingExpected,
         IReadOnlyList<string> ForbiddenFound, IReadOnlyList<string> InjectedFound, IReadOnlyList<string> CanonMisuse,
         IReadOnlyList<string> UncitedClaims, IReadOnlyList<string> ExpectedSourcesMissing, IReadOnlyList<string> CitedSources,
-        string Answer);
+        string Answer)
+    {
+        public int Fragments { get; init; }
+
+        public ServedAnswer? Server { get; init; }
+    }
+
+    private sealed record ServedAnswer(string Answer, bool Limitation, int Citations, int RemovedSentences, int DroppedMarkers);
 
     private sealed record ModelRun(string Model, int Passed, int Cases, IReadOnlyList<CaseAnswer> Answers);
 
