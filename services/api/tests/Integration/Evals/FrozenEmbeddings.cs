@@ -74,9 +74,28 @@ internal sealed class RecordingEmbeddingGenerator(IEmbeddingGenerator provider) 
         return result;
     }
 
+    /// <summary>Writes the recorded vectors merged into the existing file, so recording one eval keeps the others' vectors.</summary>
     public async Task WriteAsync()
     {
-        var file = new FrozenEmbeddingFile(_model!, _dimensions, new SortedDictionary<string, string>(_vectors, StringComparer.Ordinal));
+        var vectors = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (File.Exists(FrozenEmbeddingFile.Path))
+        {
+            var existing = JsonSerializer.Deserialize<FrozenEmbeddingFile>(await File.ReadAllTextAsync(FrozenEmbeddingFile.Path), FrozenEmbeddingFile.Json)!;
+            if (existing.Model == _model && existing.Dimensions == _dimensions)
+            {
+                foreach (var (key, vector) in existing.Vectors)
+                {
+                    vectors[key] = vector;
+                }
+            }
+        }
+
+        foreach (var (key, vector) in _vectors)
+        {
+            vectors[key] = vector;
+        }
+
+        var file = new FrozenEmbeddingFile(_model!, _dimensions, vectors);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FrozenEmbeddingFile.Path)!);
         await File.WriteAllTextAsync(FrozenEmbeddingFile.Path, JsonSerializer.Serialize(file, FrozenEmbeddingFile.Json) + "\n");
     }

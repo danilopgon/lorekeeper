@@ -42,7 +42,7 @@ public sealed class VectorRetrievalEvalTests(ITestOutputHelper output) : IAsyncL
         foreach (var evalCase in RetrievalEval.LoadCases())
         {
             var campaign = corpus[evalCase.Campaign];
-            scores.Add(RetrievalEval.Score(evalCase, campaign, await SearchAsync(campaign.Id, evalCase.Question)));
+            scores.Add(RetrievalEval.Score(evalCase, campaign, await SearchAsync(campaign.Id, evalCase.SearchText)));
         }
 
         _frozen?.Missing.Should().BeEmpty($"every chunk and question needs a frozen vector; re-record them with: {RecordCommand}");

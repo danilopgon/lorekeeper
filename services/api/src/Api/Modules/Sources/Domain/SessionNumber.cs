@@ -27,6 +27,12 @@ public static partial class SessionNumber
         return match.Success ? int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) : null;
     }
 
+    /// <summary>The session numbers a question names, such as "¿qué pasó en la sesión 3?" (US-04.11), in order and without repeats.</summary>
+    public static IReadOnlyList<int> Mentioned(string text) =>
+        [.. TitleSession().Matches(text)
+            .Select(match => int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture))
+            .Distinct()];
+
     [GeneratedRegex(@"^session:[ \t]*(?<number>[0-9]{1,4})[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex FrontmatterSession();
 

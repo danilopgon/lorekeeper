@@ -27,7 +27,7 @@ public sealed class LexicalRetrievalEvalTests(ITestOutputHelper output) : IAsync
         foreach (var evalCase in RetrievalEval.LoadCases())
         {
             var campaign = corpus[evalCase.Campaign];
-            scores.Add(RetrievalEval.Score(evalCase, campaign, await SearchAsync(campaign.Id, evalCase.Question)));
+            scores.Add(RetrievalEval.Score(evalCase, campaign, await SearchAsync(campaign.Id, evalCase.SearchText)));
         }
 
         await RetrievalEval.CheckOrRecordBaselineAsync("lexical.json", scores, output);

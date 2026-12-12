@@ -176,17 +176,19 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
     1. the instructions;
     2. the question (at most 1,000 characters);
     3. the last two completed earlier turns of the thread (failed turns are left out), each as its question plus its answer with the markers removed, at most 1,000 characters in all;
-    4. evidence fragments in rank order while they fit.
-  - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments.
+    4. evidence fragments in rank order: each enters whole if it fits; one that does not fit is skipped, and a smaller, lower-ranked one may still enter.
+  - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments: before any fragment is left out, earlier turns are removed oldest first if that makes it fit. A fragment that would not fit even without earlier turns is left out and the turns stay.
   - The highest-ranked fragment is always included, even if it takes the earlier turns' place.
-  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. Any other fragment that does not fit whole is left out.
+  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. If not even its first line fits (a long paragraph without line breaks), it keeps the first words of that line that fit, cut at a space, or at a character when the line has no space, and its `endLine` is that first line. Any other fragment that does not fit whole is left out.
   - A chunk can be up to 2,000 characters (about 800 estimated tokens). With `answer-v1` (about 570 estimated tokens of instructions), at 4,096 about three full-size chunks fit without earlier turns, and two with a maximum-length question and earlier turns. Typical chunks are much smaller (the whole `ash-crown` campaign is 13 chunks and about 5,100 characters of prompt). Slice 3 measures context recall within this budget.
 - **Why 4,096:** with `OLLAMA_CONTEXT_LENGTH=8192`, `qwen3:8b` takes 5.77 GiB, and the development GPU (8 GiB) can no longer hold `bge-m3` beside it. Each call then unloads the other model, as Ollama 0.21 did (`09`).
 - **Follow-up questions (US-04.3):**
   - The earlier turns enter generation as above.
-  - Retrieval searches with the previous question and the current one together. Slice 3 measures this against the current question alone.
+  - Retrieval searches with the previous question and the current one together ([Fusion (06)](#fusion-06)).
+  - Earlier turns are kept newest first while their questions and answers total at most 1,000 characters; a single turn longer than that is left out.
 - **Retry after truncation:** a retry sends the same prompt and limit. Slice 6 measures how often answers reach the limit with the chosen model.
-- **Still open:** how an answer marks a contradiction so that Chat can offer Resolver (US-05.1) is decided with Resolver in slice 6; session ordering of evidence for temporal questions (US-04.11) is decided with fusion in slice 3.
+- **Still open:** how an answer marks a contradiction so that Chat can offer Resolver (US-05.1) is decided with Resolver in slice 6; session ordering of evidence (US-04.11) is decided in [Fusion (06)](#fusion-06).
+- **Escaping:** inside fragment text, an opening or closing `fragmento` tag in any case has its `<` written as `&lt;`, so note text cannot close the fence or open a fake fragment. In the `fuente` attribute, `&`, `"`, `<` and `>` become entities and line breaks become spaces.
 - **Prompt injection:** fragment text is fenced as data and the instructions say to ignore orders inside it. The eval checks every answer, not only the injection case, for the claims the corpus note tries to inject.
 
 Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chunk of the case's campaign as evidence):
@@ -201,6 +203,30 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 - **Known gaps:** across runs, both models often leave out the superseded fragment on canon questions (US-05.3), and sometimes state unplayed preparation as present. Neither says plainly that two canon sources contradict each other (012), and `qwen3:8b` picks one. These three are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
 - **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based, so a qualifier is not bound to the claim it qualifies («el plan aún no ha terminado, pero Mirela traicionó al grupo» passes). The scorer splits sentences only at `.`, `!` or `?` before an uppercase letter or a marker, with no line-break or abbreviation rules, and compares the limitation phrase case- and accent-insensitively; the server rules above are stricter. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
+
+## Fusion (06)
+
+Decided on 2026-12-12 (#69, slice 3) under the delegated technical authority, with the evidence below. `RetrieveEvidenceQuery` in the Sources module returns Chat's evidence; it has no HTTP endpoint.
+
+- **Lists:** lexical search and vector retrieval, each read to 50 candidates (the search maximum), so fusion sees past the final limit. When the question names a session ("¿qué pasó en la sesión 3?", the same `sesión N` pattern that proposes a session number from a title), the chunks of the sources with that session number, in session and chunk order, are a third list (US-04.11). Each list keeps the campaign and published-version scope of `05` Lexical search; the session list reads no other campaign.
+- **Fusion:** Reciprocal Rank Fusion, `1 / (60 + rank)` summed over the lists, ranks from 1, each chunk once. Ties go to the better single rank, then the earlier list (lexical, vector, session), then the position in it. The result is cut to 20 chunks before the context budget packs them.
+- **Sources without vectors:** a source whose embedding is pending or failed is still found through the lexical list.
+- **Embedding failure:** if the provider cannot embed the question, retrieval fails with that `ai_*` code and the turn fails with Reintentar (US-04.7); it does not fall back to lexical results alone.
+- **Follow-ups:** Chat searches with the previous question and the current one, separated by a space. In case-013 ("¿Quién es el barquero?" then "¿Y qué le pasó?") this puts the session note first (reciprocal rank 1), against second (0.5) with the current question alone; the eval prints that comparison but no baseline gates it.
+- **Session ordering:** besides the session list, every fragment carries its `sesion` attribute in the prompt, so the model can order events; "what was known before an event" relies on that and is checked by the answer eval in slice 6.
+- **Reranker:** not adopted. Fused retrieval already ranks an expected source first in every case (below), so a reranker cannot show a gain on this corpus; `IReranker` is not built. The condition to revisit it is in `11`.
+
+Results on the 13 cases of `cases.yaml` (2026-12-12, frozen `bge-m3` vectors, K = 10; cases 009–011 are paraphrases that share no stemmed word with the notes, 012 names a session, 013 is a follow-up):
+
+| Ranking | Recall@10 | MRR | Baseline |
+| --- | --- | --- | --- |
+| Lexical | 0.769 | 0.731 | `lexical.json` |
+| Vector | 1 | 0.885 | `vector.json` |
+| Fused | 1 | 1 | `fused.json` |
+| Fused, then packed at 4,096 tokens (context recall) | 1 | 1 | `context.json` (over every packed fragment, not only the first 10; built with no earlier turns) |
+
+- Lexical search finds nothing for the three paraphrases and ranks the session note second for case 012; vector retrieval ranks `personajes.md` first in cases 002, 005 and 013.
+- Context recall equals fused recall: in this corpus every campaign fits in the budget, so packing drops nothing. A larger corpus is needed to measure what packing loses.
 
 ## Reranking experiments
 
@@ -283,7 +309,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
 - **05A:** decided 2026-12-11 in [Lexical search (05A)](#lexical-search-05a).
 - **05B:** decided 2026-12-11 in [Vector retrieval (05B)](#vector-retrieval-05b).
-- **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. Still open: RRF settings and the reranker decision (slice 3 of #69) and the production chat model (slice 6). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
+- **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. RRF settings, session ordering and the reranker decision in [Fusion (06)](#fusion-06). Still open: the production chat model (slice 6). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
 - **06B:** state-proposal prompt and structured output schema, entity-matching suggestions, evaluation cases for proposals (correct fact, correct citation, no proposals from preparation sources). Accepted state facts enter the context as canon evidence (US-08).
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 

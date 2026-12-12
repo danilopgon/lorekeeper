@@ -121,5 +121,9 @@ internal sealed class EvalCase
     public string Id { get; set; } = "";
     public string Campaign { get; set; } = "";
     public string Question { get; set; } = "";
+    public string? PreviousQuestion { get; set; }
+
+    /// <summary>What Chat searches with: a follow-up adds the previous question before the current one (`05`, Fusion).</summary>
+    public string SearchText => PreviousQuestion is null ? Question : $"{PreviousQuestion} {Question}";
     public List<string> ExpectedSources { get; set; } = [];
 }
