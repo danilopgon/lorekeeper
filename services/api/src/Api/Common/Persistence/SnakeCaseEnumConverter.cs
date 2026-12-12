@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Api.Modules.Sources.Infrastructure.Persistence;
+namespace Api.Common.Persistence;
 
-internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, string>(
+public sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, string>(
     value => Names[value],
     name => Values[name])
     where TEnum : struct, Enum
