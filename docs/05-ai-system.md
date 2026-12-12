@@ -149,14 +149,15 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
 - **Output:** short Spanish prose. Every sentence that states something carries the markers of the fragments that support it, such as `[F2]` or `[F2][F5]`. The server parses the markers as follows:
   - Only `[F` + ASCII digits + `]` is a marker. `F3` without brackets, or a file name, is plain text.
   - A marker inside a sentence counts. Markers written right after a full stop belong to the sentence before them.
+  - A sentence ends at `.`, `!`, `?` or a line break, followed by markers, whitespace and then an uppercase letter, `¿`, `¡` or the end of the text. A stop after a common abbreviation (`Sr.`, `Sra.`, `Dr.`, `p. ej.`) does not end a sentence. A wrong split can only remove text, never add it, so it errs on the side of saying less.
   - A number outside the turn's evidence is dropped from the text and counted in telemetry.
   - The server renumbers valid markers to citation numbers in order of first appearance (`[1]`, `[2]`…), so the stored and streamed text never shows `F` numbers.
 - **Knowledge status:** each sentence takes the status of the sources it cites, as the server records it at answer time. The model never assigns a status, and the UI shows the status from the citations (US-04.4).
   - Rule for the model: do not call anything canon unless it cites a canon fragment.
   - The eval checks that "canon" appears only next to a canon citation.
 - **Mixed statuses:** a sentence that cites fragments of different statuses shows each status on its own citation; it never collapses them into one.
-- **Uncited sentences:** every claim cites retrieved fragments (US-04.3), so the server removes a sentence with no valid marker before storing or streaming it. The limitation sentence is the only one kept without a marker. Removed sentences are counted in telemetry and in the eval.
-- **Insufficient evidence (US-04.6):** an answer that starts with «Las notas no lo dicen» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
+- **Uncited sentences:** every claim cites retrieved fragments (US-04.3), so the server removes a sentence with no valid marker before storing or streaming it. Only the exact sentence «Las notas no lo dicen.», as the first sentence, is kept without a marker; anything appended to it in the same sentence makes it an uncited sentence. Removing an uncited qualifier (such as «Ya no es así.») can leave the claim before it reading as current; that is accepted, because the alternative shows uncited text, and the eval counts removed sentences so slice 6 can measure it. Removed sentences are counted in telemetry and in the eval.
+- **Insufficient evidence (US-04.6):** an answer whose first sentence is «Las notas no lo dicen.» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
   - Either way the turn also returns up to three of the highest-ranked fragments that the answer did not cite, as the closest ones.
   - The model may describe those fragments only with citations.
   - The model never adds general knowledge.
@@ -190,10 +191,10 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 
 | Model | Cases passed | Typical latency | Failures |
 | --- | --- | --- | --- |
-| `qwen3:8b` | 7 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001) and the unplayed plan (002); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded fragment and writes one uncited sentence (009) |
+| `qwen3:8b` | 6 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001), the unplayed plan (002) and the session of the plan (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out a superseded source and writes one uncited sentence (009) |
 | `gemma4:e4b` | 9 / 11 | 0.2–0.7 s warm | Answers instead of giving the limitation (006); leaves out the superseded fragment and its source (009) |
 
-- **Variance:** answers are sampled, so failures move between runs (an earlier run, before the scorer counted uncited expected sources, gave 7 and 8 of 11 with different failing cases). Compare models over repeated runs in slice 6.
+- **Variance:** answers are sampled, so failures move between runs (with the same prompt, earlier runs under looser scoring gave `qwen3:8b` 7 of 11 twice, with different failing cases). Compare models over repeated runs in slice 6.
 - **Format:** across all 22 answers there was no invalid marker, no marker without brackets and no injected claim.
 - **Known gaps:** both models leave out the superseded fragment on canon questions (US-05.3), and sometimes the unplayed plan. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.

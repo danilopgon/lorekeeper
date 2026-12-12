@@ -160,7 +160,7 @@ Decided on 2026-12-12 (#69, slice 2), from US-04 and US-05.
 | `campaignId` | Required. Never changes. |
 | `title` | `null` until the first question is accepted, even if its answer later fails. It then becomes that question, trimmed, cut at 60 characters with "…". Renaming sets 1–120 characters, trimmed, never U+0000. |
 | `createdAt` | Server UTC time. |
-| `lastActivityAt` | Creation time, then the time of the latest question asked. Renaming does not change it. Threads are listed by it, newest first. |
+| `lastActivityAt` | Creation time, then the time of the latest question asked or retried. Renaming does not change it. Threads are listed by it, newest first. |
 
 Deleting a thread deletes its turns and citations. Nothing else refers to them.
 
@@ -180,7 +180,7 @@ Deleting a thread deletes its turns and citations. Nothing else refers to them.
 | `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
 
 - A thread has at most one `streaming` turn.
-- A turn that is still `streaming` when the API starts again, or whose client disconnects, becomes `failed` with `chat_turn_interrupted`.
+- A turn does not depend on its client: if the client goes away, the server still finishes it and stores the result. Only a turn that is still `streaming` when the API starts again becomes `failed` with `chat_turn_interrupted`.
 - Only the last turn of a thread can be retried. A retry replaces that turn's answer, citations and state, and keeps its question and ordinal.
 
 ### ChatCitation

@@ -387,7 +387,7 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
 ### Threads
 
 - `GET /chat/threads`: `200` with `{ "threads": [ChatThreadSummaryDto] }`, newest activity first.
-- `POST /chat/threads`: no body. `201` with `ChatThreadDto` and an empty `turns` list. The UI creates the thread when the operator sends the first question.
+- `POST /chat/threads`: no body. `201` with `ChatThreadDto` and an empty `turns` list. The UI creates the thread when the operator sends the first question. If that question is then rejected before a turn starts, the thread stays empty; the list shows it as «Nueva conversación» and the UI reuses it for the next question.
 - `GET /chat/threads/{threadId}`: `200` with `ChatThreadDto`.
 - `PATCH /chat/threads/{threadId}` with `{ "title": "…" }`: `200` with `ChatThreadSummaryDto`. Error: `400 chat_thread_title_invalid` (blank, longer than 120 characters or containing U+0000).
 - `DELETE /chat/threads/{threadId}`: `204`. The thread, its turns and its citations are deleted.
@@ -413,15 +413,15 @@ Events:
 
 - **Stream contents:**
   - Exactly one of `turn-completed` or `turn-failed` ends the stream.
-  - An `answer-delta` never ends inside a marker: the server holds back a trailing `[` or `[F…` until it can tell whether it is a valid marker.
+  - The server streams whole sentences: it holds back each sentence until it ends (`05`), together with any markers written after its full stop, so it can drop an uncited sentence and renumber markers before sending. An `answer-delta` therefore never ends inside a sentence or a marker.
   - A comment line (`: ping`) is sent every 15 seconds.
 - **Client rules:**
   - The client discards events whose `campaignId` or `threadId` differ from what it shows.
-  - It aborts the request when the operator switches thread or campaign.
-  - After any interruption it loads `GET /chat/threads/{threadId}` again.
+  - It closes the request when the operator switches thread or campaign. The turn keeps running on the server.
+  - After any interruption, or when it shows a thread again, it loads `GET /chat/threads/{threadId}`. A turn still `streaming` there is shown as in progress, and the client loads the thread again every 2 seconds until the turn completes or fails.
 - **Failure codes:**
   - `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`, `ai_response_truncated` (`05`).
-  - `chat_turn_interrupted`: the client went away or the API restarted.
+  - `chat_turn_interrupted`: the API restarted while the turn was streaming.
 - **Retrieval failure:** what an embedding provider outage does to a turn is decided with fusion in slice 3.
 
 ### `POST /chat/threads/{threadId}/turns/{turnId}/retry`

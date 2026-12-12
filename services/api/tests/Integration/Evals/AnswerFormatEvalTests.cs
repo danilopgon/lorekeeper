@@ -162,8 +162,10 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         HashSet<string> StatusesOf(string sentence) => [.. Cited(sentence).Where(Valid).Select(number => fragments[number - 1].Status)];
 
         var normalized = Normalize(text);
-        var limitationGiven = Normalize(text.Trim()).StartsWith(Normalize(Limitation), StringComparison.Ordinal);
-        var claims = sentences.Where(sentence => !Normalize(sentence).StartsWith(Normalize(Limitation), StringComparison.Ordinal)).ToList();
+        // Only the exact phrase, as the first sentence, is a limitation and may stand without a marker (`05`).
+        bool IsLimitation(string sentence) => Normalize(sentence).TrimEnd('.') == Normalize(Limitation);
+        var limitationGiven = sentences.Count > 0 && IsLimitation(sentences[0]);
+        var claims = sentences.Where((sentence, index) => index > 0 || !IsLimitation(sentence)).ToList();
         var citedSources = sentences.SelectMany(Cited).Where(Valid).Select(number => fragments[number - 1].Source).Distinct().Order(StringComparer.Ordinal).ToList();
 
         var invalidMarkers = sentences.SelectMany(Cited).Where(number => !Valid(number)).Distinct().Order().ToList();
