@@ -128,6 +128,80 @@ Decided 2026-12-11. The source lifecycle was chosen by the maintainer; the rest 
 - **Provider agreement:** an eval embeds every chunk and question with Ollama and with Workers AI and compares them by cosine similarity. On 2026-12-11 the 21 texts gave a minimum of 0.999969 and a mean of 0.999986 (`tests/evals/runs/05b-embedding-agreement.json`); the accepted tolerance is a minimum of 0.999, so a database embedded in development is valid for the same model in production apart from the model name (`09`). It needs a local Ollama and the Workers AI secrets (`09`), so CI skips it.
 - **Python experiments:** not used. There is one embedding model by decision (ADR-013), and the product path, its eval and its baseline are in .NET; an offline comparison of other models would not change any 05B decision.
 
+## Grounded answers (06)
+
+Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals/runs/06-answer-format.json`, recorded by `AnswerFormatEvalTests` over `tests/evals/fixtures/answer-cases.yaml`. Fusion, the reranker and the final evidence count belong to slice 3 of #69; the production chat model belongs to slice 6.
+
+- **Prompt:** version `answer-v1`, the text in `AnswerFormatEvalTests` (amended before release with the canon-against-canon rule). In slice 4 it moves to the Chat module, and the eval then uses the module's prompt builder.
+  - Instructions are the system message.
+  - Earlier turns are user and assistant messages.
+  - The last user message holds the evidence and then the question.
+- **Evidence:** numbered fragments in rank order, each fenced as data:
+
+  ```text
+  <fragmento id="F1" fuente="Sesión 2" estado="ocurrido" sesion="2">…chunk text…</fragmento>
+  ```
+
+  - `fuente` is the source title.
+  - `estado` is its knowledge status in Spanish.
+  - `sesion` is present only when the source has a session number.
+  - Fragments are whole chunks; a chunk is never cut.
+- **Output:** short Spanish prose. Every sentence that states something carries the markers of the fragments that support it, such as `[F2]` or `[F2][F5]`. The server parses the markers as follows:
+  - Only `[F` + ASCII digits + `]` is a marker. `F3` without brackets, or a file name, is plain text.
+  - A marker inside a sentence counts. Markers written right after a full stop belong to the sentence before them, unless the text after them goes on in lowercase: then they open the next sentence («Las notas no lo dicen. [F1] menciona…»).
+  - A sentence ends at `.`, `!`, `?` or a line break, followed by markers, whitespace and then an uppercase letter, `¿`, `¡` or the end of the text. A stop after a common abbreviation (`Sr.`, `Sra.`, `Dr.`, `p. ej.`) does not end a sentence. A wrong split can only remove text, never add it, so it errs on the side of saying less.
+  - A number outside the turn's evidence is dropped from the text and counted in telemetry.
+  - The server renumbers valid markers to citation numbers in order of first appearance (`[1]`, `[2]`…), so the stored and streamed text never shows `F` numbers.
+- **Knowledge status:** each sentence takes the status of the sources it cites, as the server records it at answer time. The model never assigns a status, and the UI shows the status from the citations (US-04.4).
+  - Rule for the model: do not call anything canon unless it cites a canon fragment.
+  - The eval checks that "canon" appears only next to a canon citation.
+- **Mixed statuses:** a sentence that cites fragments of different statuses shows each status on its own citation; it never collapses them into one.
+- **Uncited sentences:** every claim cites retrieved fragments (US-04.3), so the server removes a sentence with no valid marker before storing or streaming it. Only the exact sentence «Las notas no lo dicen.», as the first sentence, is kept without a marker; anything appended to it in the same sentence makes it an uncited sentence. Removing an uncited qualifier (such as «Ya no es así.») can leave the claim before it reading as current; that is accepted, because the alternative shows uncited text, and the eval counts removed sentences so slice 6 can measure it. Removed sentences are counted in telemetry and in the eval.
+- **Insufficient evidence (US-04.6):** an answer whose first sentence, before uncited sentences are removed, is exactly «Las notas no lo dicen.» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
+  - Either way the turn also returns up to three of the highest-ranked fragments that the answer did not cite, as the closest ones.
+  - The model may describe those fragments only with citations.
+  - The model never adds general knowledge.
+- **Contradictions and canon (US-04.5, US-05.3):**
+  - When fragments that are not canon disagree, the answer gives both versions with their citations and does not choose.
+  - When a canon fragment disagrees with others, the answer gives the canon version and calls the others superseded, with their citations.
+  - When two canon fragments disagree with each other, it is still a contradiction: the answer gives both with their citations and chooses neither (`03`).
+  - Unplayed preparation is mentioned only as a plan that has not been played (`03`).
+- **Reasoning off:** the adapter sends `ChatOptions.Reasoning` with effort and output `None`, which reaches the provider as `reasoning_effort: "none"`. Reasoning text is never part of the reply.
+  - Why: in a scratch spike over the same cases (not committed; its numbers are in PR #71), reasoning with `qwen3:8b` tripled latency. It used 300–500 of the 512 output tokens, cut two answers at the limit, and leaked unplayed preparation as fact in case 006. With reasoning on and no limit, one answer reasoned for 616 s and gave no text.
+  - Workers AI accepts the parameter: `@cf/meta/llama-3.1-8b-instruct-fast` answered `200`.
+- **Output limit:** 512 tokens, sent as `max_tokens`. Ollama 0.40 ignores the `max_completion_tokens` field that the OpenAI SDK sends by default (measured 2026-12-12: 812 tokens with a limit of 16), and the context budget depends on the limit; `OllamaAiPortContractTests` checks it. A reply that ends with `finish_reason` `length` is `ai_response_truncated`, and the turn fails with Reintentar. A cut answer is never shown as complete (US-04.7).
+- **Context budget:** `Ai:ChatContextTokens`, 4,096 by default, which is what Ollama's OpenAI-compatible endpoint loads chat models with. Tokens are estimated at 2.5 characters each. The spike measured about 2.9 for Spanish text with fragment markup, so the estimate overcounts.
+  - The input estimate must stay at or below the context minus 512 output tokens and a margin of 128.
+  - The input is filled in this order:
+    1. the instructions;
+    2. the question (at most 1,000 characters);
+    3. the last two completed earlier turns of the thread (failed turns are left out), each as its question plus its answer with the markers removed, at most 1,000 characters in all;
+    4. evidence fragments in rank order while they fit.
+  - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments.
+  - The highest-ranked fragment is always included, even if it takes the earlier turns' place.
+  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. Any other fragment that does not fit whole is left out.
+  - A chunk can be up to 2,000 characters (about 800 estimated tokens). With `answer-v1` (about 570 estimated tokens of instructions), at 4,096 about three full-size chunks fit without earlier turns, and two with a maximum-length question and earlier turns. Typical chunks are much smaller (the whole `ash-crown` campaign is 13 chunks and about 5,100 characters of prompt). Slice 3 measures context recall within this budget.
+- **Why 4,096:** with `OLLAMA_CONTEXT_LENGTH=8192`, `qwen3:8b` takes 5.77 GiB, and the development GPU (8 GiB) can no longer hold `bge-m3` beside it. Each call then unloads the other model, as Ollama 0.21 did (`09`).
+- **Follow-up questions (US-04.3):**
+  - The earlier turns enter generation as above.
+  - Retrieval searches with the previous question and the current one together. Slice 3 measures this against the current question alone.
+- **Retry after truncation:** a retry sends the same prompt and limit. Slice 6 measures how often answers reach the limit with the chosen model.
+- **Still open:** how an answer marks a contradiction so that Chat can offer Resolver (US-05.1) is decided with Resolver in slice 6; session ordering of evidence for temporal questions (US-04.11) is decided with fusion in slice 3.
+- **Prompt injection:** fragment text is fenced as data and the instructions say to ignore orders inside it. The eval checks every answer, not only the injection case, for the claims the corpus note tries to inject.
+
+Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chunk of the case's campaign as evidence):
+
+| Model | Cases passed | Typical latency | Failures |
+| --- | --- | --- | --- |
+| `qwen3:8b` | 6 / 12 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001) and the unplayed plan (002); one uncited sentence (004); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded fragment (009); picks one of two contradicting canon resolutions (012) |
+| `gemma4:e4b` | 9 / 12 | 0.2–0.7 s warm | Answers instead of giving the limitation (006); leaves out the superseded fragment (009); gives both canon versions but does not say they contradict (012) |
+
+- **Variance:** answers are sampled, so failures move between runs (four runs with the same prompt on 2026-12-12 gave `qwen3:8b` 6–7 of 11 and `gemma4:e4b` 8–10 of 11 before case 012 and the canon-against-canon rule were added, so with an earlier prompt text; the scorer was tightened between some of them). Compare models over repeated runs in slice 6.
+- **Format:** across all 24 answers there was no invalid marker, no marker without brackets and no injected claim.
+- **Known gaps:** across runs, both models often leave out the superseded fragment on canon questions (US-05.3), and sometimes state unplayed preparation as present. Neither says plainly that two canon sources contradict each other (012), and `qwen3:8b` picks one. These three are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
+- **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
+- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based, so a qualifier is not bound to the claim it qualifies («el plan aún no ha terminado, pero Mirela traicionó al grupo» passes). The scorer splits sentences only at `.`, `!` or `?` before an uppercase letter or a marker, with no line-break or abbreviation rules, and compares the limitation phrase case- and accent-insensitively; the server rules above are stricter. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
+
 ## Reranking experiments
 
 Before adopting a reranker in the production path, compare at least the relevant retrieval variants on the same committed corpus:
@@ -209,7 +283,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
 - **05A:** decided 2026-12-11 in [Lexical search (05A)](#lexical-search-05a).
 - **05B:** decided 2026-12-11 in [Vector retrieval (05B)](#vector-retrieval-05b).
-- **06:** RRF settings, reranker decision, context budget/truncation, citation schema, contradictory/insufficient evidence and response transport. Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
+- **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. Still open: RRF settings and the reranker decision (slice 3 of #69) and the production chat model (slice 6). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
 - **06B:** state-proposal prompt and structured output schema, entity-matching suggestions, evaluation cases for proposals (correct fact, correct citation, no proposals from preparation sources). Accepted state facts enter the context as canon evidence (US-08).
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 
@@ -232,4 +306,4 @@ Decided by the maintainer on 2026-12-10 (epic #49); acceptance in US-04 and US-0
 
 ## Evidence presentation contract
 
-The adopted design uses conditional canonical-fact, knowledge-asymmetry and information-limit blocks. Show canon or player/GM knowledge differences only when sources support them. Missing mentions do not prove ignorance. Never invent line/folio locators; emit only traceable source locations. Define the precise output schema before block 06; no mandatory three-part answer is implied.
+The adopted design uses conditional canonical-fact, knowledge-asymmetry and information-limit blocks. Show canon or player/GM knowledge differences only when sources support them. Missing mentions do not prove ignorance. Never invent line/folio locators; emit only traceable source locations. The output schema is defined in [Grounded answers (06)](#grounded-answers-06); no mandatory three-part answer is implied.

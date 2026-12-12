@@ -1,5 +1,6 @@
 using Api.SharedKernel;
 using Microsoft.Extensions.AI;
+using ChatCompletionOptions = OpenAI.Chat.ChatCompletionOptions;
 
 namespace Api.Common.Ai.Infrastructure;
 
@@ -13,11 +14,16 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
         ChatResponse response;
         try
         {
-            response = await provider.GetResponseAsync(messages, cancellationToken: cancellationToken);
+            response = await provider.GetResponseAsync(messages, Options(prompt), cancellationToken);
         }
         catch (Exception exception) when (ProviderFailures.Classify(exception, cancellationToken) is { } error)
         {
             return error;
+        }
+
+        if (response.FinishReason == ChatFinishReason.Length)
+        {
+            return AiErrors.Truncated;
         }
 
         if (string.IsNullOrWhiteSpace(response.Text))
@@ -27,6 +33,31 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
 
         return new ChatReply(response.ModelId ?? options.ChatModel, response.Text);
     }
+
+    /// <summary>
+    /// Reasoning is turned off: in the block 06 spike it tripled latency, shared and exhausted the output limit and
+    /// leaked unplayed preparation (`05`). Reasoning text is never part of <see cref="ChatResponse.Text"/>.
+    /// The output limit goes as <c>max_tokens</c>: the SDK's <c>max_completion_tokens</c> is ignored by Ollama 0.40,
+    /// and the context budget relies on the limit being honoured (`05`).
+    /// </summary>
+    private static ChatOptions Options(ChatPrompt prompt) => new()
+    {
+        Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None, Output = ReasoningOutput.None },
+        RawRepresentationFactory = _ => CompletionOptions(prompt.MaxOutputTokens)
+    };
+
+#pragma warning disable SCME0001 // JsonPatch is the SDK's supported way to send a field it does not model.
+    private static ChatCompletionOptions CompletionOptions(int? maxOutputTokens)
+    {
+        var completionOptions = new ChatCompletionOptions();
+        if (maxOutputTokens is { } limit)
+        {
+            completionOptions.Patch.Set("$.max_tokens"u8, limit);
+        }
+
+        return completionOptions;
+    }
+#pragma warning restore SCME0001
 
     private static ChatMessage ToMessage(ChatTurn turn) => turn.Speaker switch
     {

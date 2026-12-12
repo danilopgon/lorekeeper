@@ -28,10 +28,13 @@
 
 ```text
 Campaign
-└── Source ──(publishedVersionId)──┐
-    └── SourceVersion  ◄───────────┘
-        ├── SourceChunk
-        └── SourceIngestionJob
+├── Source ──(publishedVersionId)──┐
+│   └── SourceVersion  ◄───────────┘
+│       ├── SourceChunk
+│       └── SourceIngestionJob
+└── ChatThread
+    └── ChatTurn
+        └── ChatCitation ──(sourceId)──► Source
 ```
 
 ## Campaign
@@ -145,6 +148,64 @@ A job has a kind: `process` reads, chunks and publishes a pending version; `embe
 - Only the GM sets `canon`, either by writing a canon resolution or by editing a source's knowledge status. Lorekeeper never sets it automatically.
 - A canon source prevails over fragments it contradicts; those fragments are still cited as superseded, not hidden. Two canon sources that contradict each other are shown as a contradiction.
 
+## Chat (block 06)
+
+Decided on 2026-12-12 (#69, slice 2), from US-04 and US-05.
+
+### ChatThread
+
+| Field | Rule |
+| --- | --- |
+| `id` | Server-generated UUID. |
+| `campaignId` | Required. Never changes. |
+| `title` | `null` until the first question is accepted, even if its answer later fails. It then becomes that question, trimmed, cut at 60 characters with "…". Renaming sets 1–120 characters, trimmed, never U+0000. |
+| `createdAt` | Server UTC time. |
+| `lastActivityAt` | Creation time, then the time of the latest question asked or retried. Renaming does not change it. Threads are listed by it, newest first. |
+
+Deleting a thread deletes its turns and citations. Nothing else refers to them.
+
+### ChatTurn
+
+| Field | Rule |
+| --- | --- |
+| `id` | Server-generated UUID. |
+| `threadId`, `campaignId` | The thread's. Never change. |
+| `ordinal` | 1, 2… in order within the thread. |
+| `question` | Trimmed, 1–1,000 characters, never U+0000. |
+| `state` | `streaming`, `completed` or `failed`. |
+| `answer` | The answer text with markers renumbered to citation numbers (`05`, Grounded answers). While streaming, it holds the text so far. In a failed turn it is kept for diagnosis but never shown as an answer. |
+| `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (its first sentence is exactly the limitation phrase, or no valid citation is left, `05`). |
+| `errorCode` | Set only when failed: one of the `ai_*` codes (`05`) or `chat_turn_interrupted`. |
+| `model` | The chat model that answered. |
+| `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
+
+- A thread has at most one `streaming` turn.
+- A turn does not depend on its client: if the client goes away, the server still finishes it and stores the result. Only a turn that is still `streaming` when the API starts again becomes `failed` with `chat_turn_interrupted`.
+- Only the last turn of a thread can be retried. A retry replaces that turn's answer, citations and state, and keeps its question and ordinal.
+
+### ChatCitation
+
+A snapshot of one evidence fragment as the answer used it. It must stay readable after the source changes (US-04.2, US-04.9).
+
+| Field | Rule |
+| --- | --- |
+| `id` | Server-generated UUID. |
+| `turnId`, `campaignId` | The turn's. |
+| `number` | 1, 2… in order of first appearance in the answer. A closest fragment has no number. |
+| `role` | `cited` (referenced by a marker) or `closest` (shown under a limitation, at most three, never a fragment the answer cites). |
+| `sourceId` | The source. Sources are only tombstoned, so the reference always resolves. |
+| `sourceVersionId`, `chunkId` | The version and chunk the text came from. No foreign key, because superseded versions are deleted. |
+| `sourceTitle`, `knowledgeStatus`, `sessionNumber` | The source's values when the answer was given. |
+| `headingPath`, `startLine`, `endLine`, `text` | The cited chunk's locators and its full text. |
+
+Citation resolution compares the snapshot with the source as it is now:
+
+- **Available:** `sourceVersionId` is still the published version.
+- **Updated:** another version is published. The view shows the kept text, says the source changed afterwards and links to the current version. The link points at the first chunk with the same heading path, or at the start of the text when no chunk has it.
+- **Removed:** the source is removed. The kept text is still shown, and the view says the source is no longer available.
+
+Resolution only reads the citation's own campaign.
+
 ## Accepted campaign boundary
 
 - `Campaign` identifies one campaign in the personal installation. There is no account/tenant aggregate in this release.
@@ -158,7 +219,7 @@ A job has a kind: `process` reads, chunks and publishes a pending version; `embe
 
 ## Open domain decisions
 
-Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Decided on 2026-12-10 (epic #49): canon status, canon resolutions, contradictions and threads, as defined above and in US-04/US-05. Decided after the readiness review the same day: citations keep their cited text and report later updates; session numbers order sources; campaign state through approved proposals (US-04, US-08). Before block 06: thread and citation persistence schema. Before block 06B: entity, fact and proposal schema and the proposal job lifecycle.
+Block 01 resolves campaign persistence and route identity: campaigns use server-generated UUIDs exposed as lowercase canonical strings, timestamps are server-owned UTC values, and malformed or unknown route IDs show explicit invalid/not-found states without fallback. The first-slice workspace shells remain deliberately unavailable for ingestion and AI behavior. Block 04A source identity, versions, chunks, removal and knowledge status are defined above (2026-11-11). Player knowledge is not stored: block 06 claims it only when source text supports it. Decided on 2026-12-10 (epic #49): canon status, canon resolutions, contradictions and threads, as defined above and in US-04/US-05. Decided after the readiness review the same day: citations keep their cited text and report later updates; session numbers order sources; campaign state through approved proposals (US-04, US-08). Thread, turn and citation schema decided on 2026-12-12 in Chat (block 06) above. Before block 06B: entity, fact and proposal schema and the proposal job lifecycle.
 
 ## Initial workspace/ingestion approach
 

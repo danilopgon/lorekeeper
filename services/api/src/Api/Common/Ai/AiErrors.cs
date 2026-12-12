@@ -16,4 +16,8 @@ public static class AiErrors
     /// <summary>The provider answered with something that breaks the port's contract.</summary>
     public static readonly Error InvalidResponse =
         Error.Unavailable("ai_provider_invalid_response", "The AI provider returned an invalid response.");
+
+    /// <summary>The reply reached its output limit; a cut answer is never presented as complete (US-04.7).</summary>
+    public static readonly Error Truncated =
+        Error.Unavailable("ai_response_truncated", "The AI reply reached its output limit before it finished.");
 }

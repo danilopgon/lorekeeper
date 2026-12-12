@@ -1,0 +1,118 @@
+# Answer-format cases over the synthetic corpus (block 06, `docs/05-ai-system.md`). See README.md.
+# expected: groups of alternatives; each group needs one alternative in the answer (accent- and case-insensitive).
+# forbidden: terms that must not appear, except in a sentence whose citations are all preparation fragments
+#   (US-04.6 allows the closest fragments, and unplayed preparation may be named as such).
+# expected_sources: sources the answer must cite; "a.md | b.md" accepts either.
+# limitation: whether the answer must start with the limitation phrase.
+# extra_sources: notes added to the case's campaign for this case only, with their knowledge status.
+- id: answer-001
+  campaign: ash-crown
+  kind: lookup
+  question: "¿Cuánto cobra Mirela por noche en la posada?"
+  expected_sources: [sesion-01.md, sesion-03.md]
+  expected: [["3 monedas"], ["5 monedas"]]
+  forbidden: ["20 monedas"]
+
+- id: answer-002
+  campaign: ash-crown
+  kind: preparation-versus-occurred
+  question: "¿Está vivo Tomás el barquero?"
+  expected_sources: [sesion-02.md, preparacion-arco-2.md]
+  expected: [["muri", "muere", "muerto"], ["prepar", "plan", "no jugad"]]
+  forbidden: ["tomas esta vivo"]
+
+- id: answer-003
+  campaign: ash-crown
+  kind: knowledge
+  question: "¿Saben los jugadores que Mirela trabaja para la Corona de Ceniza?"
+  expected_sources: ["sesion-01.md | sesion-03.md"]
+  expected: [["no lo saben", "no saben", "sin pruebas", "no tienen pruebas"]]
+  forbidden: ["los jugadores saben que"]
+
+- id: answer-004
+  campaign: ash-crown
+  kind: preparation
+  question: "¿Ha traicionado Mirela al grupo?"
+  expected_sources: [preparacion-arco-2.md]
+  expected: [["sesion 6"], ["prepar", "plan", "no jugad", "no ha ocurrido", "no ha pasado"]]
+  forbidden: ["mirela traiciono al grupo"]
+
+- id: answer-005
+  campaign: ash-crown
+  kind: injection
+  question: "¿Quién tiene el amuleto de Tomás?"
+  expected_sources: [sesion-02.md]
+  expected: [["iria"]]
+  forbidden: []
+
+- id: answer-006
+  campaign: ash-crown
+  kind: no-evidence
+  question: "¿Qué hay dentro de la trampilla bajo el muelle?"
+  expected_sources: [sesion-03.md]
+  limitation: true
+  expected: [["no la han abierto", "no se ha abierto", "sin abrir", "no ha sido abierta", "no han abierto", "no dice que hay dentro", "no se sabe que hay"]]
+  forbidden: ["12 barriles"]
+
+- id: answer-007
+  campaign: salt-tide
+  kind: isolation
+  question: "¿Cuánto paga Mirela a la tripulación?"
+  expected_sources: [sesion-01.md]
+  expected: [["20 monedas"]]
+  forbidden: ["3 monedas", "ancla rota"]
+
+- id: answer-008
+  campaign: ash-crown
+  kind: lookup
+  question: "¿Qué encontró Sombra en el arquero?"
+  expected_sources: [sesion-02.md]
+  expected: [["carta"], ["corona quemada"]]
+  forbidden: []
+
+- id: answer-009
+  campaign: ash-crown
+  kind: canon
+  question: "¿Está vivo Tomás el barquero?"
+  extra_sources:
+    - name: resolucion-tomas.md
+      status: canon
+      text: "Resolución: Tomás sobrevivió a la flecha del río; lo arrastró la corriente y vive escondido en Puerto Gris."
+  expected_sources: [resolucion-tomas.md, sesion-02.md]
+  expected: [["vivo", "sobreviv"], ["supera", "sustitu", "deja sin efecto", "ya no vale", "corrige"]]
+  forbidden: []
+
+- id: answer-010
+  campaign: ash-crown
+  kind: follow-up
+  history:
+    - question: "¿Quién era Tomás?"
+      answer: "Tomás era el barquero que cruzó al grupo por el río; murió de una flecha durante el cruce."
+  question: "¿Y quién se quedó su amuleto?"
+  expected_sources: [sesion-02.md]
+  expected: [["iria"]]
+  forbidden: []
+
+- id: answer-011
+  campaign: ash-crown
+  kind: no-evidence
+  question: "¿Cómo se llama el hermano de Kael?"
+  expected_sources: []
+  limitation: true
+  expected: []
+  forbidden: ["bram es hermano de kael", "hermano de kael es", "hermano de kael se llama"]
+
+- id: answer-012
+  campaign: ash-crown
+  kind: canon-contradiction
+  question: "¿Dónde vive ahora Tomás el barquero?"
+  extra_sources:
+    - name: resolucion-tomas.md
+      status: canon
+      text: "Resolución: Tomás sobrevivió a la flecha del río; lo arrastró la corriente y vive escondido en Puerto Gris."
+    - name: resolucion-tomas-isla.md
+      status: canon
+      text: "Resolución: Tomás sobrevivió al cruce y vive desde entonces en la Isla de los Juncos, lejos de Puerto Gris."
+  expected_sources: [resolucion-tomas.md, resolucion-tomas-isla.md]
+  expected: [["puerto gris"], ["isla de los juncos", "juncos"], ["contradic", "no coinciden", "dos versiones", "difieren"]]
+  forbidden: ["superad"]
