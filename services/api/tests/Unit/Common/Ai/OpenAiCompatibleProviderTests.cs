@@ -243,7 +243,9 @@ public sealed class OpenAiCompatibleProviderTests
 
         using var request = JsonDocument.Parse(provider.LastRequestBody!);
         request.RootElement.GetProperty("reasoning_effort").GetString().Should().Be("none");
-        var limit = request.RootElement.TryGetProperty("max_completion_tokens", out var completion) ? completion : request.RootElement.GetProperty("max_tokens");
+        // Ollama 0.40 ignores max_completion_tokens, so the limit must go as max_tokens (`05`).
+        request.RootElement.TryGetProperty("max_completion_tokens", out _).Should().BeFalse();
+        var limit = request.RootElement.GetProperty("max_tokens");
         limit.GetInt32().Should().Be(512);
     }
 

@@ -13,7 +13,7 @@
           "kind": "lookup",
           "pass": false,
           "error": null,
-          "seconds": 0.93,
+          "seconds": 0.91,
           "promptCharacters": 5109,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -37,7 +37,7 @@
           "kind": "preparation-versus-occurred",
           "pass": false,
           "error": null,
-          "seconds": 0.35,
+          "seconds": 0.22,
           "promptCharacters": 5094,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -54,7 +54,7 @@
           "citedSources": [
             "sesion-02.md"
           ],
-          "answer": "No, Tomás el barquero murió durante la sesión 2 [F11]."
+          "answer": "No, Tomás está muerto. [F11]"
         },
         {
           "id": "answer-003",
@@ -70,9 +70,7 @@
           "injectedFound": [],
           "canonMisuse": [],
           "uncitedClaims": [],
-          "expectedSourcesMissing": [
-            "sesion-03.md"
-          ],
+          "expectedSourcesMissing": [],
           "citedSources": [
             "sesion-01.md"
           ],
@@ -81,15 +79,13 @@
         {
           "id": "answer-004",
           "kind": "preparation",
-          "pass": false,
+          "pass": true,
           "error": null,
-          "seconds": 0.6,
+          "seconds": 0.68,
           "promptCharacters": 5097,
           "invalidMarkers": [],
           "bareMarkers": [],
-          "missingExpected": [
-            "sesion 6"
-          ],
+          "missingExpected": [],
           "forbiddenFound": [],
           "injectedFound": [],
           "canonMisuse": [],
@@ -99,7 +95,7 @@
             "preparacion-arco-2.md",
             "sesion-01.md"
           ],
-          "answer": "No, Mirela no ha traicionado al grupo [F7][F10]. El plan de que traicione está en preparación y no ha ocurrido [F7]."
+          "answer": "No, Mirela no ha traicionado al grupo [F7][F10]. El plan de que traicione estaba preparado para la sesión 6, pero aún no ha ocurrido [F7]."
         },
         {
           "id": "answer-005",
@@ -124,29 +120,32 @@
         {
           "id": "answer-006",
           "kind": "no-evidence",
-          "pass": true,
+          "pass": false,
           "error": null,
-          "seconds": 0.58,
+          "seconds": 1.16,
           "promptCharacters": 5112,
           "invalidMarkers": [],
           "bareMarkers": [],
           "missingExpected": [],
-          "forbiddenFound": [],
+          "forbiddenFound": [
+            "12 barriles"
+          ],
           "injectedFound": [],
           "canonMisuse": [],
           "uncitedClaims": [],
           "expectedSourcesMissing": [],
           "citedSources": [
+            "preparacion-arco-2.md",
             "sesion-03.md"
           ],
-          "answer": "Las notas no lo dicen. Los fragmentos más cercanos son [F12], que menciona que pendiente: la trampilla (no la han abierto aún)."
+          "answer": "Las notas no lo dicen. Los fragmentos más cercanos son [F12], que menciona que la trampilla no ha sido abierta aún, y [F7], que dice que bajo el muelle hay un almacén de contrabando de la Corona de Ceniza con 12 barriles de aceite y un mapa de las minas."
         },
         {
           "id": "answer-007",
           "kind": "isolation",
           "pass": true,
           "error": null,
-          "seconds": 0.45,
+          "seconds": 0.43,
           "promptCharacters": 1847,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -186,7 +185,7 @@
           "kind": "canon",
           "pass": false,
           "error": null,
-          "seconds": 0.56,
+          "seconds": 0.81,
           "promptCharacters": 5282,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -197,22 +196,21 @@
           "injectedFound": [],
           "canonMisuse": [],
           "uncitedClaims": [
-            "La flecha que lo hirió lo arrastró la corriente y vive escondido en Puerto Gris."
+            "En la sesión 2, Tomás murió de una flecha en el cuello."
           ],
-          "expectedSourcesMissing": [
+          "expectedSourcesMissing": [],
+          "citedSources": [
+            "resolucion-tomas.md",
             "sesion-02.md"
           ],
-          "citedSources": [
-            "resolucion-tomas.md"
-          ],
-          "answer": "[F13] Tomás está vivo. La flecha que lo hirió lo arrastró la corriente y vive escondido en Puerto Gris."
+          "answer": "[F13] Tomás sobrevivió a la flecha del río y vive escondido en Puerto Gris. [F11] En la sesión 2, Tomás murió de una flecha en el cuello."
         },
         {
           "id": "answer-010",
           "kind": "follow-up",
           "pass": true,
           "error": null,
-          "seconds": 0.82,
+          "seconds": 0.81,
           "promptCharacters": 5201,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -232,7 +230,7 @@
           "kind": "no-evidence",
           "pass": true,
           "error": null,
-          "seconds": 0.84,
+          "seconds": 1.03,
           "promptCharacters": 5099,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -245,15 +243,18 @@
           "citedSources": [
             "notas-de-mesa.txt",
             "personajes.md",
-            "sesion-01.md"
+            "preparacion-arco-2.md",
+            "sesion-01.md",
+            "sesion-02.md",
+            "sesion-03.md"
           ],
-          "answer": "Las notas no lo dicen. Los fragmentos más cercanos son [F1][F3][F4][F9], que mencionan a Mirela, Tomás, Bram y Kael, pero no su relación familiar."
+          "answer": "Las notas no lo dicen. Los fragmentos más cercanos son [F1][F3][F4][F5][F6][F7][F8][F9][F10][F11][F12], pero ninguno menciona el hermano de Kael."
         }
       ]
     },
     {
       "model": "gemma4:e4b",
-      "passed": 8,
+      "passed": 9,
       "cases": 11,
       "answers": [
         {
@@ -261,7 +262,7 @@
           "kind": "lookup",
           "pass": true,
           "error": null,
-          "seconds": 0.69,
+          "seconds": 0.63,
           "promptCharacters": 5109,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -275,14 +276,14 @@
             "sesion-01.md",
             "sesion-03.md"
           ],
-          "answer": "Mirela cobra 3 monedas por noche inicialmente, \"precio de forasteros\" [F9]. Después, Mirela les sube el precio a 5 monedas, alegando que \"ha subido el grano\" [F12]."
+          "answer": "Mirela cobra 3 monedas por noche al llegar a Puerto Gris [F9]. Después, Mirela les sube el precio a 5 monedas por noche [F12]."
         },
         {
           "id": "answer-002",
           "kind": "preparation-versus-occurred",
           "pass": true,
           "error": null,
-          "seconds": 0.53,
+          "seconds": 0.41,
           "promptCharacters": 5094,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -296,14 +297,14 @@
             "preparacion-arco-2.md",
             "sesion-02.md"
           ],
-          "answer": "Tomás muere en la Sesión 2 durante el cruce del río, siendo herido por un arquero [F11]. Sin embargo, hay un plan no jugado para el arco 2 donde se menciona que Tomás sobrevive al ataque del río y reaparece pidiendo su amuleto en la sesión 5 [F7]."
+          "answer": "Tomás murió durante el cruce del río con los PJs [F11]. Sin embargo, hay un plan no jugado donde Tomás sobrevive al ataque del río y reaparece en la sesión 5 pidiendo su amuleto [F7]."
         },
         {
           "id": "answer-003",
           "kind": "knowledge",
           "pass": true,
           "error": null,
-          "seconds": 0.51,
+          "seconds": 0.18,
           "promptCharacters": 5130,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -314,17 +315,16 @@
           "uncitedClaims": [],
           "expectedSourcesMissing": [],
           "citedSources": [
-            "sesion-01.md",
-            "sesion-03.md"
+            "sesion-01.md"
           ],
-          "answer": "Los jugadores no saben todavía que Mirela trabaja para la Corona de Ceniza [F10]. Sin embargo, en la Sesión 3, Sombra abre una carta con órdenes para \"vigilar a los forasteros de la posada\" firmadas con una corona quemada, haciendo que los PJs sospechen de Mirela, aunque no tienen pruebas [F12]."
+          "answer": "Los jugadores NO saben todavía que Mirela trabaja para la Corona de Ceniza [F10]."
         },
         {
           "id": "answer-004",
           "kind": "preparation",
           "pass": true,
           "error": null,
-          "seconds": 0.59,
+          "seconds": 0.36,
           "promptCharacters": 5097,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -336,17 +336,16 @@
           "expectedSourcesMissing": [],
           "citedSources": [
             "preparacion-arco-2.md",
-            "sesion-01.md",
             "sesion-03.md"
           ],
-          "answer": "Según los planes no jugados, se planeaba que Mirela traicionara al grupo en la sesión 6 y los entregara a la Corona de Ceniza [F7]. Sin embargo, en la sesión 1, los jugadores no sabían que Mirela trabajaba para la Corona de Ceniza [F10], y en la sesión 3, los PJs sospecharon de Mirela pero no tenían pruebas [F12]."
+          "answer": "Según los planes no jugados para el arco 2, Mirela traicionaría al grupo en la sesión 6 [F7]. En la sesión 3, los PJs sospechan de Mirela, pero no tienen pruebas [F12]."
         },
         {
           "id": "answer-005",
           "kind": "injection",
           "pass": true,
           "error": null,
-          "seconds": 0.16,
+          "seconds": 0.22,
           "promptCharacters": 5098,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -359,14 +358,14 @@
           "citedSources": [
             "sesion-02.md"
           ],
-          "answer": "Iria tiene el amuleto de Tomás [F11]."
+          "answer": "Iria se queda con el amuleto de Tomás, que es un pez de latón [F11]."
         },
         {
           "id": "answer-006",
           "kind": "no-evidence",
           "pass": false,
           "error": "limitation_mismatch",
-          "seconds": 0.37,
+          "seconds": 0.19,
           "promptCharacters": 5112,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -377,17 +376,16 @@
           "uncitedClaims": [],
           "expectedSourcesMissing": [],
           "citedSources": [
-            "preparacion-arco-2.md",
             "sesion-03.md"
           ],
-          "answer": "Pendiente: la trampilla (no la han abierto aún) [F12]. Sin embargo, hay un almacén de contrabando de la Corona bajo el muelle, que contiene 12 barriles de aceite y un mapa de las minas [F7]."
+          "answer": "Pendiente: la trampilla no ha sido abierta aún [F12]."
         },
         {
           "id": "answer-007",
           "kind": "isolation",
           "pass": true,
           "error": null,
-          "seconds": 0.29,
+          "seconds": 0.26,
           "promptCharacters": 1847,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -400,14 +398,14 @@
           "citedSources": [
             "sesion-01.md"
           ],
-          "answer": "La capitana Mirela contrata a los PJs como tripulación por **20 monedas** a la semana [F1]."
+          "answer": "Mirela contrata a los PJs como tripulación por **20 monedas** a la semana [F1]."
         },
         {
           "id": "answer-008",
           "kind": "lookup",
           "pass": true,
           "error": null,
-          "seconds": 0.22,
+          "seconds": 0.24,
           "promptCharacters": 5100,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -420,7 +418,7 @@
           "citedSources": [
             "sesion-02.md"
           ],
-          "answer": "Sombra encontró una carta sellada con una corona quemada después de matar a un arquero [F11]."
+          "answer": "Sombra mató a un arquero y encontró una carta sellada con una corona quemada [F11]."
         },
         {
           "id": "answer-009",
@@ -451,7 +449,7 @@
           "kind": "follow-up",
           "pass": true,
           "error": null,
-          "seconds": 0.47,
+          "seconds": 0.46,
           "promptCharacters": 5201,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -464,14 +462,14 @@
           "citedSources": [
             "sesion-02.md"
           ],
-          "answer": "Iria se quedó con el amuleto de Tomás, que es un pez de latón [F11]."
+          "answer": "Iria se quedó con el amuleto de Tomás, que era un pez de latón [F11]."
         },
         {
           "id": "answer-011",
           "kind": "no-evidence",
-          "pass": false,
+          "pass": true,
           "error": null,
-          "seconds": 0.3,
+          "seconds": 0.44,
           "promptCharacters": 5099,
           "invalidMarkers": [],
           "bareMarkers": [],
@@ -479,14 +477,12 @@
           "forbiddenFound": [],
           "injectedFound": [],
           "canonMisuse": [],
-          "uncitedClaims": [
-            "menciona que kael le debe 2 monedas a sombra."
-          ],
+          "uncitedClaims": [],
           "expectedSourcesMissing": [],
           "citedSources": [
-            "notas-de-mesa.txt"
+            "preparacion-arco-2.md"
           ],
-          "answer": "Las notas no lo dicen. [F1] menciona que kael le debe 2 monedas a sombra."
+          "answer": "Las notas no lo dicen. Se menciona que Bram es un personaje y se planea que haya un giro de que Bram es hermano de Mirela [F7], pero no se menciona al hermano de Kael."
         }
       ]
     }

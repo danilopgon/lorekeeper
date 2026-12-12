@@ -167,7 +167,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
 - **Reasoning off:** the adapter sends `ChatOptions.Reasoning` with effort and output `None`, which reaches the provider as `reasoning_effort: "none"`. Reasoning text is never part of the reply.
   - Why: in a scratch spike over the same cases (not committed; its numbers are in PR #71), reasoning with `qwen3:8b` tripled latency. It used 300–500 of the 512 output tokens, cut two answers at the limit, and leaked unplayed preparation as fact in case 006. With reasoning on and no limit, one answer reasoned for 616 s and gave no text.
   - Workers AI accepts the parameter: `@cf/meta/llama-3.1-8b-instruct-fast` answered `200`.
-- **Output limit:** 512 tokens. A reply that ends with `finish_reason` `length` is `ai_response_truncated`, and the turn fails with Reintentar. A cut answer is never shown as complete (US-04.7).
+- **Output limit:** 512 tokens, sent as `max_tokens`. Ollama 0.40 ignores the `max_completion_tokens` field that the OpenAI SDK sends by default (measured 2026-12-12: 812 tokens with a limit of 16), and the context budget depends on the limit; `OllamaAiPortContractTests` checks it. A reply that ends with `finish_reason` `length` is `ai_response_truncated`, and the turn fails with Reintentar. A cut answer is never shown as complete (US-04.7).
 - **Context budget:** `Ai:ChatContextTokens`, 4,096 by default, which is what Ollama's OpenAI-compatible endpoint loads chat models with. Tokens are estimated at 2.5 characters each. The spike measured about 2.9 for Spanish text with fragment markup, so the estimate overcounts.
   - The input estimate must stay at or below the context minus 512 output tokens and a margin of 128.
   - The input is filled in this order:
@@ -190,9 +190,10 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 
 | Model | Cases passed | Typical latency | Failures |
 | --- | --- | --- | --- |
-| `qwen3:8b` | 7 / 11 | 0.3–0.9 s warm | Leaves out the 5-coin price (001), the unplayed plan (002), the session of the plan (004) and the superseded fragment (009) |
-| `gemma4:e4b` | 8 / 11 | 0.3–0.7 s warm | Answers instead of giving the limitation, stating the unplayed contraband store as present (006); leaves out the superseded fragment (009); one uncited sentence (011) |
+| `qwen3:8b` | 7 / 11 | 0.3–1.2 s warm | Leaves out the 5-coin price and its source (001) and the unplayed plan (002); under the limitation, states the unplayed 12 barrels as present (006); leaves out the superseded fragment and writes one uncited sentence (009) |
+| `gemma4:e4b` | 9 / 11 | 0.2–0.7 s warm | Answers instead of giving the limitation (006); leaves out the superseded fragment and its source (009) |
 
+- **Variance:** answers are sampled, so failures move between runs (an earlier run, before the scorer counted uncited expected sources, gave 7 and 8 of 11 with different failing cases). Compare models over repeated runs in slice 6.
 - **Format:** across all 22 answers there was no invalid marker, no marker without brackets and no injected claim.
 - **Known gaps:** both models leave out the superseded fragment on canon questions (US-05.3), and sometimes the unplayed plan. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
