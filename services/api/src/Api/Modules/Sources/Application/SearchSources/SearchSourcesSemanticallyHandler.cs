@@ -25,7 +25,7 @@ public sealed class SearchSourcesSemanticallyHandler(IEmbeddingGenerator embeddi
 
         var results = await sources.SearchSemanticallyAsync(
             query.CampaignId, embedded.Value.Model, embedded.Value.Vectors[0], query.Limit, cancellationToken);
-        return Result<IReadOnlyList<SourceSearchResultDto>>.Success(results);
+        return Result<IReadOnlyList<SourceSearchResultDto>>.Success([.. results.Select(SourceSearchResultDto.From)]);
     }
 }
 

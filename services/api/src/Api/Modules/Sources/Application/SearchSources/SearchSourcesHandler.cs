@@ -27,7 +27,7 @@ public sealed class SearchSourcesHandler(
             query.Query!.Trim(),
             query.Limit ?? SearchSourcesValidator.DefaultLimit,
             cancellationToken);
-        return new SourceSearchDto(results);
+        return new SourceSearchDto([.. results.Select(SourceSearchResultDto.From)]);
     }
 }
 
@@ -39,6 +39,32 @@ public sealed record SourceSearchResultDto(
     string SourceId,
     string SourceTitle,
     string ChunkId,
+    IReadOnlyList<string> HeadingPath,
+    int StartLine,
+    int EndLine,
+    string Text)
+{
+    public static SourceSearchResultDto From(RetrievedChunk chunk) => new(
+        CanonicalUuid.Format(chunk.SourceId),
+        chunk.SourceTitle,
+        CanonicalUuid.Format(chunk.ChunkId),
+        chunk.HeadingPath,
+        chunk.StartLine,
+        chunk.EndLine,
+        chunk.Text);
+}
+
+/// <summary>
+/// One chunk of a published version, with what Chat needs from its source to number, label and cite it (`05`, Grounded
+/// answers): the version and chunk it came from, and the source's title, knowledge status and session number.
+/// </summary>
+public sealed record RetrievedChunk(
+    Guid ChunkId,
+    Guid SourceId,
+    Guid SourceVersionId,
+    string SourceTitle,
+    KnowledgeStatusDto KnowledgeStatus,
+    int? SessionNumber,
     IReadOnlyList<string> HeadingPath,
     int StartLine,
     int EndLine,

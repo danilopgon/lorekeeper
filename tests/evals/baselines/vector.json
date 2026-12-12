@@ -1,7 +1,7 @@
 {
   "k": 10,
   "recallAtK": 1,
-  "mrr": 0.875,
+  "mrr": 0.8846,
   "cases": [
     {
       "id": "case-001",
@@ -99,6 +99,68 @@
         "preparacion-arco-2.md",
         "sesion-01.md",
         "notas-de-mesa.txt"
+      ]
+    },
+    {
+      "id": "case-009",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-01.md",
+        "sesion-03.md",
+        "notas-de-mesa.txt",
+        "personajes.md",
+        "preparacion-arco-2.md",
+        "sesion-02.md"
+      ]
+    },
+    {
+      "id": "case-010",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "personajes.md",
+        "sesion-01.md",
+        "sesion-03.md"
+      ]
+    },
+    {
+      "id": "case-011",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-01.md",
+        "personajes.md",
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "sesion-03.md"
+      ]
+    },
+    {
+      "id": "case-012",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-03.md",
+        "notas-de-mesa.txt",
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "sesion-01.md",
+        "personajes.md"
+      ]
+    },
+    {
+      "id": "case-013",
+      "recallAtK": 1,
+      "reciprocalRank": 0.5,
+      "ranked": [
+        "personajes.md",
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "sesion-01.md",
+        "sesion-03.md"
       ]
     }
   ]

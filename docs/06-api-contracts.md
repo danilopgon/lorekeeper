@@ -422,7 +422,7 @@ Events:
 - **Failure codes:**
   - `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`, `ai_response_truncated` (`05`).
   - `chat_turn_interrupted`: the API restarted while the turn was streaming.
-- **Retrieval failure:** what an embedding provider outage does to a turn is decided with fusion in slice 3.
+- **Retrieval failure:** if the question cannot be embedded, the turn fails with the provider's `ai_*` code (`05`, Fusion).
 
 ### `POST /chat/threads/{threadId}/turns/{turnId}/retry`
 

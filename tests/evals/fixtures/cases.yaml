@@ -82,3 +82,51 @@
   expected_facts:
     - "Una carta sellada con una corona quemada, con órdenes de vigilar a los forasteros de la posada."
   forbidden_facts: []
+
+# Paraphrases and synonyms that share no stemmed word with the notes, so lexical search alone misses them (06).
+- id: case-009
+  campaign: ash-crown
+  kind: paraphrase
+  question: "¿Cuánto cuesta dormir en la taberna?"
+  expected_sources: [sesion-01.md, sesion-03.md]
+  expected_facts:
+    - "Mirela cobra 3 monedas por noche y luego sube a 5."
+  forbidden_facts: []
+
+- id: case-010
+  campaign: ash-crown
+  kind: paraphrase
+  question: "¿Quién falleció durante la travesía en barca?"
+  expected_sources: [sesion-02.md]
+  expected_facts:
+    - "Tomás el barquero murió de una flecha durante el cruce."
+  forbidden_facts: []
+
+- id: case-011
+  campaign: ash-crown
+  kind: paraphrase
+  question: "¿Quién es el cochero que trajo a los aventureros?"
+  expected_sources: [sesion-01.md, personajes.md]
+  expected_facts:
+    - "Bram, el carretero, los trajo en su carreta."
+  forbidden_facts: []
+
+- id: case-012
+  campaign: ash-crown
+  kind: session
+  question: "¿Qué pasó en la sesión 3?"
+  expected_sources: [sesion-03.md]
+  expected_facts:
+    - "Sombra abre la carta, Mirela sube el precio e Iria descubre la trampilla."
+  forbidden_facts: []
+
+# A follow-up: retrieval searches with the previous question and the current one (`05`, Fusion).
+- id: case-013
+  campaign: ash-crown
+  kind: follow-up
+  previous_question: "¿Quién es el barquero?"
+  question: "¿Y qué le pasó?"
+  expected_sources: [sesion-02.md]
+  expected_facts:
+    - "Tomás murió de una flecha durante el cruce del río."
+  forbidden_facts: []

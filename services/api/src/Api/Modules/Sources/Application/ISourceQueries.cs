@@ -14,14 +14,21 @@ public interface ISourceQueries
     Task<IReadOnlyList<ContentMatchDto>> FindContentMatchesAsync(Guid campaignId, IReadOnlyList<string> hashes, CancellationToken cancellationToken);
 
     /// <summary>Chunks of the published versions of the campaign's non-removed sources that match the words, most relevant first.</summary>
-    Task<IReadOnlyList<SourceSearchResultDto>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<RetrievedChunk>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken);
 
     /// <summary>
     /// Chunks of the published versions of the campaign's non-removed sources nearest to the question's embedding, among
     /// embeddings of the given model only (`05`, Vector retrieval).
     /// </summary>
-    Task<IReadOnlyList<SourceSearchResultDto>> SearchSemanticallyAsync(
+    Task<IReadOnlyList<RetrievedChunk>> SearchSemanticallyAsync(
         Guid campaignId, string model, ReadOnlyMemory<float> question, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Chunks of the published versions of the campaign's non-removed sources with one of the session numbers, in session
+    /// and chunk order (`05`, Fusion).
+    /// </summary>
+    Task<IReadOnlyList<RetrievedChunk>> ChunksOfSessionsAsync(
+        Guid campaignId, IReadOnlyList<int> sessionNumbers, int limit, CancellationToken cancellationToken);
 
     /// <summary>The published text and chunk locators of a non-removed source, or null when nothing is published.</summary>
     Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);

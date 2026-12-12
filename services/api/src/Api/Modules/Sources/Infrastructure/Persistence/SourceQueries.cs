@@ -43,12 +43,13 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             .ToList();
     }
 
-    public async Task<IReadOnlyList<SourceSearchResultDto>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RetrievedChunk>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken)
     {
         // The words are combined with OR so a question still finds fragments holding only some of them; cover density
         // ranks fragments with more of the words, closer together, first (`05`, Lexical search).
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
-                SELECT c.id AS "ChunkId", s.id AS "SourceId", s.title AS "SourceTitle", c.heading_path AS "HeadingPath",
+                SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
                        c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
                 FROM source_chunks c
                 JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
@@ -65,10 +66,39 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         return rows.Select(ToSearchResult).ToList();
     }
 
-    private static SourceSearchResultDto ToSearchResult(SearchRow row) => new(
-        CanonicalUuid.Format(row.SourceId),
+    public async Task<IReadOnlyList<RetrievedChunk>> ChunksOfSessionsAsync(
+        Guid campaignId, IReadOnlyList<int> sessionNumbers, int limit, CancellationToken cancellationToken)
+    {
+        var sessions = sessionNumbers.ToArray();
+        var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
+                SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                FROM source_chunks c
+                JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
+                WHERE c.campaign_id = {campaignId} AND s.campaign_id = {campaignId} AND s.removed_at IS NULL
+                  AND s.session_number = ANY({sessions})
+                ORDER BY s.session_number, s.created_at DESC, s.id, c.ordinal
+                LIMIT {limit}
+                """)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(ToSearchResult).ToList();
+    }
+
+    private static RetrievedChunk ToSearchResult(SearchRow row) => new(
+        row.ChunkId,
+        row.SourceId,
+        row.SourceVersionId,
         row.SourceTitle,
-        CanonicalUuid.Format(row.ChunkId),
+        SnakeCaseEnumConverter<KnowledgeStatus>.Parse(row.KnowledgeStatus) switch
+        {
+            KnowledgeStatus.Preparation => KnowledgeStatusDto.Preparation,
+            KnowledgeStatus.Occurred => KnowledgeStatusDto.Occurred,
+            KnowledgeStatus.Canon => KnowledgeStatusDto.Canon,
+            _ => KnowledgeStatusDto.Unknown
+        },
+        row.SessionNumber,
         row.HeadingPath,
         row.StartLine,
         row.EndLine,
@@ -77,7 +107,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
     /// <summary>Extra nearest rows read so that chunks tied at the last distance, such as copies of one text, are ranked by the tie-breakers.</summary>
     private const int TieSlack = 32;
 
-    public async Task<IReadOnlyList<SourceSearchResultDto>> SearchSemanticallyAsync(
+    public async Task<IReadOnlyList<RetrievedChunk>> SearchSemanticallyAsync(
         Guid campaignId, string model, ReadOnlyMemory<float> question, int limit, CancellationToken cancellationToken)
     {
         var vector = new Vector(question);
@@ -89,7 +119,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         await dbContext.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
                 WITH candidates AS NOT MATERIALIZED (
-                    SELECT c.id AS "ChunkId", s.id AS "SourceId", s.title AS "SourceTitle", c.heading_path AS "HeadingPath",
+                    SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
+                           s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
                            c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text",
                            e.embedding <=> {vector} AS distance, s.created_at, c.ordinal
                     FROM source_chunk_embeddings e
@@ -101,7 +132,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                 nearest AS MATERIALIZED (
                     SELECT * FROM candidates ORDER BY distance LIMIT {limit + TieSlack}
                 )
-                SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceTitle", chosen."HeadingPath",
+                SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceVersionId", chosen."SourceTitle",
+                       chosen."KnowledgeStatus", chosen."SessionNumber", chosen."HeadingPath",
                        chosen."StartLine", chosen."EndLine", chosen."Text"
                 FROM nearest chosen
                 ORDER BY chosen.distance, chosen.created_at DESC, chosen."SourceId", chosen.ordinal
@@ -138,7 +170,9 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             chunks.Select(chunk => new SourceTextChunkDto(CanonicalUuid.Format(chunk.Id), chunk.HeadingPath, chunk.StartLine, chunk.EndLine)).ToList());
     }
 
-    private sealed record SearchRow(Guid ChunkId, Guid SourceId, string SourceTitle, string[] HeadingPath, int StartLine, int EndLine, string Text);
+    private sealed record SearchRow(
+        Guid ChunkId, Guid SourceId, Guid SourceVersionId, string SourceTitle, string KnowledgeStatus, int? SessionNumber,
+        string[] HeadingPath, int StartLine, int EndLine, string Text);
 
     private IQueryable<Source> Live(Guid campaignId) =>
         dbContext.Sources.AsNoTracking().Where(source => source.CampaignId == campaignId && source.RemovedAt == null);
