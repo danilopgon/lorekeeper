@@ -1,5 +1,6 @@
 using Api.Common.Ai;
 using Api.Common.Ai.Infrastructure;
+using FluentAssertions;
 using Integration.Common.Ai.Fakes;
 
 namespace Integration.Common.Ai;
@@ -43,4 +44,18 @@ public sealed class OllamaAiPortContractTests : AiPortContract
 
     [OllamaFact]
     public override Task AnswersInstructionsAndTurnsWithText() => base.AnswersInstructionsAndTurnsWithText();
+
+    /// <summary>The context budget reserves the output limit (`05`), so the provider must honour it.</summary>
+    [OllamaFact]
+    public async Task AReplyLongerThanTheOutputLimitIsTruncated()
+    {
+        var prompt = new ChatPrompt("Responde en español.", [new ChatTurn(ChatSpeaker.User, "Escribe una historia de diez párrafos sobre un barquero.")])
+        {
+            MaxOutputTokens = 16
+        };
+
+        var result = await Chat.CompleteAsync(prompt, CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Truncated);
+    }
 }

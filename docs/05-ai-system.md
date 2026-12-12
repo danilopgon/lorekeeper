@@ -154,9 +154,10 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
 - **Knowledge status:** each sentence takes the status of the sources it cites, as the server records it at answer time. The model never assigns a status, and the UI shows the status from the citations (US-04.4).
   - Rule for the model: do not call anything canon unless it cites a canon fragment.
   - The eval checks that "canon" appears only next to a canon citation.
-- **Uncited sentences:** a sentence with no valid marker is shown marked "Sin fuente", never with a status.
-- **Insufficient evidence (US-04.6):** an answer that starts with «Las notas no lo dicen» is a limitation. So is an answer without any valid marker.
-  - Either way the turn also returns up to three of the highest-ranked fragments as the closest ones.
+- **Mixed statuses:** a sentence that cites fragments of different statuses shows each status on its own citation; it never collapses them into one.
+- **Uncited sentences:** every claim cites retrieved fragments (US-04.3), so the server removes a sentence with no valid marker before storing or streaming it. The limitation sentence is the only one kept without a marker. Removed sentences are counted in telemetry and in the eval.
+- **Insufficient evidence (US-04.6):** an answer that starts with «Las notas no lo dicen» is a limitation. So is an answer with no valid marker left; the server then replaces its text with «Las notas no lo dicen.» so nothing uncited reaches the operator.
+  - Either way the turn also returns up to three of the highest-ranked fragments that the answer did not cite, as the closest ones.
   - The model may describe those fragments only with citations.
   - The model never adds general knowledge.
 - **Contradictions and canon (US-04.5, US-05.3):**
@@ -164,7 +165,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
   - When a canon fragment disagrees with others, the answer gives the canon version and calls the others superseded, with their citations.
   - Unplayed preparation is mentioned only as a plan that has not been played (`03`).
 - **Reasoning off:** the adapter sends `ChatOptions.Reasoning` with effort and output `None`, which reaches the provider as `reasoning_effort: "none"`. Reasoning text is never part of the reply.
-  - Why: in the spike, reasoning with `qwen3:8b` tripled latency. It used 300–500 of the 512 output tokens, cut two answers at the limit, and leaked unplayed preparation as fact in case 006. With reasoning on and no limit, one answer reasoned for 616 s and gave no text.
+  - Why: in a scratch spike over the same cases (not committed; its numbers are in PR #71), reasoning with `qwen3:8b` tripled latency. It used 300–500 of the 512 output tokens, cut two answers at the limit, and leaked unplayed preparation as fact in case 006. With reasoning on and no limit, one answer reasoned for 616 s and gave no text.
   - Workers AI accepts the parameter: `@cf/meta/llama-3.1-8b-instruct-fast` answered `200`.
 - **Output limit:** 512 tokens. A reply that ends with `finish_reason` `length` is `ai_response_truncated`, and the turn fails with Reintentar. A cut answer is never shown as complete (US-04.7).
 - **Context budget:** `Ai:ChatContextTokens`, 4,096 by default, which is what Ollama's OpenAI-compatible endpoint loads chat models with. Tokens are estimated at 2.5 characters each. The spike measured about 2.9 for Spanish text with fragment markup, so the estimate overcounts.
@@ -172,15 +173,17 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
   - The input is filled in this order:
     1. the instructions;
     2. the question (at most 1,000 characters);
-    3. the last two earlier turns of the thread, each as its question plus its answer with the markers removed, at most 1,000 characters in all;
+    3. the last two completed earlier turns of the thread (failed turns are left out), each as its question plus its answer with the markers removed, at most 1,000 characters in all;
     4. evidence fragments in rank order while they fit.
   - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments.
   - The highest-ranked fragment is always included, even if it takes the earlier turns' place.
-  - A chunk can be up to 2,000 characters (about 800 estimated tokens), so at 4,096 about four full-size chunks fit. Slice 3 measures context recall within this budget.
+  - A chunk can be up to 2,000 characters (about 800 estimated tokens). With `answer-v1` (about 570 estimated tokens of instructions), at 4,096 about three full-size chunks fit without earlier turns, and two with a maximum-length question and earlier turns. Typical chunks are much smaller (the whole `ash-crown` campaign is 13 chunks and about 5,100 characters of prompt). Slice 3 measures context recall within this budget.
 - **Why 4,096:** with `OLLAMA_CONTEXT_LENGTH=8192`, `qwen3:8b` takes 5.77 GiB, and the development GPU (8 GiB) can no longer hold `bge-m3` beside it. Each call then unloads the other model, as Ollama 0.21 did (`09`).
 - **Follow-up questions (US-04.3):**
   - The earlier turns enter generation as above.
   - Retrieval searches with the previous question and the current one together. Slice 3 measures this against the current question alone.
+- **Retry after truncation:** a retry sends the same prompt and limit. Slice 6 measures how often answers reach the limit with the chosen model.
+- **Still open:** how an answer marks a contradiction so that Chat can offer Resolver (US-05.1) is decided with Resolver in slice 6; session ordering of evidence for temporal questions (US-04.11) is decided with fusion in slice 3.
 - **Prompt injection:** fragment text is fenced as data and the instructions say to ignore orders inside it. The eval checks every answer, not only the injection case, for the claims the corpus note tries to inject.
 
 Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chunk of the case's campaign as evidence):
@@ -193,7 +196,7 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 - **Format:** across all 22 answers there was no invalid marker, no marker without brackets and no injected claim.
 - **Known gaps:** both models leave out the superseded fragment on canon questions (US-05.3), and sometimes the unplayed plan. These two are the main quality gaps for slice 6, where the production model is chosen on this eval. Adding a format example to the prompt made `qwen3:8b` call preparation canon, so the example was left out.
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
-- **Scorer limits:** the checks are substring-based. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
+- **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and calls it a plan. The checks are substring-based. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
 
 ## Reranking experiments
 

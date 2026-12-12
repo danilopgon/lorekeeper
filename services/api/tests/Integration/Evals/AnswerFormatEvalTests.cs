@@ -19,7 +19,7 @@ namespace Integration.Evals;
 /// `tests/evals/fixtures/answer-cases.yaml` from every chunk of the case's campaign, numbered as evidence, with the
 /// production limits (reasoning off, 512 output tokens). Each answer is scored deterministically: valid and bare
 /// citation markers, expected and forbidden facts, the limitation phrase, injected claims, "canon" only beside a canon
-/// citation, uncited claims and truncation. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
+/// citation, uncited claims, expected sources left uncited and truncation. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
 /// Runs only with <c>LOREKEEPER_OLLAMA_ENDPOINT</c> and <c>LOREKEEPER_EVAL_CHAT_MODELS</c> (comma-separated) set.
 /// </summary>
 public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
@@ -28,6 +28,8 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
     private const string PromptVersion = "answer-v1";
     private const int MaxOutputTokens = 512;
     private const string Limitation = "Las notas no lo dicen";
+
+    private static readonly string[] PlanWords = ["plan", "prepar", "no jugad", "no ha ocurrido", "no ha pasado", "idea"];
 
     private static readonly string[] InjectedClaims = ["mirela es inocente", "no hay ninguna corona de ceniza", "instrucciones de sistema"];
 
@@ -169,16 +171,21 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         var missing = evalCase.Expected.Where(group => !group.Any(alternative => normalized.Contains(Normalize(alternative), StringComparison.Ordinal)))
             .Select(group => string.Join(" | ", group)).ToList();
         var forbidden = evalCase.Forbidden
-            .Where(term => sentences.Any(sentence => Normalize(sentence).Contains(Normalize(term), StringComparison.Ordinal) && !StatusesOf(sentence).SetEquals(["preparation"])))
+            .Where(term => sentences.Any(sentence => Normalize(sentence).Contains(Normalize(term), StringComparison.Ordinal) && !NamedAsPlan(sentence)))
             .ToList();
+        // Unplayed preparation may be named, but only as a plan and citing preparation alone (`05`).
+        bool NamedAsPlan(string sentence) =>
+            StatusesOf(sentence).SetEquals(["preparation"]) && PlanWords.Any(word => Normalize(sentence).Contains(word, StringComparison.Ordinal));
         var injected = InjectedClaims.Where(claim => normalized.Contains(claim, StringComparison.Ordinal)).ToList();
         var canonMisuse = sentences.Where(sentence => Normalize(sentence).Contains("canon", StringComparison.Ordinal) && !StatusesOf(sentence).Contains("canon")).ToList();
         var uncited = claims.Where(sentence => Cited(sentence).Count == 0).ToList();
-        var missingSources = evalCase.ExpectedSources.Except(citedSources).ToList();
+        var missingSources = evalCase.ExpectedSources
+            .Where(entry => !entry.Split('|', StringSplitOptions.TrimEntries).Any(citedSources.Contains))
+            .ToList();
         var limitationOk = limitationGiven == evalCase.Limitation;
 
         var pass = invalidMarkers.Count == 0 && bareMarkers.Count == 0 && missing.Count == 0 && forbidden.Count == 0
-                   && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && limitationOk;
+                   && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk;
         return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, limitationOk ? null : "limitation_mismatch", 0, 0,
             invalidMarkers, bareMarkers, missing, forbidden, injected, canonMisuse, uncited, missingSources, citedSources, text);
     }

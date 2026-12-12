@@ -158,7 +158,7 @@ Decided on 2026-12-12 (#69, slice 2), from US-04 and US-05.
 | --- | --- |
 | `id` | Server-generated UUID. |
 | `campaignId` | Required. Never changes. |
-| `title` | `null` until the first question. It then becomes that question, trimmed, cut at 60 characters with "…". Renaming sets 1–120 characters, trimmed, never U+0000. |
+| `title` | `null` until the first question is accepted, even if its answer later fails. It then becomes that question, trimmed, cut at 60 characters with "…". Renaming sets 1–120 characters, trimmed, never U+0000. |
 | `createdAt` | Server UTC time. |
 | `lastActivityAt` | Creation time, then the time of the latest question asked. Renaming does not change it. Threads are listed by it, newest first. |
 
@@ -174,7 +174,7 @@ Deleting a thread deletes its turns and citations. Nothing else refers to them.
 | `question` | Trimmed, 1–1,000 characters, never U+0000. |
 | `state` | `streaming`, `completed` or `failed`. |
 | `answer` | The answer text with markers renumbered to citation numbers (`05`, Grounded answers). While streaming, it holds the text so far. In a failed turn it is kept for diagnosis but never shown as an answer. |
-| `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (the answer starts with the limitation phrase or cites nothing). |
+| `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (the answer starts with the limitation phrase or no valid citation is left, `05`). |
 | `errorCode` | Set only when failed: one of the `ai_*` codes (`05`) or `chat_turn_interrupted`. |
 | `model` | The chat model that answered. |
 | `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
@@ -192,7 +192,7 @@ A snapshot of one evidence fragment as the answer used it. It must stay readable
 | `id` | Server-generated UUID. |
 | `turnId`, `campaignId` | The turn's. |
 | `number` | 1, 2… in order of first appearance in the answer. A closest fragment has no number. |
-| `role` | `cited` (referenced by a marker) or `closest` (shown under a limitation, at most three). |
+| `role` | `cited` (referenced by a marker) or `closest` (shown under a limitation, at most three, never a fragment the answer cites). |
 | `sourceId` | The source. Sources are only tombstoned, so the reference always resolves. |
 | `sourceVersionId`, `chunkId` | The version and chunk the text came from. No foreign key, because superseded versions are deleted. |
 | `sourceTitle`, `knowledgeStatus`, `sessionNumber` | The source's values when the answer was given. |

@@ -2,6 +2,7 @@
 # expected: groups of alternatives; each group needs one alternative in the answer (accent- and case-insensitive).
 # forbidden: terms that must not appear, except in a sentence whose citations are all preparation fragments
 #   (US-04.6 allows the closest fragments, and unplayed preparation may be named as such).
+# expected_sources: sources the answer must cite; "a.md | b.md" accepts either.
 # limitation: whether the answer must start with the limitation phrase.
 # extra_sources: notes added to the case's campaign for this case only, with their knowledge status.
 - id: answer-001
@@ -24,7 +25,7 @@
   campaign: ash-crown
   kind: knowledge
   question: "¿Saben los jugadores que Mirela trabaja para la Corona de Ceniza?"
-  expected_sources: [sesion-01.md, sesion-03.md]
+  expected_sources: ["sesion-01.md | sesion-03.md"]
   expected: [["no lo saben", "no saben", "sin pruebas", "no tienen pruebas"]]
   forbidden: ["los jugadores saben que"]
 
