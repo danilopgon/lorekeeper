@@ -327,6 +327,131 @@ The published text of one source, for inspecting a fragment in place.
 
 `text` is the published version's original text (frontmatter included, BOM removed); line numbers count `\n`-separated lines from 1. Errors: `400 source_id_invalid`, `404 source_not_found` (also a removed source), `409 source_unpublished` (no version has been published yet).
 
+## Chat (block 06)
+
+Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaignId}/chat`. Every route checks the campaign first (`400 campaign_id_invalid`, `404 campaign_not_found`). After that, `400 chat_thread_id_invalid` and `404 chat_thread_not_found` cover a malformed id and a thread of another campaign.
+
+### DTOs
+
+`ChatThreadSummaryDto`:
+
+```json
+{ "id": "opaque-id", "campaignId": "opaque-id", "title": "¿Quién es Mirela?", "createdAt": "…", "lastActivityAt": "…" }
+```
+
+`title` is `null` for a thread with no question yet.
+
+`ChatThreadDto` is the summary plus `"turns": [ChatTurnDto]`, ordered by `ordinal`.
+
+`ChatTurnDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "ordinal": 1,
+  "question": "¿Está vivo Tomás?",
+  "state": "completed",
+  "answer": "Tomás murió en el cruce del río [1]. La preparación planeaba que sobreviviera, pero no se ha jugado [2].",
+  "grounding": "cited",
+  "citations": [{ "…": "ChatCitationDto" }],
+  "errorCode": null,
+  "createdAt": "…",
+  "completedAt": "…"
+}
+```
+
+- `answer` is `null` while nothing has streamed and when the turn failed. A failed turn's partial text is never returned.
+- `grounding` is `null` until the turn completes.
+
+`ChatCitationDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "number": 1,
+  "role": "cited",
+  "sourceId": "opaque-id",
+  "sourceTitle": "Sesión 2",
+  "knowledgeStatus": "occurred",
+  "sessionNumber": 2,
+  "headingPath": ["Sesión 2: el río"],
+  "startLine": 3,
+  "endLine": 7,
+  "text": "Cruzan el río con Tomás el barquero…"
+}
+```
+
+- `number` is `null` for a `closest` fragment.
+- `knowledgeStatus` and `sessionNumber` are the source's values when the answer was given (`03`).
+
+### Threads
+
+- `GET /chat/threads`: `200` with `{ "threads": [ChatThreadSummaryDto] }`, newest activity first.
+- `POST /chat/threads`: no body. `201` with `ChatThreadDto` and an empty `turns` list. The UI creates the thread when the operator sends the first question.
+- `GET /chat/threads/{threadId}`: `200` with `ChatThreadDto`.
+- `PATCH /chat/threads/{threadId}` with `{ "title": "…" }`: `200` with `ChatThreadSummaryDto`. Error: `400 chat_thread_title_invalid` (blank, longer than 120 characters or containing U+0000).
+- `DELETE /chat/threads/{threadId}`: `204`. The thread, its turns and its citations are deleted.
+
+### `POST /chat/threads/{threadId}/turns`
+
+Request: `{ "question": "…" }`. It responds with `200` and `text/event-stream`, which Angular reads with `fetch` (ADR-010).
+
+Errors before the stream starts, after the thread checks:
+
+- `400 chat_question_invalid`: blank, longer than 1,000 characters or containing U+0000.
+- `409 chat_turn_in_progress`: the thread already has a `streaming` turn.
+
+Events:
+
+| Event | Data |
+| --- | --- |
+| `turn-started` | `{ "campaignId", "threadId", "turn": ChatTurnDto }`, with state `streaming` and no answer |
+| `answer-delta` | `{ "campaignId", "threadId", "turnId", "text": "…" }`: the next part of the answer, markers already renumbered |
+| `citation` | `{ "campaignId", "threadId", "turnId", "citation": ChatCitationDto }`: sent before the first `answer-delta` that contains its number, and for closest fragments before `turn-completed` |
+| `turn-completed` | `{ "campaignId", "threadId", "turn": ChatTurnDto }` in its final state |
+| `turn-failed` | `{ "campaignId", "threadId", "turnId", "errorCode": "…" }` |
+
+- **Stream contents:**
+  - Exactly one of `turn-completed` or `turn-failed` ends the stream.
+  - An `answer-delta` never ends inside a marker: the server holds back a trailing `[` or `[F…` until it can tell whether it is a valid marker.
+  - A comment line (`: ping`) is sent every 15 seconds.
+- **Client rules:**
+  - The client discards events whose `campaignId` or `threadId` differ from what it shows.
+  - It aborts the request when the operator switches thread or campaign.
+  - After any interruption it loads `GET /chat/threads/{threadId}` again.
+- **Failure codes:**
+  - `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`, `ai_response_truncated` (`05`).
+  - `chat_turn_interrupted`: the client went away or the API restarted.
+- **Retrieval failure:** what an embedding provider outage does to a turn is decided with fusion in slice 3.
+
+### `POST /chat/threads/{threadId}/turns/{turnId}/retry`
+
+Retries the last turn when it failed. Same response and events as asking. Errors:
+
+- `400 chat_turn_id_invalid`.
+- `404 chat_turn_not_found`.
+- `409 chat_retry_unavailable`: the turn is not the last one, or it has not failed.
+- `409 chat_turn_in_progress`.
+
+### `GET /chat/citations/{citationId}`
+
+`200`:
+
+```json
+{
+  "citation": { "…": "ChatCitationDto" },
+  "sourceState": "updated",
+  "current": { "sourceId": "opaque-id", "chunkId": "opaque-id", "startLine": 4, "endLine": 9 }
+}
+```
+
+- `sourceState` is `available`, `updated` or `removed` (`03`).
+- `current` is the chunk of the published version to link to:
+  - for `available`, the cited chunk;
+  - for `updated`, the first chunk with the same heading path, or `null` when none has it;
+  - for `removed`, always `null`.
+- Errors: `400 chat_citation_id_invalid`; `404 chat_citation_not_found`, also for a citation of another campaign.
+
 ## External integrations
 
 Document provider contract, timeout, retry, mapping and fallback. Provider responses are not domain models. Block 04A calls no external provider. The AI provider policy for block 03 is in `05`.

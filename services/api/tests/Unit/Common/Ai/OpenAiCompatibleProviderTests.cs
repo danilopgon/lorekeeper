@@ -232,6 +232,33 @@ public sealed class OpenAiCompatibleProviderTests
     }
 
     [Fact]
+    public async Task ChatTurnsReasoningOffAndSendsTheOutputLimit()
+    {
+        var provider = new StubProvider(_ => ChatCompletion("Respuesta."));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        await chat.CompleteAsync(
+            new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "Hola")]) { MaxOutputTokens = 512 },
+            CancellationToken.None);
+
+        using var request = JsonDocument.Parse(provider.LastRequestBody!);
+        request.RootElement.GetProperty("reasoning_effort").GetString().Should().Be("none");
+        var limit = request.RootElement.TryGetProperty("max_completion_tokens", out var completion) ? completion : request.RootElement.GetProperty("max_tokens");
+        limit.GetInt32().Should().Be(512);
+    }
+
+    [Fact]
+    public async Task AReplyCutAtTheOutputLimitIsTruncatedNotAnAnswer()
+    {
+        var provider = new StubProvider(_ => ChatCompletion("Tomás está", finishReason: "length"));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var result = await chat.CompleteAsync(new ChatPrompt("Instrucciones.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None);
+
+        result.Error.Should().Be(AiErrors.Truncated);
+    }
+
+    [Fact]
     public async Task AnEmptyChatReplyIsAnInvalidResponse()
     {
         var provider = new StubProvider(_ => ChatCompletion(""));
@@ -350,7 +377,7 @@ public sealed class OpenAiCompatibleProviderTests
         }))
     };
 
-    private static HttpResponseMessage ChatCompletion(string content) => new(HttpStatusCode.OK)
+    private static HttpResponseMessage ChatCompletion(string content, string finishReason = "stop") => new(HttpStatusCode.OK)
     {
         Content = Json(JsonSerializer.Serialize(new
         {
@@ -358,7 +385,7 @@ public sealed class OpenAiCompatibleProviderTests
             @object = "chat.completion",
             created = 0,
             model = "chatter",
-            choices = new[] { new { index = 0, finish_reason = "stop", message = new { role = "assistant", content } } },
+            choices = new[] { new { index = 0, finish_reason = finishReason, message = new { role = "assistant", content } } },
             usage = new { prompt_tokens = 1, completion_tokens = 1, total_tokens = 2 }
         }))
     };
