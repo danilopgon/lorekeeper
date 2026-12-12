@@ -316,6 +316,13 @@ describe('SourceWorkspaceComponent', () => {
     expect(element(`#edit-session-error-${sourceId}`).textContent).toContain('entre 0 y 9999');
     expect(element(`#edit-session-${sourceId}`).getAttribute('aria-invalid')).toBe('true');
 
+    const field = element<HTMLInputElement>(`#edit-session-${sourceId}`);
+    type(`#edit-session-${sourceId}`, '');
+    Object.defineProperty(field, 'validity', { configurable: true, value: { badInput: true } });
+    submit('app-source-row form');
+    http.expectNone({ method: 'PATCH', url: `${listUrl}/${sourceId}` });
+    delete (field as { validity?: ValidityState }).validity;
+
     type(`#edit-session-${sourceId}`, '10000');
     submit('app-source-row form');
     http.expectOne({ method: 'PATCH', url: `${listUrl}/${sourceId}` }).flush(

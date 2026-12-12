@@ -61,7 +61,7 @@ public sealed class ImportSourcesController(ISender sender) : ControllerBase
         [FromForm(Name = "files")]
         public List<IFormFile>? Files { get; init; }
 
-        /// <summary>A JSON array with one `{ "title", "category", "knowledgeStatus" }` entry per file, in the same order.</summary>
+        /// <summary>A JSON array with one `{ "title", "category", "knowledgeStatus", "sessionNumber" }` entry per file, in the same order.</summary>
         [FromForm(Name = "metadata")]
         public string? Metadata { get; init; }
     }

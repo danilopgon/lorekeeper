@@ -118,7 +118,14 @@ export class SourceRowComponent {
 
   protected saveMetadata(): Promise<void> {
     const sessionNumber = this.editSessionNumber;
-    if (sessionNumber !== null && !Number.isInteger(sessionNumber)) {
+    const sessionField = this.host.nativeElement.querySelector<HTMLInputElement>(
+      `#edit-session-${this.source().id}`,
+    );
+    // Text a number input cannot parse ("1e") reads as empty; it must not silently clear the session.
+    if (
+      sessionField?.validity.badInput ||
+      (sessionNumber !== null && !Number.isInteger(sessionNumber))
+    ) {
       this.sessionError.set(sourceErrorMessage('source_session_number_invalid'));
       return Promise.resolve();
     }

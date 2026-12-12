@@ -21,6 +21,8 @@ public sealed class SessionNumberTests
     [InlineData("Intersesión 3")]
     [InlineData("Sesión 12345")]
     [InlineData("Session 3")]
+    [InlineData("Sesión ٣")]
+    [InlineData("Sesión ３")]
     public void ATitleWithoutASessionProposesNone(string title) =>
         SessionNumber.Propose(title, frontmatter: null).Should().BeNull();
 
@@ -33,6 +35,7 @@ public sealed class SessionNumberTests
     [InlineData("  session: 7")]
     [InlineData("sessions: 7")]
     [InlineData("session: 7 # nota")]
+    [InlineData("session: ٧")]
     public void FrontmatterThatIsNotAPlainSessionFallsBackToTheTitle(string frontmatter) =>
         SessionNumber.Propose("Sesión 3", frontmatter).Should().Be(3);
 

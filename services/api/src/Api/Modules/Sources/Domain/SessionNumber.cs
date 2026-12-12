@@ -27,9 +27,9 @@ public static partial class SessionNumber
         return match.Success ? int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture) : null;
     }
 
-    [GeneratedRegex(@"^session:[ \t]*(?<number>\d{1,4})[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^session:[ \t]*(?<number>[0-9]{1,4})[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex FrontmatterSession();
 
-    [GeneratedRegex(@"(?<!\p{L})sesi[oó]n[ \t]*(?<number>\d{1,4})(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\p{L})sesi[oó]n[ \t]*(?<number>[0-9]{1,4})(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TitleSession();
 }

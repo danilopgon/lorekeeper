@@ -199,7 +199,7 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
 - `origin`: `file` or `paste`.
 - `category`: `session_notes`, `preparation`, `characters_places`, `general_reference` or `null`.
 - `knowledgeStatus`: `unknown`, `preparation`, `occurred` or `canon` (06).
-- `sessionNumber` (06): 0–9999, or `null` when the source has no place in the play order (`03`).
+- `sessionNumber` (06): 0–9999, or `null` when the source has no place in the play order (`03`). In requests, a JSON number or a numeric string such as `"3"` is accepted, as for every integer the API reads; any other value is a framework `400` without `code` on paste and edit and `source_metadata_invalid` on import.
 - `availability`: `available` when a version is published, otherwise `unavailable`.
 - `lastPublishedAt`: when the published version became available, or `null`.
 - `processing`: the pending version's job (`queued`, `processing` or `failed`), or `null` when nothing is pending. `errorCode` is set only when `failed`: `source_processing_unavailable` (transient failures persisted after the automatic retries) or `source_processing_failed` (unexpected failure that is not retried). Content errors are rejected before a job exists, so they never appear here. A source can be `available` and have a failed `processing` at once: the old version stays usable after a failed update.

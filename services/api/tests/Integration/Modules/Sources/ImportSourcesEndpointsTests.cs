@@ -162,6 +162,27 @@ public sealed class ImportSourcesEndpointsTests : IAsyncLifetime
         items[3]!["errorCode"]!.GetValue<string>().Should().Be("source_session_number_invalid");
     }
 
+    [Theory]
+    [InlineData("\"3\"", 3)]
+    [InlineData("3.5", null)]
+    [InlineData("\"tres\"", null)]
+    public async Task AnImportSessionNumberIsANumberOrANumericString(string value, int? expected)
+    {
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+
+        using var response = await ImportAsync(campaignId, [Utf8("notas.md", "Texto")], rawMetadata: $$"""[{ "title": "Notas", "sessionNumber": {{value}} }]""");
+
+        if (expected is { } number)
+        {
+            var item = (await response.Content.ReadFromJsonAsync<JsonObject>())!["items"]![0]!;
+            item["source"]!["sessionNumber"]!.GetValue<int>().Should().Be(number);
+        }
+        else
+        {
+            (await CodeOf(response)).Should().Be("source_metadata_invalid");
+        }
+    }
+
     [Fact]
     public async Task TheSizeLimitAllowsExactlyOneMebibyteOfTextPlusAByteOrderMark()
     {
