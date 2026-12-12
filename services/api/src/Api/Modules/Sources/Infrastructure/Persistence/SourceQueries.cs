@@ -74,15 +74,17 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         row.EndLine,
         row.Text);
 
+    /// <summary>Extra nearest rows read so that chunks tied at the last distance, such as copies of one text, are ranked by the tie-breakers.</summary>
+    private const int TieSlack = 32;
+
     public async Task<IReadOnlyList<SourceSearchResultDto>> SearchSemanticallyAsync(
         Guid campaignId, string model, ReadOnlyMemory<float> question, int limit, CancellationToken cancellationToken)
     {
         var vector = new Vector(question);
 
         // `nearest` orders by distance alone so the HNSW index can serve it; iterative scans keep filling the limit when
-        // the campaign and published-version filters reject candidates. The index returns an arbitrary subset of chunks
-        // tied at the last distance, so `tied` adds every chunk at that distance before the tie-breakers pick the final
-        // rows (`05`, Vector retrieval).
+        // the campaign and published-version filters reject candidates. It reads `TieSlack` extra rows, so chunks tied at
+        // the last distance reach the tie-breakers before the final limit (`05`, Vector retrieval).
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
@@ -97,14 +99,11 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                       AND e.model = {model} AND s.removed_at IS NULL
                 ),
                 nearest AS MATERIALIZED (
-                    SELECT * FROM candidates ORDER BY distance LIMIT {limit}
-                ),
-                tied AS (
-                    SELECT * FROM candidates WHERE distance = (SELECT max(distance) FROM nearest)
+                    SELECT * FROM candidates ORDER BY distance LIMIT {limit + TieSlack}
                 )
                 SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceTitle", chosen."HeadingPath",
                        chosen."StartLine", chosen."EndLine", chosen."Text"
-                FROM (SELECT * FROM nearest UNION SELECT * FROM tied) chosen
+                FROM nearest chosen
                 ORDER BY chosen.distance, chosen.created_at DESC, chosen."SourceId", chosen.ordinal
                 LIMIT {limit}
                 """)

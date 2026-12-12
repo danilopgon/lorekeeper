@@ -12,7 +12,8 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
     public async Task<IngestionClaim> ClaimNextAsync(
         DateTimeOffset now, TimeSpan lease, int maxAttempts, IngestionJobKind lane, CancellationToken cancellationToken)
     {
-        var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, cancellationToken);
+        var kind = SnakeCaseEnumConverter<IngestionJobKind>.Name(lane);
+        var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, kind, cancellationToken);
 
         var claimed = await dbContext.Database.SqlQuery<ClaimedRow>(
             $"""
@@ -24,7 +25,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             WHERE id = (
                 SELECT id
                 FROM source_ingestion_jobs
-                WHERE kind = {SnakeCaseEnumConverter<IngestionJobKind>.Name(lane)}
+                WHERE kind = {kind}
                   AND ((state = 'queued' AND next_attempt_at <= {now})
                     OR (state = 'processing' AND lease_expires_at < {now}))
                 ORDER BY next_attempt_at
@@ -43,8 +44,12 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
         return new IngestionClaim(job, exhausted);
     }
 
-    /// <summary>A worker that crashed on its last attempt leaves the job processing; reclaiming it would exceed the retry limit.</summary>
-    private async Task<IReadOnlyList<SourceKey>> FailExhaustedExpiredLeasesAsync(DateTimeOffset now, int maxAttempts, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// A worker that crashed on its last attempt leaves the job processing; reclaiming it would exceed the retry limit.
+    /// Each lane fails only its own kind, between its own jobs, so it never fails a job the other lane is still running.
+    /// </summary>
+    private async Task<IReadOnlyList<SourceKey>> FailExhaustedExpiredLeasesAsync(
+        DateTimeOffset now, int maxAttempts, string kind, CancellationToken cancellationToken) =>
         (await dbContext.Database.SqlQuery<SourceKeyRow>(
             $"""
             UPDATE source_ingestion_jobs
@@ -52,7 +57,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
                 lease_expires_at = NULL,
                 error_code = CASE kind WHEN 'embed' THEN {SourceIngestionJob.EmbeddingUnavailableCode} ELSE {SourceIngestionJob.UnavailableCode} END,
                 updated_at = {now}
-            WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
+            WHERE kind = {kind} AND state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
             RETURNING campaign_id AS "CampaignId",
                 (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken))

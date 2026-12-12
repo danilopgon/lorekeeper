@@ -13,8 +13,10 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Without the launch profile, whose applicationUrl would override ASPNETCORE_URLS.
-      command: 'dotnet run --no-launch-profile --project services/api/src/Api/Api.csproj',
+      // Without the launch profile, whose applicationUrl would override ASPNETCORE_URLS. Migrates its own database first.
+      command:
+        'dotnet run --no-launch-profile --project services/api/src/Api/Api.csproj -- migrate && ' +
+        'dotnet run --no-launch-profile --project services/api/src/Api/Api.csproj',
       cwd: '../../..',
       // Its own ports, so a development API with a working AI provider is never reused by mistake.
       url: 'http://127.0.0.1:5054/health',
@@ -22,6 +24,10 @@ export default defineConfig({
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
         ASPNETCORE_URLS: 'http://127.0.0.1:5054',
+        // Its own database, so its ingestion workers never claim jobs of a development API on the same server.
+        ConnectionStrings__Campaigns:
+          process.env.ConnectionStrings__Campaigns ??
+          'Host=localhost;Port=5433;Database=lorekeeper_e2e;Username=lorekeeper;Password=lorekeeper_dev_password',
         // No AI provider in E2E: embeddings fail fast and deterministically, so the failed-embedding state is tested
         // the same way locally and in CI (`05`, Vector retrieval).
         Ai__Endpoint: 'http://127.0.0.1:9/v1',

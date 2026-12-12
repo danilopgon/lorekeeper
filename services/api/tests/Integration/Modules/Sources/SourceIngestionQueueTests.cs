@@ -146,9 +146,12 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE source_ingestion_jobs SET state = 'processing', attempts = 3, lease_expires_at = now() - interval '1 second' WHERE kind = 'embed'");
 
-        var claim = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None);
+        var processLane = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None);
+        processLane.Exhausted.Should().BeEmpty("the process lane never fails a job the embedding lane may still be running");
+        var claim = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Embed, CancellationToken.None);
 
         claim.Job.Should().BeNull();
+        claim.Exhausted.Should().ContainSingle();
         var embedding = await db.Jobs.AsNoTracking().SingleAsync(job => job.Kind == IngestionJobKind.Embed);
         embedding.State.Should().Be(IngestionJobState.Failed);
         embedding.ErrorCode.Should().Be(SourceIngestionJob.EmbeddingUnavailableCode);
