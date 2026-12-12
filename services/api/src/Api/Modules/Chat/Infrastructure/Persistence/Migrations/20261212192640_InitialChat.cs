@@ -50,6 +50,7 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("PK_chat_turns", x => x.id);
                     table.UniqueConstraint("AK_chat_turns_id_campaign_id", x => new { x.id, x.campaign_id });
                     table.CheckConstraint("ck_chat_turns_grounding", "grounding IS NULL OR grounding IN ('cited', 'limitation')");
+                    table.CheckConstraint("ck_chat_turns_lifecycle", "(state = 'streaming' AND completed_at IS NULL AND grounding IS NULL AND error_code IS NULL) OR (state = 'completed' AND completed_at IS NOT NULL AND grounding IS NOT NULL AND error_code IS NULL) OR (state = 'failed' AND completed_at IS NOT NULL AND grounding IS NULL AND error_code IS NOT NULL)");
                     table.CheckConstraint("ck_chat_turns_ordinal", "ordinal >= 1");
                     table.CheckConstraint("ck_chat_turns_question_length", "char_length(question) BETWEEN 1 AND 1000");
                     table.CheckConstraint("ck_chat_turns_state", "state IN ('streaming', 'completed', 'failed')");
@@ -85,6 +86,7 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_chat_citations", x => x.id);
+                    table.CheckConstraint("ck_chat_citations_knowledge_status", "knowledge_status IN ('unknown', 'preparation', 'occurred', 'canon')");
                     table.CheckConstraint("ck_chat_citations_number", "(role = 'cited') = (number IS NOT NULL)");
                     table.CheckConstraint("ck_chat_citations_role", "role IN ('cited', 'closest')");
                     table.ForeignKey(

@@ -1,5 +1,6 @@
 using Api.Common.Persistence;
 using Api.Modules.Chat.Domain;
+using Api.Modules.Sources.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -34,6 +35,13 @@ internal sealed class ChatTurnConfiguration : IEntityTypeConfiguration<ChatTurn>
             table.HasCheckConstraint("ck_chat_turns_grounding", $"grounding IS NULL OR grounding IN ({SnakeCaseEnumConverter<ChatGrounding>.SqlList})");
             table.HasCheckConstraint("ck_chat_turns_question_length", "char_length(question) BETWEEN 1 AND 1000");
             table.HasCheckConstraint("ck_chat_turns_ordinal", "ordinal >= 1");
+
+            // What each state carries (`03`, ChatTurn): grounding only once completed, an error code only once failed.
+            table.HasCheckConstraint(
+                "ck_chat_turns_lifecycle",
+                "(state = 'streaming' AND completed_at IS NULL AND grounding IS NULL AND error_code IS NULL)"
+                + " OR (state = 'completed' AND completed_at IS NOT NULL AND grounding IS NOT NULL AND error_code IS NULL)"
+                + " OR (state = 'failed' AND completed_at IS NOT NULL AND grounding IS NULL AND error_code IS NOT NULL)");
         });
 
         builder.HasKey(turn => turn.Id);
@@ -76,6 +84,8 @@ internal sealed class ChatCitationConfiguration : IEntityTypeConfiguration<ChatC
         {
             table.HasCheckConstraint("ck_chat_citations_role", $"role IN ({SnakeCaseEnumConverter<ChatCitationRole>.SqlList})");
             table.HasCheckConstraint("ck_chat_citations_number", "(role = 'cited') = (number IS NOT NULL)");
+            table.HasCheckConstraint(
+                "ck_chat_citations_knowledge_status", $"knowledge_status IN ({SnakeCaseEnumConverter<KnowledgeStatusDto>.SqlList})");
         });
 
         builder.HasKey(citation => citation.Id);

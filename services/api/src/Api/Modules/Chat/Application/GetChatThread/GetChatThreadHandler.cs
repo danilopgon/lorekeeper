@@ -1,10 +1,7 @@
-using Api.Modules.Campaigns.Application;
-using Api.Modules.Campaigns.Domain;
+using Api.Modules.Chat.Application;
 using Api.Modules.Chat.Domain;
 using Api.SharedKernel;
 using MediatR;
-
-using Api.Modules.Chat.Application;
 
 namespace Api.Modules.Chat.Application.GetChatThread;
 

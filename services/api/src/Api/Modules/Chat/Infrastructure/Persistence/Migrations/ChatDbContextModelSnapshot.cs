@@ -102,6 +102,8 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
 
                     b.ToTable("chat_citations", null, t =>
                         {
+                            t.HasCheckConstraint("ck_chat_citations_knowledge_status", "knowledge_status IN ('unknown', 'preparation', 'occurred', 'canon')");
+
                             t.HasCheckConstraint("ck_chat_citations_number", "(role = 'cited') = (number IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_chat_citations_role", "role IN ('cited', 'closest')");
@@ -207,6 +209,8 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
                     b.ToTable("chat_turns", null, t =>
                         {
                             t.HasCheckConstraint("ck_chat_turns_grounding", "grounding IS NULL OR grounding IN ('cited', 'limitation')");
+
+                            t.HasCheckConstraint("ck_chat_turns_lifecycle", "(state = 'streaming' AND completed_at IS NULL AND grounding IS NULL AND error_code IS NULL) OR (state = 'completed' AND completed_at IS NOT NULL AND grounding IS NOT NULL AND error_code IS NULL) OR (state = 'failed' AND completed_at IS NOT NULL AND grounding IS NULL AND error_code IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_chat_turns_ordinal", "ordinal >= 1");
 

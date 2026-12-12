@@ -134,6 +134,28 @@ public sealed class ChatThreadsEndpointsTests : IAsyncLifetime
             .Should().Be("ux_chat_turns_one_streaming_per_thread");
     }
 
+    [Theory]
+    [InlineData("completed", null, null)]
+    [InlineData("completed", "cited", "ai_provider_unavailable")]
+    [InlineData("failed", "cited", "ai_provider_unavailable")]
+    [InlineData("streaming", "cited", null)]
+    public async Task A_turn_carries_only_what_its_state_allows(string state, string? grounding, string? errorCode)
+    {
+        var campaignId = await _api.CreateCampaignAsync("Costa de hierro");
+        var threadId = await CreateThreadAsync(campaignId);
+
+        var insert = () => ExecuteAsync(
+            """
+            INSERT INTO chat_turns (id, thread_id, campaign_id, ordinal, question, state, grounding, error_code, created_at, completed_at)
+            VALUES (@id, @thread, @campaign, 1, '¿Quién es Mirela?', @state, @grounding, @error, now(),
+                    CASE WHEN @state = 'streaming' THEN NULL ELSE now() END)
+            """,
+            ("id", Guid.NewGuid()), ("thread", Guid.Parse(threadId)), ("campaign", Guid.Parse(campaignId)), ("state", state),
+            ("grounding", (object?)grounding ?? DBNull.Value), ("error", (object?)errorCode ?? DBNull.Value));
+
+        (await insert.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("ck_chat_turns_lifecycle");
+    }
+
     [Fact]
     public async Task A_failed_turn_returns_neither_its_partial_answer_nor_its_citations()
     {
@@ -222,6 +244,8 @@ public sealed class ChatThreadsEndpointsTests : IAsyncLifetime
         string? answer = null, string? grounding = null, string? errorCode = null)
     {
         var id = Guid.NewGuid();
+        grounding ??= state == "completed" ? "cited" : null;
+        errorCode ??= state == "failed" ? "ai_provider_unavailable" : null;
         await ExecuteAsync(
             """
             INSERT INTO chat_turns (id, thread_id, campaign_id, ordinal, question, state, answer, grounding, error_code, model, created_at, completed_at)
