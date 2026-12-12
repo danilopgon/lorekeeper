@@ -102,9 +102,9 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         var now = DateTimeOffset.UtcNow;
 
         await using var transaction = await firstDb.Database.BeginTransactionAsync();
-        var claimedFirst = (await new IngestionJobQueue(firstDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
-        var claimedSecond = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
-        var claimedThird = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+        var claimedFirst = (await new IngestionJobQueue(firstDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job;
+        var claimedSecond = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job;
+        var claimedThird = (await new IngestionJobQueue(secondDb).ClaimNextAsync(now, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job;
 
         claimedFirst.Should().NotBeNull();
         claimedSecond.Should().NotBeNull();
@@ -113,21 +113,26 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADueProcessingJobIsClaimedBeforeAnEarlierEmbeddingJob()
+    public async Task EachLaneClaimsOnlyItsOwnKindOfJob()
     {
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");
         await _api.PasteAsync(campaignId, "Uno", "uno");
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
         var second = (await _api.PasteAsync(campaignId, "Dos", "dos"))["id"]!.GetValue<string>();
         await using var scope = _api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE source_ingestion_jobs SET next_attempt_at = now() - interval '1 minute' WHERE kind = 'embed'");
 
-        var claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+        var queue = new IngestionJobQueue(db);
 
-        claimed!.Kind.Should().Be(IngestionJobKind.Process);
-        claimed.SourceId.Should().Be(Guid.Parse(second));
+        var processing = (await queue.ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job;
+        var embedding = (await queue.ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Embed, CancellationToken.None)).Job;
+
+        processing!.Kind.Should().Be(IngestionJobKind.Process);
+        processing.SourceId.Should().Be(Guid.Parse(second));
+        embedding!.Kind.Should().Be(IngestionJobKind.Embed);
+        embedding.SourceId.Should().NotBe(Guid.Parse(second));
     }
 
     [Fact]
@@ -135,13 +140,13 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
     {
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");
         await _api.PasteAsync(campaignId, "Uno", "uno");
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
         await using var scope = _api.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
         await db.Database.ExecuteSqlRawAsync(
             "UPDATE source_ingestion_jobs SET state = 'processing', attempts = 3, lease_expires_at = now() - interval '1 second' WHERE kind = 'embed'");
 
-        var claim = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None);
+        var claim = await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None);
 
         claim.Job.Should().BeNull();
         var embedding = await db.Jobs.AsNoTracking().SingleAsync(job => job.Kind == IngestionJobKind.Embed);
@@ -157,14 +162,14 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         await using (var scope = _api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
-            var claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job;
+            var claimed = (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job;
             claimed!.Attempts.Should().Be(1);
-            (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, CancellationToken.None)).Job
+            (await new IngestionJobQueue(db).ClaimNextAsync(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5), maxAttempts: 3, IngestionJobKind.Process, CancellationToken.None)).Job
                 .Should().BeNull("the lease is still valid");
             await db.Database.ExecuteSqlRawAsync("UPDATE source_ingestion_jobs SET lease_expires_at = now() - interval '1 second'");
         }
 
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
 
         var source = await _api.WaitForSourceAsync(campaignId, sourceId, _ => true);
         source["availability"]!.GetValue<string>().Should().Be("available");
@@ -180,13 +185,13 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
 
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+            (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
             var job = await JobAsync();
             job.Attempts.Should().Be(attempt);
             job.State.Should().Be(attempt < 3 ? IngestionJobState.Queued : IngestionJobState.Failed);
         }
 
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeFalse("a failed job is never claimed again");
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeFalse("a failed job is never claimed again");
         var source = await _api.WaitForSourceAsync(campaignId, sourceId, _ => true);
         source["availability"]!.GetValue<string>().Should().Be("unavailable");
         source["processing"]!["state"]!.GetValue<string>().Should().Be("failed");
@@ -201,8 +206,8 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
         var sourceId = (await _api.PasteAsync(campaignId, "Ideas", "Texto"))["id"]!.GetValue<string>();
         _processor.Failure = () => new InvalidOperationException("bug");
 
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeFalse();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeFalse();
 
         var job = await JobAsync();
         job.Should().BeEquivalentTo(new { State = IngestionJobState.Failed, Attempts = 1, ErrorCode = "source_processing_failed" });
@@ -215,18 +220,24 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
     {
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");
         await _api.PasteAsync(campaignId, "Ideas", "Uno\n\nDos");
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
         await using (var scope = _api.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<SourcesDbContext>();
             await db.Database.ExecuteSqlRawAsync("UPDATE source_ingestion_jobs SET state = 'queued', next_attempt_at = now() - interval '1 second' WHERE kind = 'process'");
         }
 
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
 
         await using var verify = _api.Services.CreateAsyncScope();
-        var chunks = await verify.ServiceProvider.GetRequiredService<SourcesDbContext>().Chunks.ToListAsync();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<SourcesDbContext>();
+        var chunks = await verifyDb.Chunks.ToListAsync();
         chunks.Should().ContainSingle().Which.Text.Should().Be("Uno\n\nDos");
+        var jobs = await verifyDb.Jobs.AsNoTracking().ToListAsync();
+        jobs.Should().ContainSingle(job => job.Kind == IngestionJobKind.Process).Which.Should().Match<SourceIngestionJob>(job =>
+            job.State == IngestionJobState.Succeeded && job.Attempts == 2);
+        jobs.Should().ContainSingle(job => job.Kind == IngestionJobKind.Embed)
+            .Which.State.Should().Be(IngestionJobState.Queued, "the new chunks need their own vectors");
     }
 
     [Fact]
@@ -240,7 +251,7 @@ public sealed class SourceIngestionQueueTests : IAsyncLifetime
                 "UPDATE source_ingestion_jobs SET state = 'processing', attempts = 3, lease_expires_at = now() - interval '1 second'");
         }
 
-        (await Runner().RunNextAsync(CancellationToken.None)).Should().BeFalse("an exhausted job is never claimed again");
+        (await Runner().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeFalse("an exhausted job is never claimed again");
 
         (await JobAsync()).Should().BeEquivalentTo(new { State = IngestionJobState.Failed, Attempts = 3, ErrorCode = "source_processing_unavailable" });
         var source = await _api.WaitForSourceAsync(campaignId, sourceId, _ => true);

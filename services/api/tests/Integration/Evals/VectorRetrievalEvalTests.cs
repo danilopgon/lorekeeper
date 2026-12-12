@@ -56,8 +56,10 @@ public sealed class VectorRetrievalEvalTests(ITestOutputHelper output) : IAsyncL
 
     private async Task WaitUntilEmbeddedAsync(string campaignId, string sourceId)
     {
+        // A real provider gets up to 30 s per attempt and several attempts; frozen vectors answer at once.
+        var budget = _frozen is null ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(15);
         var source = await _api.WaitForSourceAsync(campaignId, sourceId, source =>
-            source["semanticIndex"]?["state"]?.GetValue<string>() is "ready" or "failed");
+            source["semanticIndex"]?["state"]?.GetValue<string>() is "ready" or "failed", budget);
         _frozen?.Missing.Should().BeEmpty($"every chunk needs a frozen vector; re-record them with: {RecordCommand}");
         source["semanticIndex"]!["state"]!.GetValue<string>().Should().Be("ready", ((JsonNode)source).ToJsonString());
     }

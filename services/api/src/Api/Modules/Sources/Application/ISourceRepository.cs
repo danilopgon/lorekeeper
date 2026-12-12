@@ -15,7 +15,11 @@ public interface ISourceRepository
 
     void AddVersion(SourceVersion version, SourceIngestionJob job);
 
-    void AddJob(SourceIngestionJob job);
+    /// <summary>
+    /// Queues a fresh embed job for a version that was just published, replacing any earlier embed job of that version
+    /// inside the open transaction; an embed job that is running then finds its claim gone and is discarded.
+    /// </summary>
+    Task QueueEmbeddingAsync(SourceVersion version, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The chunks an embed job must embed, read without a lock; null when the job or its version no longer exists.</summary>
     Task<EmbeddingWork?> GetEmbeddingWorkAsync(Guid campaignId, Guid jobId, CancellationToken cancellationToken);

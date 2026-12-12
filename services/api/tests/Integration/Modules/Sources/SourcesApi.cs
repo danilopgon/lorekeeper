@@ -117,9 +117,10 @@ internal sealed class SourcesApi : IAsyncDisposable
     public async Task<JsonArray> ListAsync(string campaignId) =>
         (await Client.GetFromJsonAsync<JsonArray>($"/api/campaigns/{campaignId}/sources"))!;
 
-    public async Task<JsonObject> WaitForSourceAsync(string campaignId, string sourceId, Func<JsonObject, bool> condition)
+    public async Task<JsonObject> WaitForSourceAsync(
+        string campaignId, string sourceId, Func<JsonObject, bool> condition, TimeSpan? timeout = null)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
         while (true)
         {
             var source = (await ListAsync(campaignId)).OfType<JsonObject>().Single(item => item["id"]!.GetValue<string>() == sourceId);

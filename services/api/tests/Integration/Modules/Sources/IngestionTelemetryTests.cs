@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Domain;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -39,7 +40,7 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");
         var sourceId = (await _api.PasteAsync(campaignId, title, text))["id"]!.GetValue<string>();
 
-        (await _api.Services.GetRequiredService<SourceIngestionRunner>().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await _api.Services.GetRequiredService<SourceIngestionRunner>().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
         await _api.WaitForSourceAsync(campaignId, sourceId, source => source["availability"]!.GetValue<string>() == "available");
         ForceFlush();
 
@@ -76,7 +77,7 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         import.StatusCode.Should().Be(HttpStatusCode.Accepted);
         var sourceId = (await import.Content.ReadFromJsonAsync<JsonObject>())!["items"]![0]!["source"]!["id"]!.GetValue<string>();
 
-        (await _api.Services.GetRequiredService<SourceIngestionRunner>().RunNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await _api.Services.GetRequiredService<SourceIngestionRunner>().RunNextAsync(IngestionJobKind.Process, CancellationToken.None)).Should().BeTrue();
         using var edit = await _api.Client.PatchAsync(
             $"/api/campaigns/{campaignId}/sources/{sourceId}",
             new StringContent(JsonSerializer.Serialize(new { title = $"Editada {marker}" }), Encoding.UTF8, "application/json"));

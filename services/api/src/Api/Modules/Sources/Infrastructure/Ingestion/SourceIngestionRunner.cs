@@ -30,13 +30,14 @@ public sealed class SourceIngestionRunner(
     TimeProvider timeProvider,
     ILogger<SourceIngestionRunner> logger)
 {
-    public async Task<bool> RunNextAsync(CancellationToken cancellationToken)
+    /// <summary>Runs the next due job of one lane; each lane has its own worker, so embeddings never delay processing.</summary>
+    public async Task<bool> RunNextAsync(IngestionJobKind lane, CancellationToken cancellationToken)
     {
         IngestionClaim claim;
         await using (var claimScope = scopeFactory.CreateAsyncScope())
         {
             var queue = claimScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
-            claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, cancellationToken);
+            claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, lane, cancellationToken);
         }
 
         foreach (var exhausted in claim.Exhausted)

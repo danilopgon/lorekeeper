@@ -89,6 +89,20 @@ describe('SourceListStore', () => {
     );
   });
 
+  it('announces a failed embedding together with a queued update', async () => {
+    store.start(campaignA);
+    await flushList([source('1', 'Sesión 1')]);
+
+    streams[0].emit('source-changed', {
+      ...source('1', 'Sesión 1', 'queued', 'available'),
+      semanticIndex: { state: 'failed', errorCode: 'source_embedding_unavailable', attempts: 3 },
+    });
+
+    expect(store.announcement()).toBe(
+      '«Sesión 1»: Actualización en cola. Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+    );
+  });
+
   it('ignores events of another campaign and malformed events', async () => {
     store.start(campaignA);
     await flushList([source('1', 'Sesión 1')]);

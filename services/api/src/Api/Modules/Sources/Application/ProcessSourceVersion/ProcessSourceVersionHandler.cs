@@ -35,7 +35,7 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISour
         var now = timeProvider.GetUtcNow();
         work.Source.Publish(work.Version, now);
         work.Job.Succeed(now);
-        sources.AddJob(SourceIngestionJob.CreateEmbedding(work.Version, now));
+        await sources.QueueEmbeddingAsync(work.Version, now, cancellationToken);
         if (supersededVersionId is { } superseded && superseded != work.Version.Id)
         {
             sources.DeleteVersion(work.Source.CampaignId, superseded);

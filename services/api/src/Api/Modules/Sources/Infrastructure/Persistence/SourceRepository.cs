@@ -62,7 +62,13 @@ public sealed class SourceRepository(SourcesDbContext dbContext) : ISourceReposi
         dbContext.Jobs.Add(job);
     }
 
-    public void AddJob(SourceIngestionJob job) => dbContext.Jobs.Add(job);
+    public async Task QueueEmbeddingAsync(SourceVersion version, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await dbContext.Jobs
+            .Where(job => job.SourceVersionId == version.Id && job.CampaignId == version.CampaignId && job.Kind == IngestionJobKind.Embed)
+            .ExecuteDeleteAsync(cancellationToken);
+        dbContext.Jobs.Add(SourceIngestionJob.CreateEmbedding(version, now));
+    }
 
     public async Task<EmbeddingWork?> GetEmbeddingWorkAsync(Guid campaignId, Guid jobId, CancellationToken cancellationToken)
     {

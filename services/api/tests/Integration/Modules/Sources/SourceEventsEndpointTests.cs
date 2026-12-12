@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Domain;
 using System.Net;
 using System.Text.Json.Nodes;
 using Api.Modules.Sources.Infrastructure.Ingestion;
@@ -42,7 +43,7 @@ public sealed class SourceEventsEndpointTests : IAsyncLifetime
         var accepted = await events.ReadUntilAsync(message => message.Name == "source-changed", timeout.Token);
         accepted.Data["processing"]!["state"]!.GetValue<string>().Should().Be("queued");
         var runner = _api.Services.GetRequiredService<SourceIngestionRunner>();
-        while (await runner.RunNextAsync(timeout.Token))
+        while (await runner.RunNextAsync(IngestionJobKind.Process, timeout.Token))
         {
         }
 

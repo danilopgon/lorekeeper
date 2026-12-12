@@ -8,8 +8,9 @@ namespace Api.Modules.Sources.Infrastructure.Ingestion;
 
 public sealed class IngestionJobQueue(SourcesDbContext dbContext)
 {
-    /// <summary>Fails jobs whose last attempt crashed, then claims the next due job.</summary>
-    public async Task<IngestionClaim> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken)
+    /// <summary>Fails jobs whose last attempt crashed, then claims the next due job of one lane.</summary>
+    public async Task<IngestionClaim> ClaimNextAsync(
+        DateTimeOffset now, TimeSpan lease, int maxAttempts, IngestionJobKind lane, CancellationToken cancellationToken)
     {
         var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, cancellationToken);
 
@@ -23,10 +24,10 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             WHERE id = (
                 SELECT id
                 FROM source_ingestion_jobs
-                WHERE (state = 'queued' AND next_attempt_at <= {now})
-                   OR (state = 'processing' AND lease_expires_at < {now})
-                -- Processing jobs go first: a provider outage must never keep a new note from becoming available.
-                ORDER BY kind = 'embed', next_attempt_at
+                WHERE kind = {SnakeCaseEnumConverter<IngestionJobKind>.Name(lane)}
+                  AND ((state = 'queued' AND next_attempt_at <= {now})
+                    OR (state = 'processing' AND lease_expires_at < {now}))
+                ORDER BY next_attempt_at
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",

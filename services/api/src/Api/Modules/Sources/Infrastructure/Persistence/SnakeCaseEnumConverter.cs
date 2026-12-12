@@ -16,5 +16,7 @@ internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, st
 
     public static TEnum Parse(string name) => Values[name];
 
+    public static string Name(TEnum value) => Names[value];
+
     public static string SqlList => string.Join(", ", Names.Values.Select(name => $"'{name}'"));
 }
