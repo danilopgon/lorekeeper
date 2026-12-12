@@ -72,18 +72,61 @@ public sealed class AnswerContextBuilderTests
     [Fact]
     public void Earlier_turns_give_way_oldest_first_so_the_top_fragment_fits()
     {
-        EarlierTurn[] earlier = [new("viejo", new string('a', 450)), new("nuevo", new string('b', 450))];
-        var tight = Budget with { ContextTokens = 512 + 128 + 1000 };
-        var top = Chunk(new string('x', 1000));
+        EarlierTurn[] earlier = [new("viejo", new string('a', 400)), new("nuevo", new string('b', 400))];
+        var withBoth = AnswerContextBuilder.Build("¿Y?", earlier, [], Budget).EstimatedTokens;
+        var turnTokens = AnswerContextBuilder.Estimate("nuevo", Budget) + AnswerContextBuilder.Estimate(new string('b', 400), Budget);
+
+        // Room for the top fragment and exactly one earlier turn.
+        var top = Chunk(new string('x', 2000));
+        var topTokens = AnswerContextBuilder.Estimate(AnswerContextBuilder.Format(new PackedFragment(1, top, 1, top.Text, false)), Budget);
+        var tight = Budget with { ContextTokens = 512 + 128 + withBoth - turnTokens + topTokens };
 
         var context = AnswerContextBuilder.Build("¿Y?", earlier, [top], tight);
 
         context.Fragments.Should().ContainSingle().Which.Cut.Should().BeFalse();
-        context.EarlierTurns.Should().BeLessThan(2);
-        if (context.EarlierTurns == 1)
-        {
-            context.Prompt.Turns[0].Text.Should().Be("nuevo", "the oldest turn goes first");
-        }
+        context.EarlierTurns.Should().Be(1);
+        context.Prompt.Turns[0].Text.Should().Be("nuevo", "the oldest turn goes first");
+        context.EstimatedTokens.Should().BeLessThanOrEqualTo(tight.InputTokens);
+    }
+
+    [Fact]
+    public void Earlier_turns_give_way_before_a_later_fragment_is_left_out()
+    {
+        EarlierTurn[] earlier = [new("¿Quién es Mirela?", new string('a', 900))];
+
+        var context = AnswerContextBuilder.Build("¿Y su hermano?", earlier, [Chunk(new string('x', 3000)), Chunk(new string('y', 3300))], Budget);
+
+        context.Fragments.Should().HaveCount(2, "both fragments fit once the earlier turn gives way");
+        context.EarlierTurns.Should().Be(0);
+        context.EstimatedTokens.Should().BeLessThanOrEqualTo(Budget.InputTokens);
+    }
+
+    [Fact]
+    public void Earlier_turns_stay_when_a_later_fragment_would_not_fit_even_without_them()
+    {
+        EarlierTurn[] earlier = [new("¿Quién es Mirela?", "La posadera.")];
+
+        var context = AnswerContextBuilder.Build("¿Y?", earlier, [Chunk("primero"), Chunk(new string('y', 9000))], Budget);
+
+        context.EarlierTurns.Should().Be(1);
+        context.Fragments.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_top_fragment_whose_first_line_alone_does_not_fit_is_cut_at_a_space_within_the_budget()
+    {
+        var paragraph = string.Join(' ', Enumerable.Repeat("palabra", 2000));
+        var top = Chunk(paragraph + "\nsegunda línea", startLine: 4, endLine: 5);
+        EarlierTurn[] earlier = [new("¿Antes?", "Algo.")];
+
+        var context = AnswerContextBuilder.Build("¿Qué?", earlier, [top], Budget);
+
+        var fragment = context.Fragments.Should().ContainSingle().Subject;
+        fragment.Cut.Should().BeTrue();
+        fragment.Text.Should().NotBeEmpty().And.EndWith("palabra").And.NotContain("\n");
+        paragraph.Should().StartWith(fragment.Text);
+        (fragment.EndLine, context.EarlierTurns).Should().Be((4, 0));
+        context.EstimatedTokens.Should().BeLessThanOrEqualTo(Budget.InputTokens);
     }
 
     [Fact]

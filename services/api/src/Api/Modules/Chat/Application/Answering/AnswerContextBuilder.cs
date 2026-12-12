@@ -57,15 +57,23 @@ public static partial class AnswerContextBuilder
                 ? CutToFit(evidence[0], options.InputTokens - fixedTokens, options)
                 : top);
 
-            var used = fixedTokens + TurnTokens() + Estimate(Format(fragments[0]), options);
+            var evidenceTokens = Estimate(Format(fragments[0]), options);
             foreach (var chunk in evidence.Skip(1))
             {
                 var candidate = Whole(fragments.Count + 1, chunk);
                 var cost = Estimate(Format(candidate), options);
-                if (used + cost <= options.InputTokens)
+
+                // Earlier turns give way, oldest first, before a fragment is left out (`05`).
+                while (turns.Count > 0 && fixedTokens + TurnTokens() + evidenceTokens + cost > options.InputTokens
+                       && fixedTokens + evidenceTokens + cost <= options.InputTokens)
+                {
+                    turns.RemoveAt(0);
+                }
+
+                if (fixedTokens + TurnTokens() + evidenceTokens + cost <= options.InputTokens)
                 {
                     fragments.Add(candidate);
-                    used += cost;
+                    evidenceTokens += cost;
                 }
             }
         }
@@ -105,15 +113,47 @@ public static partial class AnswerContextBuilder
     /// <summary>The first lines of the chunk that fit; always at least its first line, so the top fragment is never empty.</summary>
     private static PackedFragment CutToFit(RetrievedChunk chunk, int tokens, AnswerContextOptions options)
     {
+        bool Fits(string text) => Estimate(Format(new PackedFragment(1, chunk, 0, text, true)), options) <= tokens;
+
         var lines = chunk.Text.Split('\n');
-        var kept = 1;
-        while (kept < lines.Length
-               && Estimate(Format(new PackedFragment(1, chunk, 0, string.Join('\n', lines[..(kept + 1)]), true)), options) <= tokens)
+        var kept = 0;
+        while (kept < lines.Length && Fits(string.Join('\n', lines[..(kept + 1)])))
         {
             kept++;
         }
 
-        return new PackedFragment(1, chunk, chunk.StartLine + kept - 1, string.Join('\n', lines[..kept]), kept < lines.Length);
+        if (kept > 0)
+        {
+            return new PackedFragment(1, chunk, chunk.StartLine + kept - 1, string.Join('\n', lines[..kept]), kept < lines.Length);
+        }
+
+        // Not even the first line fits, as with a long paragraph without line breaks: keep its first words that fit,
+        // cut at a space, or at a character when there is no space; its locator is that first line.
+        var line = lines[0];
+        var length = FitLength(line, Fits);
+        var space = line.LastIndexOf(' ', Math.Max(0, length - 1), length);
+        var text = (space > 0 ? line[..space] : line[..length]).TrimEnd();
+        return new PackedFragment(1, chunk, chunk.StartLine, text, true);
+    }
+
+    /// <summary>The longest prefix of <paramref name="line"/> that fits, by binary search.</summary>
+    private static int FitLength(string line, Func<string, bool> fits)
+    {
+        int low = 0, high = line.Length;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (fits(line[..middle]))
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>The last completed turns, oldest first, with citation markers removed, within the character limit.</summary>

@@ -55,4 +55,14 @@ public sealed class SessionNumberTests
     [InlineData(10000)]
     public void ValuesOutOfRangeAreInvalid(int value) =>
         SessionNumber.Parse(value).Error!.Code.Should().Be("source_session_number_invalid");
+
+    [Theory]
+    [InlineData("¿Qué pasó en la sesión 3?", new[] { 3 })]
+    [InlineData("Compara la Sesion 2 con la sesión 10 y la sesión 2", new[] { 2, 10 })]
+    [InlineData("¿Quién es Mirela?", new int[0])]
+    [InlineData("la sesión 12345 no existe", new int[0])]
+    public void A_question_names_sessions_by_number(string question, int[] sessions)
+    {
+        SessionNumber.Mentioned(question).Should().Equal(sessions);
+    }
 }

@@ -177,9 +177,9 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
     2. the question (at most 1,000 characters);
     3. the last two completed earlier turns of the thread (failed turns are left out), each as its question plus its answer with the markers removed, at most 1,000 characters in all;
     4. evidence fragments in rank order: each enters whole if it fits; one that does not fit is skipped, and a smaller, lower-ranked one may still enter.
-  - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments.
+  - When something must give way, the oldest earlier turn goes first, then the lowest-ranked fragments: before any fragment is left out, earlier turns are removed oldest first if that makes it fit. A fragment that would not fit even without earlier turns is left out and the turns stay.
   - The highest-ranked fragment is always included, even if it takes the earlier turns' place.
-  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. Any other fragment that does not fit whole is left out.
+  - Chunks are not capped at 2,000 characters: a fenced block is kept whole (`MarkdownChunker`). If the highest-ranked fragment alone does not fit, it is cut at the last whole line that fits, and its `endLine` and kept text become those of the cut. If not even its first line fits (a long paragraph without line breaks), it keeps the first words of that line that fit, cut at a space, or at a character when the line has no space, and its `endLine` is that first line. Any other fragment that does not fit whole is left out.
   - A chunk can be up to 2,000 characters (about 800 estimated tokens). With `answer-v1` (about 570 estimated tokens of instructions), at 4,096 about three full-size chunks fit without earlier turns, and two with a maximum-length question and earlier turns. Typical chunks are much smaller (the whole `ash-crown` campaign is 13 chunks and about 5,100 characters of prompt). Slice 3 measures context recall within this budget.
 - **Why 4,096:** with `OLLAMA_CONTEXT_LENGTH=8192`, `qwen3:8b` takes 5.77 GiB, and the development GPU (8 GiB) can no longer hold `bge-m3` beside it. Each call then unloads the other model, as Ollama 0.21 did (`09`).
 - **Follow-up questions (US-04.3):**
@@ -212,7 +212,7 @@ Decided on 2026-12-12 (#69, slice 3) under the delegated technical authority, wi
 - **Fusion:** Reciprocal Rank Fusion, `1 / (60 + rank)` summed over the lists, ranks from 1, each chunk once. Ties go to the better single rank, then the earlier list (lexical, vector, session), then the position in it. The result is cut to 20 chunks before the context budget packs them.
 - **Sources without vectors:** a source whose embedding is pending or failed is still found through the lexical list.
 - **Embedding failure:** if the provider cannot embed the question, retrieval fails with that `ai_*` code and the turn fails with Reintentar (US-04.7); it does not fall back to lexical results alone.
-- **Follow-ups:** Chat searches with the previous question and the current one, separated by a space. In case-013 ("¿Quién es el barquero?" then "¿Y qué le pasó?") this puts the session note first (reciprocal rank 1), against second (0.5) with the current question alone.
+- **Follow-ups:** Chat searches with the previous question and the current one, separated by a space. In case-013 ("¿Quién es el barquero?" then "¿Y qué le pasó?") this puts the session note first (reciprocal rank 1), against second (0.5) with the current question alone; the eval prints that comparison but no baseline gates it.
 - **Session ordering:** besides the session list, every fragment carries its `sesion` attribute in the prompt, so the model can order events; "what was known before an event" relies on that and is checked by the answer eval in slice 6.
 - **Reranker:** not adopted. Fused retrieval already ranks an expected source first in every case (below), so a reranker cannot show a gain on this corpus; `IReranker` is not built. The condition to revisit it is in `11`.
 
@@ -223,7 +223,7 @@ Results on the 13 cases of `cases.yaml` (2026-12-12, frozen `bge-m3` vectors, K 
 | Lexical | 0.769 | 0.731 | `lexical.json` |
 | Vector | 1 | 0.885 | `vector.json` |
 | Fused | 1 | 1 | `fused.json` |
-| Fused, then packed at 4,096 tokens (context recall) | 1 | 1 | `context.json` |
+| Fused, then packed at 4,096 tokens (context recall) | 1 | 1 | `context.json` (over every packed fragment, not only the first 10; built with no earlier turns) |
 
 - Lexical search finds nothing for the three paraphrases and ranks the session note second for case 012; vector retrieval ranks `personajes.md` first in cases 002, 005 and 013.
 - Context recall equals fused recall: in this corpus every campaign fits in the budget, so packing drops nothing. A larger corpus is needed to measure what packing loses.
