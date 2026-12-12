@@ -31,6 +31,7 @@ public sealed class SourceRepository(SourcesDbContext dbContext) : ISourceReposi
                 where version.SourceId == source.Id
                       && version.CampaignId == campaignId
                       && version.Id != source.PublishedVersionId
+                      && job.Kind == IngestionJobKind.Process
                       && job.State != IngestionJobState.Succeeded
                 orderby version.CreatedAt descending
                 select new { version, job })
@@ -43,13 +44,77 @@ public sealed class SourceRepository(SourcesDbContext dbContext) : ISourceReposi
                 .SingleAsync(cancellationToken)
             : null;
 
-        return new LockedSource(source, pending is null ? null : new PendingVersion(pending.version, pending.job), publishedHash);
+        var failedEmbedding = source.PublishedVersionId is { } embeddedId
+            ? await dbContext.Jobs.SingleOrDefaultAsync(
+                job => job.SourceVersionId == embeddedId
+                       && job.CampaignId == campaignId
+                       && job.Kind == IngestionJobKind.Embed
+                       && job.State == IngestionJobState.Failed,
+                cancellationToken)
+            : null;
+
+        return new LockedSource(source, pending is null ? null : new PendingVersion(pending.version, pending.job), publishedHash, failedEmbedding);
     }
 
     public void AddVersion(SourceVersion version, SourceIngestionJob job)
     {
         dbContext.Versions.Add(version);
         dbContext.Jobs.Add(job);
+    }
+
+    public async Task QueueEmbeddingAsync(SourceVersion version, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await dbContext.Jobs
+            .Where(job => job.SourceVersionId == version.Id && job.CampaignId == version.CampaignId && job.Kind == IngestionJobKind.Embed)
+            .ExecuteDeleteAsync(cancellationToken);
+        dbContext.Jobs.Add(SourceIngestionJob.CreateEmbedding(version, now));
+    }
+
+    public async Task<EmbeddingWork?> GetEmbeddingWorkAsync(Guid campaignId, Guid jobId, CancellationToken cancellationToken)
+    {
+        var target = await (
+                from job in dbContext.Jobs.AsNoTracking()
+                join version in dbContext.Versions.AsNoTracking()
+                    on new { Id = job.SourceVersionId, job.CampaignId } equals new { version.Id, version.CampaignId }
+                where job.Id == jobId && job.CampaignId == campaignId && job.Kind == IngestionJobKind.Embed
+                select new { version.SourceId, VersionId = version.Id })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (target is null)
+        {
+            return null;
+        }
+
+        var chunks = await dbContext.Chunks.AsNoTracking()
+            .Where(chunk => chunk.SourceVersionId == target.VersionId && chunk.CampaignId == campaignId)
+            .OrderBy(chunk => chunk.Ordinal)
+            .ToListAsync(cancellationToken);
+        return new EmbeddingWork(target.SourceId, target.VersionId, chunks);
+    }
+
+    public async Task<EmbeddingTarget?> LockEmbeddingTargetAsync(Guid campaignId, Guid sourceId, Guid jobId, CancellationToken cancellationToken)
+    {
+        var source = await LockLiveSourceAsync(campaignId, sourceId, cancellationToken);
+        var job = source is null
+            ? null
+            : await dbContext.Jobs.SingleOrDefaultAsync(job => job.Id == jobId && job.CampaignId == campaignId, cancellationToken);
+        if (source is null || job is null)
+        {
+            await ReleaseAsync(cancellationToken);
+            return null;
+        }
+
+        return new EmbeddingTarget(source, job);
+    }
+
+    public async Task ReplaceEmbeddingsAsync(Guid versionId, IReadOnlyList<SourceChunkEmbedding> embeddings, CancellationToken cancellationToken)
+    {
+        await (
+                from embedding in dbContext.Embeddings
+                join chunk in dbContext.Chunks on new { Id = embedding.ChunkId, embedding.CampaignId } equals new { chunk.Id, chunk.CampaignId }
+                where chunk.SourceVersionId == versionId
+                select embedding)
+            .ExecuteDeleteAsync(cancellationToken);
+        dbContext.Embeddings.AddRange(embeddings);
     }
 
     public void DeleteVersion(Guid campaignId, Guid versionId) =>

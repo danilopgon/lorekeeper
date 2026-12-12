@@ -1,3 +1,4 @@
+using Api.Modules.Sources.Domain;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -45,7 +46,7 @@ public sealed class SourcesEndpointsTests : IAsyncLifetime
         var chunk = await db.Chunks.SingleAsync();
         chunk.SourceVersionId.Should().Be(source.PublishedVersionId!.Value);
         chunk.Should().BeEquivalentTo(new { StartLine = 1, EndLine = 3, Text = "Primera idea\n\nSegunda idea" });
-        (await db.Jobs.SingleAsync()).State.ToString().Should().Be("Succeeded");
+        (await db.Jobs.SingleAsync(job => job.Kind == IngestionJobKind.Process)).State.ToString().Should().Be("Succeeded");
     }
 
     [Fact]

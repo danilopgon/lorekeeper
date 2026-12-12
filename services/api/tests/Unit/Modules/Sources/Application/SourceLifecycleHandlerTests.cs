@@ -251,6 +251,32 @@ public sealed class SourceLifecycleHandlerTests
         _events.Received(1).Changed(Key);
     }
 
+    [Fact]
+    public async Task ARetryRequeuesAFailedEmbeddingWhenNoVersionHasFailed()
+    {
+        var embedding = FailedEmbedding();
+        Lock(failedEmbedding: embedding);
+
+        var result = await RetryHandler().Handle(new RetrySourceCommand(CampaignId.ToString("D"), _source.Id.ToString("D")), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        embedding.Should().BeEquivalentTo(new { Kind = IngestionJobKind.Embed, State = IngestionJobState.Queued, Attempts = 0, ErrorCode = (string?)null });
+        await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AFailedUpdateIsRetriedBeforeAFailedEmbedding()
+    {
+        var failed = Pending("Fallida", IngestionJobState.Failed);
+        var embedding = FailedEmbedding();
+        Lock(pending: failed, failedEmbedding: embedding);
+
+        await RetryHandler().Handle(new RetrySourceCommand(CampaignId.ToString("D"), _source.Id.ToString("D")), CancellationToken.None);
+
+        failed.Job.State.Should().Be(IngestionJobState.Queued);
+        embedding.State.Should().Be(IngestionJobState.Failed);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(IngestionJobState.Queued)]
@@ -303,9 +329,20 @@ public sealed class SourceLifecycleHandlerTests
 
     private SourceKey Key => new(CampaignId, _source.Id);
 
-    private void Lock(PendingVersion? pending = null, string? publishedText = null) =>
+    private void Lock(PendingVersion? pending = null, string? publishedText = null, SourceIngestionJob? failedEmbedding = null) =>
         _repository.LockAsync(CampaignId, _source.Id, Arg.Any<CancellationToken>())
-            .Returns(new LockedSource(_source, pending, publishedText is null ? null : SourceText.Create(publishedText).Value.ContentHash));
+            .Returns(new LockedSource(
+                _source, pending, publishedText is null ? null : SourceText.Create(publishedText).Value.ContentHash, failedEmbedding));
+
+    private SourceIngestionJob FailedEmbedding()
+    {
+        var version = SourceVersion.Create(_source, SourceText.Create("Publicada").Value, null, _time.GetUtcNow());
+        var job = SourceIngestionJob.CreateEmbedding(version, _time.GetUtcNow());
+        typeof(SourceIngestionJob).GetProperty(nameof(SourceIngestionJob.State))!.SetValue(job, IngestionJobState.Failed);
+        typeof(SourceIngestionJob).GetProperty(nameof(SourceIngestionJob.Attempts))!.SetValue(job, 3);
+        typeof(SourceIngestionJob).GetProperty(nameof(SourceIngestionJob.ErrorCode))!.SetValue(job, SourceIngestionJob.EmbeddingUnavailableCode);
+        return job;
+    }
 
     private PendingVersion Pending(string text, IngestionJobState state)
     {
@@ -344,6 +381,7 @@ public sealed class SourceLifecycleHandlerTests
         SourceCategoryDto.SessionNotes,
         KnowledgeStatusDto.Occurred,
         SourceAvailabilityDto.Available,
+        null,
         null,
         null,
         _time.GetUtcNow(),

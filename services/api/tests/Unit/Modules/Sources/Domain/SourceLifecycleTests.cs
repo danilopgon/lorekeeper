@@ -51,7 +51,7 @@ public sealed class SourceLifecycleTests
     [InlineData(2, 4)]
     public void TransientFailuresRetryWithGrowingDelayUntilTheLastAttempt(int attempts, int expectedDelaySeconds)
     {
-        var outcome = IngestionRetryPolicy.Default.AfterTransientFailure(attempts, Now);
+        var outcome = IngestionRetryPolicy.Default.AfterTransientFailure(attempts, Now, IngestionJobKind.Process);
 
         outcome.Should().Be(IngestionFailureOutcome.Retry(Now.AddSeconds(expectedDelaySeconds)));
     }
@@ -59,14 +59,17 @@ public sealed class SourceLifecycleTests
     [Fact]
     public void TheThirdTransientFailureFailsAsUnavailable()
     {
-        IngestionRetryPolicy.Default.AfterTransientFailure(3, Now)
+        IngestionRetryPolicy.Default.AfterTransientFailure(3, Now, IngestionJobKind.Process)
             .Should().Be(IngestionFailureOutcome.Fail("source_processing_unavailable"));
     }
 
     [Fact]
     public void UnexpectedFailuresFailImmediately()
     {
-        IngestionRetryPolicy.AfterUnexpectedFailure().Should().Be(IngestionFailureOutcome.Fail("source_processing_failed"));
+        IngestionRetryPolicy.AfterUnexpectedFailure(IngestionJobKind.Process).Should().Be(IngestionFailureOutcome.Fail("source_processing_failed"));
+        IngestionRetryPolicy.AfterUnexpectedFailure(IngestionJobKind.Embed).Should().Be(IngestionFailureOutcome.Fail("source_embedding_failed"));
+        IngestionRetryPolicy.Default.AfterTransientFailure(3, Now, IngestionJobKind.Embed)
+            .Should().Be(IngestionFailureOutcome.Fail("source_embedding_unavailable"));
     }
 
     [Fact]

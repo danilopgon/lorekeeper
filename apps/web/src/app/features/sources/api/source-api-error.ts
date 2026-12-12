@@ -44,6 +44,10 @@ const messages: Readonly<Record<string, string>> = {
   campaign_not_found: 'Esta campaña ya no existe.',
   source_processing_failed: 'No se pudo procesar el contenido.',
   source_processing_unavailable: 'El procesamiento no está disponible ahora mismo.',
+  source_embedding_unavailable:
+    'Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+  source_embedding_failed:
+    'Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no aceptó el contenido.',
   network_error: 'Sin conexión con el servidor. Vuelve a intentarlo.',
   payload_too_large: 'El envío es demasiado grande.',
 };

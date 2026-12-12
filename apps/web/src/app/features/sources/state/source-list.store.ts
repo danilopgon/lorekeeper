@@ -166,8 +166,15 @@ export class SourceListStore {
       before.pendingUpdate !== after.pendingUpdate ||
       before.error !== after.error;
     if (changed) {
-      const detail = after.pendingUpdate ?? after.label;
-      this.announcement.set(`«${next.title}»: ${detail}.`);
+      // An available source can also carry a failed embedding; its reason is announced with any pending update.
+      const embeddingError =
+        after.label === 'Disponible' && next.processing?.state !== 'failed' ? after.error : null;
+      const details = [after.pendingUpdate, embeddingError]
+        .filter((detail): detail is string => !!detail)
+        .map((detail) => detail.replace(/\.$/, ''));
+      this.announcement.set(
+        `«${next.title}»: ${details.length ? details.join('. ') : after.label}.`,
+      );
     }
   }
 }

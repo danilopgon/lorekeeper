@@ -30,6 +30,10 @@ Each block that adds a variable records it here.
 
 Block 03 added the `Ai__*` settings (`05`). Defaults for local development live in `services/api/src/Api/appsettings.json`; the API validates their shape at startup and never contacts the provider until a call needs it, so it starts without Ollama. The API key is never committed.
 
+Workers AI uses the same settings, so production needs no other code path: `Ai__Endpoint=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1`, `Ai__ApiKey=<token>` and `Ai__EmbeddingModel=@cf/baai/bge-m3`. Vectors carry the model name they were made with (`05`, Vector retrieval), so a database embedded with Ollama's `bge-m3` is not read by an API configured with `@cf/baai/bge-m3`.
+
+On the development desktop the Workers AI token is a user secret with id `lorekeeper` (keys `WorkersAi:ApiToken` and `WorkersAi:AccountId`), declared by the API and the integration tests, so Visual Studio's *Manage User Secrets* opens the same file. Only the provider-agreement eval reads it; it is for synthetic fixtures only (`07`) and never printed. Set it with `dotnet user-secrets set "WorkersAi:ApiToken" <token> --id lorekeeper` or by editing `%APPDATA%\Microsoft\UserSecrets\lorekeeper\secrets.json`.
+
 Local AI development needs a native Ollama installation, started outside Aspire. Block 04A adds no new variable; its limits are code-level settings documented in `06`.
 
 ## Deployment shape
@@ -142,7 +146,7 @@ Provisioning schedule. Each item is a planned maintainer touchpoint, requested b
 | Resource | Needed before |
 | --- | --- |
 | Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama 0.40 or newer with `bge-m3` and `qwen3:8b`, GPU, Playwright, `gh` with merge rights | 03 |
-| Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B |
+| Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B, provided 2026-12-11 |
 | Notion internal-integration token and a synthetic test workspace | 04B |
 | Railway, Vercel and Neon resources; a domain managed in Cloudflare; Access application and allowed email | 08 |
 

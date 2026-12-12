@@ -12,10 +12,14 @@ public sealed record SourceDto(
     SourceAvailabilityDto Availability,
     DateTimeOffset? LastPublishedAt,
     SourceProcessingDto? Processing,
+    SourceSemanticIndexDto? SemanticIndex,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
 public sealed record SourceProcessingDto(SourceProcessingStateDto State, string? ErrorCode, int Attempts);
+
+/// <summary>The embedding job of the published version (`06`); it never affects availability or lexical search.</summary>
+public sealed record SourceSemanticIndexDto(SourceSemanticIndexStateDto State, string? ErrorCode, int Attempts);
 
 [JsonConverter(typeof(JsonStringEnumConverter<SourceOriginDto>))]
 public enum SourceOriginDto
@@ -53,5 +57,14 @@ public enum SourceProcessingStateDto
 {
     [JsonStringEnumMemberName("queued")] Queued,
     [JsonStringEnumMemberName("processing")] Processing,
+    [JsonStringEnumMemberName("failed")] Failed
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<SourceSemanticIndexStateDto>))]
+public enum SourceSemanticIndexStateDto
+{
+    [JsonStringEnumMemberName("queued")] Queued,
+    [JsonStringEnumMemberName("processing")] Processing,
+    [JsonStringEnumMemberName("ready")] Ready,
     [JsonStringEnumMemberName("failed")] Failed
 }

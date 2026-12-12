@@ -1,6 +1,8 @@
 using Api.Modules.Sources.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Pgvector;
 using Api.Modules.Sources.Infrastructure.Persistence;
 
 namespace Api.Modules.Sources.Infrastructure.Persistence.Configurations;
@@ -87,6 +89,7 @@ internal sealed class SourceChunkEntityTypeConfiguration : IEntityTypeConfigurat
             table.HasCheckConstraint("ck_source_chunks_lines", "start_line >= 1 AND end_line >= start_line"));
 
         builder.HasKey(chunk => chunk.Id);
+        builder.HasAlternateKey(chunk => new { chunk.Id, chunk.CampaignId });
         builder.HasIndex(chunk => new { chunk.SourceVersionId, chunk.Ordinal }).IsUnique();
 
         builder.Property(chunk => chunk.Id).HasColumnName("id").ValueGeneratedNever();
@@ -114,16 +117,19 @@ internal sealed class SourceIngestionJobEntityTypeConfiguration : IEntityTypeCon
         builder.ToTable("source_ingestion_jobs", table =>
         {
             table.HasCheckConstraint("ck_source_ingestion_jobs_state", $"state IN ({SnakeCaseEnumConverter<IngestionJobState>.SqlList})");
+            table.HasCheckConstraint("ck_source_ingestion_jobs_kind", $"kind IN ({SnakeCaseEnumConverter<IngestionJobKind>.SqlList})");
             table.HasCheckConstraint("ck_source_ingestion_jobs_attempts", "attempts >= 0");
         });
 
         builder.HasKey(job => job.Id);
-        builder.HasIndex(job => job.SourceVersionId).IsUnique();
+        builder.HasIndex(job => new { job.SourceVersionId, job.Kind }).IsUnique();
         builder.HasIndex(job => new { job.State, job.NextAttemptAt });
 
         builder.Property(job => job.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(job => job.CampaignId).HasColumnName("campaign_id");
         builder.Property(job => job.SourceVersionId).HasColumnName("source_version_id");
+        builder.Property(job => job.Kind).HasColumnName("kind").HasColumnType("varchar(16)")
+            .HasConversion(new SnakeCaseEnumConverter<IngestionJobKind>());
         builder.Property(job => job.State).HasColumnName("state").HasColumnType("varchar(16)")
             .HasConversion(new SnakeCaseEnumConverter<IngestionJobState>());
         builder.Property(job => job.Attempts).HasColumnName("attempts");
@@ -138,6 +144,47 @@ internal sealed class SourceIngestionJobEntityTypeConfiguration : IEntityTypeCon
             .HasForeignKey(job => new { job.SourceVersionId, job.CampaignId })
             .HasPrincipalKey(version => new { version.Id, version.CampaignId })
             .HasConstraintName("fk_source_ingestion_jobs_version")
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SourceChunkEmbeddingEntityTypeConfiguration : IEntityTypeConfiguration<SourceChunkEmbedding>
+{
+    /// <summary>`bge-m3` is fixed at 1,024 dimensions (ADR-013); the column type enforces it.</summary>
+    public const int Dimensions = 1024;
+
+    public void Configure(EntityTypeBuilder<SourceChunkEmbedding> builder)
+    {
+        builder.ToTable("source_chunk_embeddings", table =>
+            table.HasCheckConstraint("ck_source_chunk_embeddings_dimensions", $"dimensions = {Dimensions}"));
+
+        builder.HasKey(embedding => embedding.ChunkId);
+        builder.HasIndex(embedding => new { embedding.CampaignId, embedding.Model });
+        builder.HasIndex(embedding => embedding.Vector)
+            .HasDatabaseName("ix_source_chunk_embeddings_vector")
+            .HasMethod("hnsw")
+            .HasOperators("vector_cosine_ops")
+            .HasStorageParameter("m", 16)
+            .HasStorageParameter("ef_construction", 64);
+        builder.Property(embedding => embedding.ChunkId).HasColumnName("chunk_id").ValueGeneratedNever();
+        builder.Property(embedding => embedding.CampaignId).HasColumnName("campaign_id");
+        builder.Property(embedding => embedding.Model).HasColumnName("model").HasColumnType("varchar(128)");
+        builder.Property(embedding => embedding.Dimensions).HasColumnName("dimensions");
+        builder.Property(embedding => embedding.Vector)
+            .HasColumnName("embedding")
+            .HasColumnType($"vector({Dimensions})")
+            .HasConversion(
+                vector => new Vector(vector),
+                stored => stored.ToArray(),
+                new ValueComparer<float[]>(
+                    (left, right) => left!.SequenceEqual(right!),
+                    vector => vector.Aggregate(0, (hash, value) => HashCode.Combine(hash, value)),
+                    vector => vector.ToArray()));
+        builder.HasOne<SourceChunk>()
+            .WithOne()
+            .HasForeignKey<SourceChunkEmbedding>(embedding => new { embedding.ChunkId, embedding.CampaignId })
+            .HasPrincipalKey<SourceChunk>(chunk => new { chunk.Id, chunk.CampaignId })
+            .HasConstraintName("fk_source_chunk_embeddings_chunk")
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

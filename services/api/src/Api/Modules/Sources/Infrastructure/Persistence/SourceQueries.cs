@@ -5,6 +5,7 @@ using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using Microsoft.EntityFrameworkCore;
+using Pgvector;
 
 namespace Api.Modules.Sources.Infrastructure.Persistence;
 
@@ -61,16 +62,55 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                 """)
             .ToListAsync(cancellationToken);
 
-        return rows
-            .Select(row => new SourceSearchResultDto(
-                CanonicalUuid.Format(row.SourceId),
-                row.SourceTitle,
-                CanonicalUuid.Format(row.ChunkId),
-                row.HeadingPath,
-                row.StartLine,
-                row.EndLine,
-                row.Text))
-            .ToList();
+        return rows.Select(ToSearchResult).ToList();
+    }
+
+    private static SourceSearchResultDto ToSearchResult(SearchRow row) => new(
+        CanonicalUuid.Format(row.SourceId),
+        row.SourceTitle,
+        CanonicalUuid.Format(row.ChunkId),
+        row.HeadingPath,
+        row.StartLine,
+        row.EndLine,
+        row.Text);
+
+    /// <summary>Extra nearest rows read so that chunks tied at the last distance, such as copies of one text, are ranked by the tie-breakers.</summary>
+    private const int TieSlack = 32;
+
+    public async Task<IReadOnlyList<SourceSearchResultDto>> SearchSemanticallyAsync(
+        Guid campaignId, string model, ReadOnlyMemory<float> question, int limit, CancellationToken cancellationToken)
+    {
+        var vector = new Vector(question);
+
+        // `nearest` orders by distance alone so the HNSW index can serve it; iterative scans keep filling the limit when
+        // the campaign and published-version filters reject candidates. It reads `TieSlack` extra rows, so chunks tied at
+        // the last distance reach the tie-breakers before the final limit (`05`, Vector retrieval).
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.iterative_scan = strict_order", cancellationToken);
+        var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
+                WITH candidates AS NOT MATERIALIZED (
+                    SELECT c.id AS "ChunkId", s.id AS "SourceId", s.title AS "SourceTitle", c.heading_path AS "HeadingPath",
+                           c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text",
+                           e.embedding <=> {vector} AS distance, s.created_at, c.ordinal
+                    FROM source_chunk_embeddings e
+                    JOIN source_chunks c ON c.id = e.chunk_id AND c.campaign_id = e.campaign_id
+                    JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
+                    WHERE e.campaign_id = {campaignId} AND c.campaign_id = {campaignId} AND s.campaign_id = {campaignId}
+                      AND e.model = {model} AND s.removed_at IS NULL
+                ),
+                nearest AS MATERIALIZED (
+                    SELECT * FROM candidates ORDER BY distance LIMIT {limit + TieSlack}
+                )
+                SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceTitle", chosen."HeadingPath",
+                       chosen."StartLine", chosen."EndLine", chosen."Text"
+                FROM nearest chosen
+                ORDER BY chosen.distance, chosen.created_at DESC, chosen."SourceId", chosen.ordinal
+                LIMIT {limit}
+                """)
+            .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return rows.Select(ToSearchResult).ToList();
     }
 
     public async Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
@@ -119,8 +159,14 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
              where version.SourceId == source.Id
                    && version.CampaignId == source.CampaignId
                    && version.Id != source.PublishedVersionId
+                   && job.Kind == IngestionJobKind.Process
                    && job.State != IngestionJobState.Succeeded
              orderby job.CreatedAt descending
+             select new PendingJobRow(job.State, job.ErrorCode, job.Attempts)).FirstOrDefault(),
+            (from job in dbContext.Jobs
+             where job.SourceVersionId == source.PublishedVersionId
+                   && job.CampaignId == source.CampaignId
+                   && job.Kind == IngestionJobKind.Embed
              select new PendingJobRow(job.State, job.ErrorCode, job.Attempts)).FirstOrDefault(),
             source.CreatedAt,
             source.UpdatedAt);
@@ -137,6 +183,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         bool IsPublished,
         DateTimeOffset? LastPublishedAt,
         PendingJobRow? PendingJob,
+        PendingJobRow? EmbeddingJob,
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt)
     {
@@ -176,6 +223,18 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                     },
                     PendingJob.State == IngestionJobState.Failed ? PendingJob.ErrorCode : null,
                     PendingJob.Attempts),
+            EmbeddingJob is null
+                ? null
+                : new SourceSemanticIndexDto(
+                    EmbeddingJob.State switch
+                    {
+                        IngestionJobState.Queued => SourceSemanticIndexStateDto.Queued,
+                        IngestionJobState.Processing => SourceSemanticIndexStateDto.Processing,
+                        IngestionJobState.Succeeded => SourceSemanticIndexStateDto.Ready,
+                        _ => SourceSemanticIndexStateDto.Failed
+                    },
+                    EmbeddingJob.State == IngestionJobState.Failed ? EmbeddingJob.ErrorCode : null,
+                    EmbeddingJob.Attempts),
             CreatedAt,
             UpdatedAt);
     }

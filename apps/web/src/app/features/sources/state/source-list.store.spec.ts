@@ -75,6 +75,34 @@ describe('SourceListStore', () => {
     expect(store.announcement()).toBe('«Sesión 1» quitada.');
   });
 
+  it('announces a failed embedding of an available source with its reason', async () => {
+    store.start(campaignA);
+    await flushList([source('1', 'Sesión 1')]);
+
+    streams[0].emit('source-changed', {
+      ...source('1', 'Sesión 1'),
+      semanticIndex: { state: 'failed', errorCode: 'source_embedding_failed', attempts: 1 },
+    });
+
+    expect(store.announcement()).toBe(
+      '«Sesión 1»: Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no aceptó el contenido.',
+    );
+  });
+
+  it('announces a failed embedding together with a queued update', async () => {
+    store.start(campaignA);
+    await flushList([source('1', 'Sesión 1')]);
+
+    streams[0].emit('source-changed', {
+      ...source('1', 'Sesión 1', 'queued', 'available'),
+      semanticIndex: { state: 'failed', errorCode: 'source_embedding_unavailable', attempts: 3 },
+    });
+
+    expect(store.announcement()).toBe(
+      '«Sesión 1»: Actualización en cola. Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+    );
+  });
+
   it('ignores events of another campaign and malformed events', async () => {
     store.start(campaignA);
     await flushList([source('1', 'Sesión 1')]);
@@ -251,6 +279,7 @@ function source(
     availability,
     lastPublishedAt: availability === 'available' ? '2026-12-10T10:00:00Z' : null,
     processing: state ? { state, errorCode: null, attempts: 0 } : null,
+    semanticIndex: null,
     createdAt: `2026-12-10T09:00:0${id}Z`,
     updatedAt: '2026-12-10T09:00:00Z',
   };

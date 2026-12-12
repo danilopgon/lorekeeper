@@ -54,6 +54,47 @@ describe('describeSourceStatus', () => {
       canRetry: true,
     });
   });
+
+  it('keeps a source with a failed embedding available and offers Reintentar', () => {
+    const embedded = {
+      ...source(null, 'available'),
+      semanticIndex: {
+        state: 'failed' as const,
+        errorCode: 'source_embedding_unavailable',
+        attempts: 3,
+      },
+    };
+    expect(describeSourceStatus(embedded)).toMatchObject({
+      label: 'Disponible',
+      pendingUpdate: null,
+      error:
+        'Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+      canRetry: true,
+      canUpdate: true,
+    });
+  });
+
+  it('says nothing while the embedding is pending or ready', () => {
+    for (const state of ['queued', 'processing', 'ready'] as const) {
+      const embedded = {
+        ...source(null, 'available'),
+        semanticIndex: { state, errorCode: null, attempts: 1 },
+      };
+      expect(describeSourceStatus(embedded)).toMatchObject({ error: null, canRetry: false });
+    }
+  });
+
+  it('reports a failed update before a failed embedding', () => {
+    const both = {
+      ...source({ state: 'failed', errorCode: 'source_processing_failed' }, 'available'),
+      semanticIndex: {
+        state: 'failed' as const,
+        errorCode: 'source_embedding_failed',
+        attempts: 1,
+      },
+    };
+    expect(describeSourceStatus(both).error).toBe('No se pudo procesar el contenido.');
+  });
 });
 
 function source(
@@ -72,6 +113,7 @@ function source(
     processing: processing
       ? { state: processing.state, errorCode: processing.errorCode ?? null, attempts: 0 }
       : null,
+    semanticIndex: null,
     createdAt: '2026-12-10T09:00:00Z',
     updatedAt: '2026-12-10T09:00:00Z',
   };

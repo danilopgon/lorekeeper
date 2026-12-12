@@ -110,6 +110,7 @@ public sealed class SourceHandlerTests
         outcome.Should().Be(ProcessSourceVersionOutcome.Published);
         work.Source.PublishedVersionId.Should().Be(work.Version.Id);
         work.Job.State.Should().Be(IngestionJobState.Succeeded);
+        await _repository.Received(1).QueueEmbeddingAsync(work.Version, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
         _repository.Received(1).ReplaceChunks(work, Arg.Is<IEnumerable<SourceChunk>>(chunks =>
             chunks.Single().Text == "Uno\n\nDos" && chunks.Single().SourceVersionId == work.Version.Id));
         _events.Received(1).Changed(new SourceKey(CampaignId, work.Source.Id));
@@ -199,7 +200,7 @@ public sealed class SourceHandlerTests
     private async Task<ProcessSourceVersionOutcome> Process(SourceIngestionJob job, int claimedAttempt = 1, DateTimeOffset? claimedLease = null) =>
         (await new ProcessSourceVersionHandler(_repository, _events, _time)
             .Handle(
-                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, Guid.NewGuid(), job.SourceVersionId, claimedAttempt, claimedLease ?? Lease)),
+                new ProcessSourceVersionCommand(new ClaimedIngestionJob(job.Id, job.CampaignId, Guid.NewGuid(), job.SourceVersionId, claimedAttempt, claimedLease ?? Lease, IngestionJobKind.Process)),
                 CancellationToken.None))
         .Value;
 
@@ -232,6 +233,7 @@ public sealed class SourceHandlerTests
         SourceAvailabilityDto.Unavailable,
         null,
         new SourceProcessingDto(SourceProcessingStateDto.Queued, null, 0),
+        null,
         _time.GetUtcNow(),
         _time.GetUtcNow());
 }

@@ -1,5 +1,7 @@
 using System.Net.Sockets;
+using Api.Common.Ai;
 using Api.Modules.Sources.Application;
+using Api.Modules.Sources.Application.EmbedSourceVersion;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
 using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
@@ -28,13 +30,14 @@ public sealed class SourceIngestionRunner(
     TimeProvider timeProvider,
     ILogger<SourceIngestionRunner> logger)
 {
-    public async Task<bool> RunNextAsync(CancellationToken cancellationToken)
+    /// <summary>Runs the next due job of one lane; each lane has its own worker, so embeddings never delay processing.</summary>
+    public async Task<bool> RunNextAsync(IngestionJobKind lane, CancellationToken cancellationToken)
     {
         IngestionClaim claim;
         await using (var claimScope = scopeFactory.CreateAsyncScope())
         {
             var queue = claimScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
-            claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, cancellationToken);
+            claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, lane, cancellationToken);
         }
 
         foreach (var exhausted in claim.Exhausted)
@@ -51,41 +54,65 @@ public sealed class SourceIngestionRunner(
         var source = new SourceKey(job.CampaignId, job.SourceId);
         events.Changed(source);
 
-        using var activity = IngestionTelemetry.StartJob(job.JobId, job.CampaignId, job.SourceId, job.Attempts);
+        using var activity = IngestionTelemetry.StartJob(job.JobId, job.CampaignId, job.SourceId, job.Attempts, job.Kind);
         var started = timeProvider.GetTimestamp();
         try
         {
             await using var processScope = scopeFactory.CreateAsyncScope();
             var sender = processScope.ServiceProvider.GetRequiredService<ISender>();
-            var outcome = (await sender.Send(new ProcessSourceVersionCommand(job), cancellationToken)).Value;
-            IngestionTelemetry.Finished(activity, outcome, timeProvider.GetElapsedTime(started));
-            logger.LogInformation("Ingestion job {JobId} finished as {Outcome} after {Attempts} attempt(s).", job.JobId, outcome, job.Attempts);
+            var result = job.Kind == IngestionJobKind.Embed
+                ? await sender.Send(new EmbedSourceVersionCommand(job), cancellationToken)
+                : await sender.Send(new ProcessSourceVersionCommand(job), cancellationToken);
+            if (result.IsSuccess)
+            {
+                IngestionTelemetry.Finished(activity, result.Value, timeProvider.GetElapsedTime(started));
+                logger.LogInformation("Ingestion job {JobId} finished as {Outcome} after {Attempts} attempt(s).", job.JobId, result.Value, job.Attempts);
+            }
+            else
+            {
+                // Only the provider's error code is known here; its message never reaches logs or spans (`07`).
+                var outcome = result.Error!.Code == AiErrors.Unavailable.Code
+                    ? options.Value.RetryPolicy.AfterTransientFailure(job.Attempts, timeProvider.GetUtcNow(), job.Kind)
+                    : IngestionRetryPolicy.AfterUnexpectedFailure(job.Kind);
+                await RecordFailureAsync(job, source, outcome, result.Error.Code, activity, started, cancellationToken);
+            }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             var outcome = IsTransient(exception)
-                ? options.Value.RetryPolicy.AfterTransientFailure(job.Attempts, timeProvider.GetUtcNow())
-                : IngestionRetryPolicy.AfterUnexpectedFailure();
-            IngestionTelemetry.Failed(
-                activity, exception, outcome.State != IngestionJobState.Failed, outcome.ErrorCode, timeProvider.GetElapsedTime(started));
-
-            logger.LogWarning(
-                "Ingestion job {JobId} failed on attempt {Attempts} with {ExceptionType}; next state {State} {ErrorCode}.",
-                job.JobId,
-                job.Attempts,
-                exception.GetType().Name,
-                outcome.State,
-                outcome.ErrorCode);
-
-            await using var failureScope = scopeFactory.CreateAsyncScope();
-            var queue = failureScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
-            if (await queue.RecordFailureAsync(job, outcome, timeProvider.GetUtcNow(), cancellationToken))
-            {
-                events.Changed(source);
-            }
+                ? options.Value.RetryPolicy.AfterTransientFailure(job.Attempts, timeProvider.GetUtcNow(), job.Kind)
+                : IngestionRetryPolicy.AfterUnexpectedFailure(job.Kind);
+            await RecordFailureAsync(job, source, outcome, exception.GetType().FullName!, activity, started, cancellationToken);
         }
 
         return true;
+    }
+
+    private async Task RecordFailureAsync(
+        ClaimedIngestionJob job,
+        SourceKey source,
+        IngestionFailureOutcome outcome,
+        string errorType,
+        System.Diagnostics.Activity? activity,
+        long started,
+        CancellationToken cancellationToken)
+    {
+        IngestionTelemetry.Failed(activity, errorType, outcome.State != IngestionJobState.Failed, outcome.ErrorCode, timeProvider.GetElapsedTime(started));
+        logger.LogWarning(
+            "Ingestion job {JobId} ({Kind}) failed on attempt {Attempts} with {ErrorType}; next state {State} {ErrorCode}.",
+            job.JobId,
+            job.Kind,
+            job.Attempts,
+            errorType,
+            outcome.State,
+            outcome.ErrorCode);
+
+        await using var failureScope = scopeFactory.CreateAsyncScope();
+        var queue = failureScope.ServiceProvider.GetRequiredService<IngestionJobQueue>();
+        if (await queue.RecordFailureAsync(job, outcome, timeProvider.GetUtcNow(), cancellationToken))
+        {
+            events.Changed(source);
+        }
     }
 
     public static bool IsTransient(Exception exception) => exception switch

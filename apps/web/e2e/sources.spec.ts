@@ -18,8 +18,9 @@ test('pastes a note, follows it until available, edits it and removes it', async
   const row = page.getByRole('article', { name: 'Sesión 1' });
   await expect(row).toBeVisible();
   await expect(row.getByText('Disponible', { exact: true })).toBeVisible({ timeout: 15_000 });
+  // E2E has no AI provider, so the embedding failure can be announced right after Disponible.
   await expect(page.getByRole('status').filter({ hasText: '«Sesión 1»' })).toHaveText(
-    '«Sesión 1»: Disponible.',
+    /^«Sesión 1»: (Disponible|Se puede buscar por texto, pero el Chat aún no podrá usarla: .+)\.$/,
   );
   await expectAccessibleState(page, testInfo, 'available source');
 
@@ -35,6 +36,35 @@ test('pastes a note, follows it until available, edits it and removes it', async
   await expectAccessibleState(page, testInfo, 'remove confirmation');
   await renamed.getByRole('button', { name: 'Quitar' }).click();
   await expect(page.getByText('Esta campaña aún no tiene fuentes.')).toBeVisible();
+});
+
+test('keeps a source available when its embedding fails and offers to retry it', async ({
+  page,
+}, testInfo) => {
+  await openNewCampaignSources(page, `Embedding ${crypto.randomUUID()}`);
+  await page.getByText('Pegar texto').click();
+  await page.getByLabel('Título').fill('Sesión 2');
+  await page.getByLabel('Texto', { exact: true }).fill('Mirela atiende la barra de El Ancla.');
+  await page.getByRole('button', { name: 'Añadir texto' }).click();
+
+  const row = page.getByRole('article', { name: 'Sesión 2' });
+  const failure = row.getByText(
+    'Se puede buscar por texto, pero el Chat aún no podrá usarla: el servicio de IA no está disponible.',
+  );
+  await expect(failure).toBeVisible({ timeout: 20_000 });
+  await expect(row.getByText('Disponible', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '«Sesión 2»' })).toContainText(
+    'el servicio de IA no está disponible',
+  );
+  await expectAccessibleState(page, testInfo, 'failed embedding');
+
+  await page.getByLabel('Buscar en las notas').fill('Mirela');
+  await expect(page.getByText('1 fragmento encontrado.')).toBeAttached();
+  await page.getByLabel('Buscar en las notas').fill('');
+
+  await row.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(failure).toBeHidden();
+  await expect(failure).toBeVisible({ timeout: 20_000 });
 });
 
 test('rejects a paste without a title next to the field', async ({ page }, testInfo) => {

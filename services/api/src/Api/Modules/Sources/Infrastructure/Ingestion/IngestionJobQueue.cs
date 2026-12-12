@@ -8,10 +8,12 @@ namespace Api.Modules.Sources.Infrastructure.Ingestion;
 
 public sealed class IngestionJobQueue(SourcesDbContext dbContext)
 {
-    /// <summary>Fails jobs whose last attempt crashed, then claims the next due job.</summary>
-    public async Task<IngestionClaim> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken)
+    /// <summary>Fails jobs whose last attempt crashed, then claims the next due job of one lane.</summary>
+    public async Task<IngestionClaim> ClaimNextAsync(
+        DateTimeOffset now, TimeSpan lease, int maxAttempts, IngestionJobKind lane, CancellationToken cancellationToken)
     {
-        var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, cancellationToken);
+        var kind = SnakeCaseEnumConverter<IngestionJobKind>.Name(lane);
+        var exhausted = await FailExhaustedExpiredLeasesAsync(now, maxAttempts, kind, cancellationToken);
 
         var claimed = await dbContext.Database.SqlQuery<ClaimedRow>(
             $"""
@@ -23,34 +25,39 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             WHERE id = (
                 SELECT id
                 FROM source_ingestion_jobs
-                WHERE (state = 'queued' AND next_attempt_at <= {now})
-                   OR (state = 'processing' AND lease_expires_at < {now})
+                WHERE kind = {kind}
+                  AND ((state = 'queued' AND next_attempt_at <= {now})
+                    OR (state = 'processing' AND lease_expires_at < {now}))
                 ORDER BY next_attempt_at
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
             RETURNING id AS "JobId", campaign_id AS "CampaignId", source_version_id AS "SourceVersionId", attempts AS "Attempts",
-                lease_expires_at AS "LeaseExpiresAt",
+                lease_expires_at AS "LeaseExpiresAt", kind AS "Kind",
                 (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken);
 
         var job = claimed.Count == 0
             ? null
             : new ClaimedIngestionJob(claimed[0].JobId, claimed[0].CampaignId, claimed[0].SourceId, claimed[0].SourceVersionId, claimed[0].Attempts,
-                claimed[0].LeaseExpiresAt);
+                claimed[0].LeaseExpiresAt, SnakeCaseEnumConverter<IngestionJobKind>.Parse(claimed[0].Kind));
 
         return new IngestionClaim(job, exhausted);
     }
 
-    /// <summary>A worker that crashed on its last attempt leaves the job processing; reclaiming it would exceed the retry limit.</summary>
-    private async Task<IReadOnlyList<SourceKey>> FailExhaustedExpiredLeasesAsync(DateTimeOffset now, int maxAttempts, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// A worker that crashed on its last attempt leaves the job processing; reclaiming it would exceed the retry limit.
+    /// Each lane fails only its own kind, between its own jobs, so it never fails a job the other lane is still running.
+    /// </summary>
+    private async Task<IReadOnlyList<SourceKey>> FailExhaustedExpiredLeasesAsync(
+        DateTimeOffset now, int maxAttempts, string kind, CancellationToken cancellationToken) =>
         (await dbContext.Database.SqlQuery<SourceKeyRow>(
             $"""
             UPDATE source_ingestion_jobs
             SET state = 'failed',
                 lease_expires_at = NULL,
-                error_code = {SourceIngestionJob.UnavailableCode},
+                error_code = CASE kind WHEN 'embed' THEN {SourceIngestionJob.EmbeddingUnavailableCode} ELSE {SourceIngestionJob.UnavailableCode} END,
                 updated_at = {now}
-            WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
+            WHERE kind = {kind} AND state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
             RETURNING campaign_id AS "CampaignId",
                 (SELECT source_id FROM source_versions WHERE source_versions.id = source_ingestion_jobs.source_version_id) AS "SourceId"
             """).ToListAsync(cancellationToken))
@@ -76,7 +83,7 @@ public sealed class IngestionJobQueue(SourcesDbContext dbContext)
             cancellationToken) > 0;
     }
 
-    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt, Guid SourceId);
+    private sealed record ClaimedRow(Guid JobId, Guid CampaignId, Guid SourceVersionId, int Attempts, DateTimeOffset LeaseExpiresAt, string Kind, Guid SourceId);
 
     private sealed record SourceKeyRow(Guid CampaignId, Guid SourceId);
 }

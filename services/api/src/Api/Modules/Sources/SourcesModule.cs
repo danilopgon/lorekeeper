@@ -27,6 +27,7 @@ public static class SourcesModule
             var connectionString = configuration.GetConnectionString("Campaigns")
                 ?? throw new InvalidOperationException("Connection string 'Campaigns' is not configured.");
             options.UseNpgsql(connectionString, npgsql => npgsql
+                .UseVector()
                 .MigrationsHistoryTable(SourcesDbContext.MigrationsHistoryTable)
                 .TraceOnlyWithinOperations());
         });

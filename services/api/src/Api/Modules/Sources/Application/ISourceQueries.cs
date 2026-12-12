@@ -16,6 +16,13 @@ public interface ISourceQueries
     /// <summary>Chunks of the published versions of the campaign's non-removed sources that match the words, most relevant first.</summary>
     Task<IReadOnlyList<SourceSearchResultDto>> SearchAsync(Guid campaignId, string query, int limit, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Chunks of the published versions of the campaign's non-removed sources nearest to the question's embedding, among
+    /// embeddings of the given model only (`05`, Vector retrieval).
+    /// </summary>
+    Task<IReadOnlyList<SourceSearchResultDto>> SearchSemanticallyAsync(
+        Guid campaignId, string model, ReadOnlyMemory<float> question, int limit, CancellationToken cancellationToken);
+
     /// <summary>The published text and chunk locators of a non-removed source, or null when nothing is published.</summary>
     Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }

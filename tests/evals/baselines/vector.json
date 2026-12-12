@@ -1,0 +1,105 @@
+{
+  "k": 10,
+  "recallAtK": 1,
+  "mrr": 0.875,
+  "cases": [
+    {
+      "id": "case-001",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-01.md",
+        "sesion-03.md",
+        "personajes.md",
+        "notas-de-mesa.txt",
+        "preparacion-arco-2.md",
+        "sesion-02.md"
+      ]
+    },
+    {
+      "id": "case-002",
+      "recallAtK": 1,
+      "reciprocalRank": 0.5,
+      "ranked": [
+        "personajes.md",
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "sesion-01.md",
+        "sesion-03.md"
+      ]
+    },
+    {
+      "id": "case-003",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-01.md",
+        "personajes.md",
+        "notas-de-mesa.txt",
+        "preparacion-arco-2.md",
+        "sesion-03.md",
+        "sesion-02.md"
+      ]
+    },
+    {
+      "id": "case-004",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "preparacion-arco-2.md",
+        "notas-de-mesa.txt",
+        "sesion-03.md",
+        "personajes.md",
+        "sesion-01.md",
+        "sesion-02.md"
+      ]
+    },
+    {
+      "id": "case-005",
+      "recallAtK": 1,
+      "reciprocalRank": 0.5,
+      "ranked": [
+        "personajes.md",
+        "sesion-02.md",
+        "preparacion-arco-2.md",
+        "sesion-01.md",
+        "notas-de-mesa.txt",
+        "sesion-03.md"
+      ]
+    },
+    {
+      "id": "case-006",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-03.md",
+        "preparacion-arco-2.md",
+        "sesion-02.md",
+        "personajes.md",
+        "sesion-01.md",
+        "notas-de-mesa.txt"
+      ]
+    },
+    {
+      "id": "case-007",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-01.md"
+      ]
+    },
+    {
+      "id": "case-008",
+      "recallAtK": 1,
+      "reciprocalRank": 1,
+      "ranked": [
+        "sesion-02.md",
+        "sesion-03.md",
+        "personajes.md",
+        "preparacion-arco-2.md",
+        "sesion-01.md",
+        "notas-de-mesa.txt"
+      ]
+    }
+  ]
+}
