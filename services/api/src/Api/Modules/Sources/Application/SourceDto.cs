@@ -9,6 +9,7 @@ public sealed record SourceDto(
     SourceOriginDto Origin,
     SourceCategoryDto? Category,
     KnowledgeStatusDto KnowledgeStatus,
+    int? SessionNumber,
     SourceAvailabilityDto Availability,
     DateTimeOffset? LastPublishedAt,
     SourceProcessingDto? Processing,
@@ -42,7 +43,8 @@ public enum KnowledgeStatusDto
 {
     [JsonStringEnumMemberName("unknown")] Unknown,
     [JsonStringEnumMemberName("preparation")] Preparation,
-    [JsonStringEnumMemberName("occurred")] Occurred
+    [JsonStringEnumMemberName("occurred")] Occurred,
+    [JsonStringEnumMemberName("canon")] Canon
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<SourceAvailabilityDto>))]

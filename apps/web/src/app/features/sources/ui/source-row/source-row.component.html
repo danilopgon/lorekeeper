@@ -11,6 +11,9 @@
   <p class="text-ink-secondary">
     {{ originLabel(source().origin) }} · {{ categoryLabel(source().category) }} ·
     {{ knowledgeStatusLabel(source().knowledgeStatus) }}
+    @if (sessionLabel(source().sessionNumber); as session) {
+      · {{ session }}
+    }
     @if (source().lastPublishedAt; as published) {
       · Actualizada
       <time class="font-mono text-sm text-pimenton-deep" [attr.datetime]="published">{{
@@ -57,7 +60,7 @@
             </p>
           }
         </div>
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid gap-4 sm:grid-cols-3">
           <div>
             <label [for]="'edit-category-' + source().id" class="mb-2 block">Categoría</label>
             <select
@@ -86,6 +89,36 @@
                 <option [value]="option.value">{{ option.label }}</option>
               }
             </select>
+          </div>
+          <div>
+            <label [for]="'edit-session-' + source().id" class="mb-2 block">Sesión</label>
+            <input
+              type="number"
+              name="sessionNumber"
+              min="0"
+              max="9999"
+              step="1"
+              inputmode="numeric"
+              class="field-input w-full font-mono"
+              [id]="'edit-session-' + source().id"
+              [(ngModel)]="editSessionNumber"
+              [attr.aria-invalid]="sessionError() ? 'true' : null"
+              [attr.aria-describedby]="
+                (sessionError() ? 'edit-session-error-' : 'edit-session-hint-') + source().id
+              "
+            />
+            @if (sessionError(); as message) {
+              <p
+                [id]="'edit-session-error-' + source().id"
+                class="mt-2 font-semibold text-pimenton-deep"
+              >
+                {{ message }}
+              </p>
+            } @else {
+              <p [id]="'edit-session-hint-' + source().id" class="mt-2 text-ink-secondary">
+                Vacío si no tiene sesión.
+              </p>
+            }
           </div>
         </div>
         <div class="flex gap-6">

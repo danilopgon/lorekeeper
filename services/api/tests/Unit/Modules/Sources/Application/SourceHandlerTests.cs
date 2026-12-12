@@ -36,7 +36,7 @@ public sealed class SourceHandlerTests
         _queries.GetAsync(CampaignId, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(dto);
 
         var result = await PasteHandler().Handle(
-            new PasteSourceCommand(CampaignId.ToString("D"), " Ideas ", "Texto", "preparation", "preparation"),
+            new PasteSourceCommand(CampaignId.ToString("D"), " Ideas ", "Texto", "preparation", "preparation", null),
             CancellationToken.None);
 
         result.Value.Should().Be(dto);
@@ -53,7 +53,7 @@ public sealed class SourceHandlerTests
     public async Task PasteReportsEveryInvalidFieldWithoutSaving()
     {
         var result = await PasteHandler().Handle(
-            new PasteSourceCommand(CampaignId.ToString("D"), " ", "", "rumours", "canon"),
+            new PasteSourceCommand(CampaignId.ToString("D"), " ", "", "rumours", "rumoured", null),
             CancellationToken.None);
 
         result.Error!.Kind.Should().Be(ErrorKind.Validation);
@@ -71,7 +71,7 @@ public sealed class SourceHandlerTests
     [InlineData("11111111-1111-1111-1111-111111111111", "campaign_not_found")]
     public async Task PasteRequiresAnExistingCampaign(string campaignId, string expected)
     {
-        var result = await PasteHandler().Handle(new PasteSourceCommand(campaignId, "Ideas", "Texto", null, null), CancellationToken.None);
+        var result = await PasteHandler().Handle(new PasteSourceCommand(campaignId, "Ideas", "Texto", null, null, null), CancellationToken.None);
 
         result.Error!.Code.Should().Be(expected);
         _repository.ReceivedCalls().Should().BeEmpty();
@@ -214,7 +214,7 @@ public sealed class SourceHandlerTests
 
     private SourceProcessingWork WorkFor(string text)
     {
-        var source = Source.Create(CampaignId, SourceMetadata.Parse("Notas", null, null).Value, SourceOrigin.Paste, _time.GetUtcNow());
+        var source = Source.Create(CampaignId, SourceMetadata.Parse("Notas", null, null, null, null).Value, SourceOrigin.Paste, _time.GetUtcNow());
         var version = SourceVersion.Create(source, SourceText.Create(text).Value, null, _time.GetUtcNow());
         var job = SourceIngestionJob.Create(version, _time.GetUtcNow());
         MarkClaimed(job, attempts: 1);
@@ -230,6 +230,7 @@ public sealed class SourceHandlerTests
         SourceOriginDto.Paste,
         null,
         KnowledgeStatusDto.Unknown,
+        null,
         SourceAvailabilityDto.Unavailable,
         null,
         new SourceProcessingDto(SourceProcessingStateDto.Queued, null, 0),

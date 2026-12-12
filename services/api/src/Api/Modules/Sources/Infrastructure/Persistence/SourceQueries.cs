@@ -152,6 +152,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             source.Origin,
             source.Category,
             source.KnowledgeStatus,
+            source.SessionNumber,
             source.PublishedVersionId != null,
             source.LastPublishedAt,
             (from job in dbContext.Jobs
@@ -180,6 +181,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         SourceOrigin Origin,
         SourceCategory? Category,
         KnowledgeStatus KnowledgeStatus,
+        int? SessionNumber,
         bool IsPublished,
         DateTimeOffset? LastPublishedAt,
         PendingJobRow? PendingJob,
@@ -208,8 +210,10 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             {
                 KnowledgeStatus.Preparation => KnowledgeStatusDto.Preparation,
                 KnowledgeStatus.Occurred => KnowledgeStatusDto.Occurred,
+                KnowledgeStatus.Canon => KnowledgeStatusDto.Canon,
                 _ => KnowledgeStatusDto.Unknown
             },
+            SessionNumber,
             IsPublished ? SourceAvailabilityDto.Available : SourceAvailabilityDto.Unavailable,
             LastPublishedAt,
             PendingJob is null

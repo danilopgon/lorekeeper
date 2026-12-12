@@ -225,6 +225,33 @@ public sealed class SourceLifecycleEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnEditMarksCanonAndSetsOrClearsTheSessionNumber()
+    {
+        var sourceId = await PublishedPasteAsync("Texto.");
+
+        using var marked = await PatchAsync(sourceId, """{ "knowledgeStatus": "canon", "sessionNumber": 9999 }""");
+        var edited = await ReadAsync(marked);
+        edited["knowledgeStatus"]!.GetValue<string>().Should().Be("canon");
+        edited["sessionNumber"]!.GetValue<int>().Should().Be(9999);
+
+        using var cleared = await PatchAsync(sourceId, """{ "sessionNumber": null }""");
+        (await ReadAsync(cleared))["sessionNumber"].Should().BeNull();
+        (await GetAsync(sourceId))["knowledgeStatus"]!.GetValue<string>().Should().Be("canon");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10000)]
+    public async Task AnEditRejectsASessionNumberOutOfRange(int sessionNumber)
+    {
+        var sourceId = await PublishedPasteAsync("Texto.");
+
+        using var response = await PatchAsync(sourceId, $$"""{ "sessionNumber": {{sessionNumber}} }""");
+
+        await ShouldBeProblemAsync(response, HttpStatusCode.BadRequest, "source_session_number_invalid");
+    }
+
+    [Fact]
     public async Task AnEmptyEditChangesNothing()
     {
         var sourceId = await PublishedPasteAsync("Texto.");

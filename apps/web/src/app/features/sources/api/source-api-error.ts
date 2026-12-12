@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { zProblemDetails } from '../../../shared/api/generated/sources/zod.gen';
 
 /** Request fields a source error can be attached to. */
-export type SourceField = 'title' | 'text' | 'category' | 'knowledgeStatus' | 'content';
+export type SourceField =
+  'title' | 'text' | 'category' | 'knowledgeStatus' | 'sessionNumber' | 'content';
 
 /** Typed UI-facing error produced by the Sources API layer. */
 export type SourceApiError =
@@ -18,6 +19,7 @@ const fieldByCode: Readonly<Record<string, SourceField>> = {
   source_title_invalid: 'title',
   source_category_invalid: 'category',
   source_knowledge_status_invalid: 'knowledgeStatus',
+  source_session_number_invalid: 'sessionNumber',
   source_empty: 'content',
   source_too_large: 'content',
   source_encoding_invalid: 'content',
@@ -30,6 +32,7 @@ const messages: Readonly<Record<string, string>> = {
   source_title_invalid: 'Escribe un título de entre 1 y 120 caracteres.',
   source_category_invalid: 'Elige una categoría de la lista.',
   source_knowledge_status_invalid: 'Elige un estado de conocimiento de la lista.',
+  source_session_number_invalid: 'La sesión debe ser un número entero entre 0 y 9999.',
   source_empty: 'El contenido está vacío.',
   source_too_large: 'El contenido supera 1 MiB.',
   source_encoding_invalid: 'El archivo no es texto UTF-8 válido.',

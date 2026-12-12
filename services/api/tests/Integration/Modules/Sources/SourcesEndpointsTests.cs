@@ -33,6 +33,7 @@ public sealed class SourcesEndpointsTests : IAsyncLifetime
         accepted["origin"]!.GetValue<string>().Should().Be("paste");
         accepted["category"]!.GetValue<string>().Should().Be("preparation");
         accepted["knowledgeStatus"]!.GetValue<string>().Should().Be("preparation");
+        accepted["sessionNumber"]!.GetValue<int>().Should().Be(4, "an absent session number is proposed from the title");
 
         var sourceId = accepted["id"]!.GetValue<string>();
         var available = await _api.WaitForSourceAsync(campaignId, sourceId, source => source["availability"]!.GetValue<string>() == "available");
@@ -92,13 +93,28 @@ public sealed class SourcesEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APasteKeepsAGivenSessionNumberAndCanonStatus()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+
+        using var response = await _api.Client.PostAsJsonAsync(
+            $"/api/campaigns/{campaignId}/sources/pastes",
+            new { title = "Sesión 4", text = "Mirela vive.", knowledgeStatus = "canon", sessionNumber = 6 });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var accepted = (await response.Content.ReadFromJsonAsync<JsonObject>())!;
+        accepted["knowledgeStatus"]!.GetValue<string>().Should().Be("canon");
+        accepted["sessionNumber"]!.GetValue<int>().Should().Be(6);
+    }
+
+    [Fact]
     public async Task InvalidPastesAreRejectedWithFieldErrorsAndNothingIsStored()
     {
         var campaignId = await _api.CreateCampaignAsync("Ash Crown");
 
         using var response = await _api.Client.PostAsJsonAsync(
             $"/api/campaigns/{campaignId}/sources/pastes",
-            new { title = " ", text = new string('a', 1_048_577), category = "rumours" });
+            new { title = " ", text = new string('a', 1_048_577), category = "rumours", sessionNumber = 10000 });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var problem = (await response.Content.ReadFromJsonAsync<JsonObject>())!;
@@ -106,6 +122,7 @@ public sealed class SourcesEndpointsTests : IAsyncLifetime
         problem["errors"]!["title"]![0]!.GetValue<string>().Should().Be("source_title_invalid");
         problem["errors"]!["text"]![0]!.GetValue<string>().Should().Be("source_too_large");
         problem["errors"]!["category"]![0]!.GetValue<string>().Should().Be("source_category_invalid");
+        problem["errors"]!["sessionNumber"]![0]!.GetValue<string>().Should().Be("source_session_number_invalid");
         (await _api.ListAsync(campaignId)).Should().BeEmpty();
     }
 

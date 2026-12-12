@@ -116,7 +116,7 @@ public sealed class EmbedSourceVersionHandlerTests
 
     private PublishedVersion PublishedTarget(int chunkCount)
     {
-        var source = Source.Create(CampaignId, SourceMetadata.Parse("Notas", null, null).Value, SourceOrigin.Paste, _time.GetUtcNow());
+        var source = Source.Create(CampaignId, SourceMetadata.Parse("Notas", null, null, null, null).Value, SourceOrigin.Paste, _time.GetUtcNow());
         var version = SourceVersion.Create(source, SourceText.Create("Texto").Value, null, _time.GetUtcNow());
         source.Publish(version, _time.GetUtcNow());
         var job = SourceIngestionJob.CreateEmbedding(version, _time.GetUtcNow());

@@ -30,7 +30,7 @@ public sealed class SourceLifecycleHandlerTests
         _campaigns.GetByIdAsync(CampaignId, Arg.Any<CancellationToken>())
             .Returns(new CampaignDto(CampaignId.ToString("D"), "Ash Crown", _time.GetUtcNow(), _time.GetUtcNow()));
         _repository.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(SourceSaveOutcome.Saved);
-        _source = Source.Create(CampaignId, SourceMetadata.Parse("Sesión 3", "session_notes", "occurred").Value, SourceOrigin.Paste, _time.GetUtcNow());
+        _source = Source.Create(CampaignId, SourceMetadata.Parse("Sesión 3", "session_notes", "occurred", null, null).Value, SourceOrigin.Paste, _time.GetUtcNow());
         _queries.GetAsync(CampaignId, _source.Id, Arg.Any<CancellationToken>()).Returns(Dto());
         _time.Advance(TimeSpan.FromMinutes(5));
     }
@@ -45,7 +45,7 @@ public sealed class SourceLifecycleHandlerTests
         var errors = new[]
         {
             (await UpdateHandler().Handle(new UpdateSourceContentCommand(campaignId, sourceId, [], ["Texto"]), CancellationToken.None)).Error!,
-            (await EditHandler().Handle(new EditSourceCommand(campaignId, sourceId, null, null, null), CancellationToken.None)).Error!,
+            (await EditHandler().Handle(new EditSourceCommand(campaignId, sourceId, null, null, null, null), CancellationToken.None)).Error!,
             (await RetryHandler().Handle(new RetrySourceCommand(campaignId, sourceId), CancellationToken.None)).Error!,
             (await RemoveHandler().Handle(new RemoveSourceCommand(campaignId, sourceId), CancellationToken.None)).Error!
         };
@@ -195,13 +195,29 @@ public sealed class SourceLifecycleHandlerTests
     {
         Lock();
 
-        await EditHandler().Handle(Edit(title: new FieldEdit(" Sesión 4 "), category: new FieldEdit(null)), CancellationToken.None);
+        await EditHandler().Handle(Edit(title: new FieldEdit<string?>(" Sesión 4 "), category: new FieldEdit<string?>(null)), CancellationToken.None);
 
         _source.Title.Value.Should().Be("Sesión 4");
         _source.Category.Should().BeNull();
         _source.KnowledgeStatus.Should().Be(KnowledgeStatus.Occurred);
+        _source.SessionNumber.Should().Be(3, "renaming a source never re-proposes its session number");
         await _repository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _events.Received(1).Changed(Key);
+    }
+
+    [Fact]
+    public async Task AnEditSetsAndClearsTheSessionNumberAndCanMarkCanon()
+    {
+        Lock();
+
+        await EditHandler().Handle(Edit(knowledgeStatus: new FieldEdit<string?>("canon"), sessionNumber: new FieldEdit<int?>(8)), CancellationToken.None);
+        _source.KnowledgeStatus.Should().Be(KnowledgeStatus.Canon);
+        _source.SessionNumber.Should().Be(8);
+
+        Lock();
+        await EditHandler().Handle(Edit(sessionNumber: new FieldEdit<int?>(null)), CancellationToken.None);
+        _source.SessionNumber.Should().BeNull();
+        await _repository.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -211,7 +227,7 @@ public sealed class SourceLifecycleHandlerTests
         var before = _source.UpdatedAt;
 
         var empty = await EditHandler().Handle(Edit(), CancellationToken.None);
-        var same = await EditHandler().Handle(Edit(title: new FieldEdit("Sesión 3"), knowledgeStatus: new FieldEdit("occurred")), CancellationToken.None);
+        var same = await EditHandler().Handle(Edit(title: new FieldEdit<string?>("Sesión 3"), knowledgeStatus: new FieldEdit<string?>("occurred")), CancellationToken.None);
 
         empty.IsSuccess.Should().BeTrue();
         same.IsSuccess.Should().BeTrue();
@@ -226,14 +242,19 @@ public sealed class SourceLifecycleHandlerTests
         Lock();
 
         var result = await EditHandler().Handle(
-            Edit(title: new FieldEdit(null), category: new FieldEdit("rumours"), knowledgeStatus: new FieldEdit(null)),
+            Edit(
+                title: new FieldEdit<string?>(null),
+                category: new FieldEdit<string?>("rumours"),
+                knowledgeStatus: new FieldEdit<string?>(null),
+                sessionNumber: new FieldEdit<int?>(10000)),
             CancellationToken.None);
 
         result.Error!.Code.Should().Be("source_title_invalid");
         result.Error.Fields.Should().Equal(
             new FieldError("title", "source_title_invalid"),
             new FieldError("category", "source_category_invalid"),
-            new FieldError("knowledgeStatus", "source_knowledge_status_invalid"));
+            new FieldError("knowledgeStatus", "source_knowledge_status_invalid"),
+            new FieldError("sessionNumber", "source_session_number_invalid"));
         await _repository.DidNotReceive().LockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
@@ -302,7 +323,7 @@ public sealed class SourceLifecycleHandlerTests
         var errors = new[]
         {
             (await UpdateHandler().Handle(Update(null, "Nuevo"), CancellationToken.None)).Error!,
-            (await EditHandler().Handle(Edit(title: new FieldEdit("Otra")), CancellationToken.None)).Error!,
+            (await EditHandler().Handle(Edit(title: new FieldEdit<string?>("Otra")), CancellationToken.None)).Error!,
             (await RetryHandler().Handle(new RetrySourceCommand(CampaignId.ToString("D"), sourceId), CancellationToken.None)).Error!
         };
 
@@ -362,8 +383,8 @@ public sealed class SourceLifecycleHandlerTests
     private UpdateSourceContentCommand Update(UploadedFile? file, string? text) =>
         new(CampaignId.ToString("D"), _source.Id.ToString("D"), file is null ? [] : [file], text is null ? [] : [text]);
 
-    private EditSourceCommand Edit(FieldEdit? title = null, FieldEdit? category = null, FieldEdit? knowledgeStatus = null) =>
-        new(CampaignId.ToString("D"), _source.Id.ToString("D"), title, category, knowledgeStatus);
+    private EditSourceCommand Edit(FieldEdit<string?>? title = null, FieldEdit<string?>? category = null, FieldEdit<string?>? knowledgeStatus = null, FieldEdit<int?>? sessionNumber = null) =>
+        new(CampaignId.ToString("D"), _source.Id.ToString("D"), title, category, knowledgeStatus, sessionNumber);
 
     private UpdateSourceContentHandler UpdateHandler() => new(new UpdateSourceContentValidator(), new SourceLookup(_campaigns), _repository, _queries, _events, _time);
 
@@ -380,6 +401,7 @@ public sealed class SourceLifecycleHandlerTests
         SourceOriginDto.Paste,
         SourceCategoryDto.SessionNotes,
         KnowledgeStatusDto.Occurred,
+        null,
         SourceAvailabilityDto.Available,
         null,
         null,

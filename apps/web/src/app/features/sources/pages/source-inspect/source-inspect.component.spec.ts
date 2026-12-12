@@ -149,6 +149,7 @@ function sourceText(): SourceTextDto {
       origin: 'file',
       category: null,
       knowledgeStatus: 'occurred',
+      sessionNumber: null,
       availability: 'available',
       lastPublishedAt: '2026-12-10T09:00:00Z',
       processing: null,

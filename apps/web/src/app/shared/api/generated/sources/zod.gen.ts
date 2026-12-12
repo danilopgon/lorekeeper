@@ -19,7 +19,11 @@ export const zContentMatchesRequest = z.object({
 export const zEditSourceRequest = z.object({
     title: z.string().nullish(),
     category: z.string().nullish(),
-    knowledgeStatus: z.string().nullish()
+    knowledgeStatus: z.string().nullish(),
+    sessionNumber: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]).nullish()
 });
 
 export const zIFormFile = z.string();
@@ -29,14 +33,19 @@ export const zImportOutcomeDto = z.enum(['accepted', 'rejected']);
 export const zKnowledgeStatusDto = z.enum([
     'unknown',
     'preparation',
-    'occurred'
+    'occurred',
+    'canon'
 ]);
 
 export const zPasteSourceRequest = z.object({
     title: z.string().nullable(),
     text: z.string().nullable(),
     category: z.string().nullish(),
-    knowledgeStatus: z.string().nullish()
+    knowledgeStatus: z.string().nullish(),
+    sessionNumber: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]).nullish()
 });
 
 export const zProblemDetails = z.object({
@@ -126,6 +135,10 @@ export const zSourceDto = z.object({
     origin: zSourceOriginDto,
     category: zSourceCategoryDto.nullable(),
     knowledgeStatus: zKnowledgeStatusDto,
+    sessionNumber: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]).nullable(),
     availability: zSourceAvailabilityDto,
     lastPublishedAt: z.iso.datetime({ offset: true }).nullable(),
     processing: zSourceProcessingDto.nullable(),

@@ -178,6 +178,7 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
   "origin": "file",
   "category": "session_notes",
   "knowledgeStatus": "occurred",
+  "sessionNumber": 3,
   "availability": "available",
   "lastPublishedAt": "2026-11-11T10:00:00+00:00",
   "processing": {
@@ -197,7 +198,8 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
 
 - `origin`: `file` or `paste`.
 - `category`: `session_notes`, `preparation`, `characters_places`, `general_reference` or `null`.
-- `knowledgeStatus`: `unknown`, `preparation` or `occurred`.
+- `knowledgeStatus`: `unknown`, `preparation`, `occurred` or `canon` (06).
+- `sessionNumber` (06): 0–9999, or `null` when the source has no place in the play order (`03`). In requests, a JSON number or a numeric string such as `"3"` is accepted, as for every integer the API reads; any other value is a framework `400` without `code` on paste and edit and `source_metadata_invalid` on import.
 - `availability`: `available` when a version is published, otherwise `unavailable`.
 - `lastPublishedAt`: when the published version became available, or `null`.
 - `processing`: the pending version's job (`queued`, `processing` or `failed`), or `null` when nothing is pending. `errorCode` is set only when `failed`: `source_processing_unavailable` (transient failures persisted after the automatic retries) or `source_processing_failed` (unexpected failure that is not retried). Content errors are rejected before a job exists, so they never appear here. A source can be `available` and have a failed `processing` at once: the old version stays usable after a failed update.
@@ -228,7 +230,7 @@ Errors: `400 source_hashes_invalid` when the list is empty, longer than 50 or co
 Imports a batch of files. `multipart/form-data` with:
 
 - `files`: 1–50 file parts.
-- `metadata`: one JSON part, an array with one entry per file in the same order: `{ "title": "…", "category": null, "knowledgeStatus": "unknown" }`.
+- `metadata`: one JSON part, an array with one entry per file in the same order: `{ "title": "…", "category": null, "knowledgeStatus": "unknown", "sessionNumber": null }`.
 
 The server validates request shape first (ADR-011); a failure rejects the whole request with `400`. Each file is then validated independently, and a failing file becomes a `rejected` item instead of failing the request. Duplicate content is not rejected; the review warns about it.
 
@@ -245,15 +247,15 @@ The server validates request shape first (ADR-011); a failure rejects the whole 
 
 Request errors (`400`, nothing imported), checked in this order: `source_batch_empty`, `source_batch_too_large`, `source_metadata_invalid` (missing, not a JSON array of objects, a value of the wrong JSON type, or a count mismatch). A wrong string value such as an unknown category is a per-item error, not a request error. Body above 52 MiB: `413` with Problem Details and no `code`. Campaign errors come first, as on every Sources route.
 
-Per-item `errorCode`, the first failing check in this order: `source_file_name_invalid` (a file name containing U+0000, which PostgreSQL cannot store), `source_file_type_unsupported`, `source_too_large` (more than 1 MiB of text plus an optional BOM; such a file is not read), `source_encoding_invalid`, `source_empty` (also a Markdown file with only frontmatter), `source_title_invalid`, `source_category_invalid`, `source_knowledge_status_invalid`. In a metadata entry, `category` and `knowledgeStatus` may be omitted (`null` and `unknown`). All accepted items are saved in one transaction. An accepted item has `source: null` when that source was removed before the response was read.
+Per-item `errorCode`, the first failing check in this order: `source_file_name_invalid` (a file name containing U+0000, which PostgreSQL cannot store), `source_file_type_unsupported`, `source_too_large` (more than 1 MiB of text plus an optional BOM; such a file is not read), `source_encoding_invalid`, `source_empty` (also a Markdown file with only frontmatter), `source_title_invalid`, `source_category_invalid`, `source_knowledge_status_invalid`, `source_session_number_invalid` (outside 0–9999). In a metadata entry, `category`, `knowledgeStatus` and `sessionNumber` may be omitted (`null`, `unknown` and proposed, `03`). All accepted items are saved in one transaction. An accepted item has `source: null` when that source was removed before the response was read.
 
 ### `POST /sources/pastes`
 
 ```json
-{ "title": "Ideas para la sesión 4", "text": "…", "category": "preparation", "knowledgeStatus": "preparation" }
+{ "title": "Ideas para la sesión 4", "text": "…", "category": "preparation", "knowledgeStatus": "preparation", "sessionNumber": 4 }
 ```
 
-`title` and `text` are required; `category` and `knowledgeStatus` may be omitted (`null` and `unknown`). `202` with `SourceDto`. Errors (`400`): `source_title_invalid`, `source_empty`, `source_too_large`, `source_encoding_invalid` (text containing U+0000, which PostgreSQL cannot store; a JSON lone-surrogate escape never reaches this check, because reading the body rejects it with a framework `400` without `code`), `source_category_invalid`, `source_knowledge_status_invalid`. Fields are checked in the order `title`, `category`, `knowledgeStatus`, `text`; the response `code` is the first failing field's and `errors` lists every failing field.
+`title` and `text` are required; `category`, `knowledgeStatus` and `sessionNumber` may be omitted (`null`, `unknown` and proposed from the title, `03`). `202` with `SourceDto`. Errors (`400`): `source_title_invalid`, `source_empty`, `source_too_large`, `source_encoding_invalid` (text containing U+0000, which PostgreSQL cannot store; a JSON lone-surrogate escape never reaches this check, because reading the body rejects it with a framework `400` without `code`), `source_category_invalid`, `source_knowledge_status_invalid`, `source_session_number_invalid`. Fields are checked in the order `title`, `category`, `knowledgeStatus`, `sessionNumber`, `text`; the response `code` is the first failing field's and `errors` lists every failing field.
 
 ### `PUT /sources/{sourceId}/content`
 
@@ -266,9 +268,9 @@ Checks, in this order: campaign; `400 source_id_invalid`; `400 source_content_pa
 
 ### `PATCH /sources/{sourceId}`
 
-Edits metadata without creating a version. Any subset of `title`, `category` (`null` clears it) and `knowledgeStatus`; an absent field is left unchanged. `title` and `knowledgeStatus` cannot be `null`: an explicit `null` fails with that field's code.
+Edits metadata without creating a version. Any subset of `title`, `category` (`null` clears it), `knowledgeStatus` and `sessionNumber` (`null` clears it); an absent field is left unchanged. `title` and `knowledgeStatus` cannot be `null`: an explicit `null` fails with that field's code.
 
-`200` with `SourceDto`. An empty object, or values equal to the current ones, change nothing and leave `updatedAt` as it was. Errors: `400 source_id_invalid`; `400 source_title_invalid`, `source_category_invalid`, `source_knowledge_status_invalid`, checked in that order, with the first failing field's `code` and every failing field in `errors`; `404 source_not_found` (also a removed source).
+`200` with `SourceDto`. An empty object, or values equal to the current ones, change nothing and leave `updatedAt` as it was. Errors: `400 source_id_invalid`; `400 source_title_invalid`, `source_category_invalid`, `source_knowledge_status_invalid`, `source_session_number_invalid`, checked in that order, with the first failing field's `code` and every failing field in `errors`; `404 source_not_found` (also a removed source).
 
 ### `POST /sources/{sourceId}/retry`
 

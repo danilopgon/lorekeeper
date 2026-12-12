@@ -243,6 +243,7 @@ function source(): SourceDto {
     origin: 'file',
     category: null,
     knowledgeStatus: 'unknown',
+    sessionNumber: null,
     availability: 'unavailable',
     lastPublishedAt: null,
     processing: { state: 'queued', errorCode: null, attempts: 0 },

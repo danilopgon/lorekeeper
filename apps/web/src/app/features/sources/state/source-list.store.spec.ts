@@ -276,6 +276,7 @@ function source(
     origin: 'paste',
     category: null,
     knowledgeStatus: 'unknown',
+    sessionNumber: null,
     availability,
     lastPublishedAt: availability === 'available' ? '2026-12-10T10:00:00Z' : null,
     processing: state ? { state, errorCode: null, attempts: 0 } : null,

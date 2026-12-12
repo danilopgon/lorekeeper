@@ -23,12 +23,14 @@ public sealed class EditSourceHandler(
         var title = command.Title is { } titleEdit ? SourceTitle.Create(titleEdit.Value) : null;
         var category = command.Category is { } categoryEdit ? SourceClassification.ParseCategory(categoryEdit.Value) : null;
         var knowledgeStatus = command.KnowledgeStatus is { } statusEdit ? ParseRequiredKnowledgeStatus(statusEdit.Value) : null;
+        var sessionNumber = command.SessionNumber is { } sessionEdit ? SessionNumber.Parse(sessionEdit.Value) : null;
 
         IReadOnlyList<FieldError> errors =
         [
             .. title?.FieldErrors("title") ?? [],
             .. category?.FieldErrors("category") ?? [],
-            .. knowledgeStatus?.FieldErrors("knowledgeStatus") ?? []
+            .. knowledgeStatus?.FieldErrors("knowledgeStatus") ?? [],
+            .. sessionNumber?.FieldErrors("sessionNumber") ?? []
         ];
         if (errors.Count > 0)
         {
@@ -45,7 +47,8 @@ public sealed class EditSourceHandler(
         var edited = new SourceMetadata(
             title?.Value ?? source.Title,
             category is null ? source.Category : category.Value,
-            knowledgeStatus?.Value ?? source.KnowledgeStatus);
+            knowledgeStatus?.Value ?? source.KnowledgeStatus,
+            sessionNumber is null ? source.SessionNumber : sessionNumber.Value);
 
         if (source.Edit(edited, timeProvider.GetUtcNow()))
         {
@@ -68,11 +71,12 @@ public sealed class EditSourceHandler(
 }
 
 /// <summary>A field the request contains, possibly with a null value; an absent field is a null <see cref="FieldEdit"/>.</summary>
-public sealed record FieldEdit(string? Value);
+public sealed record FieldEdit<T>(T Value);
 
 public sealed record EditSourceCommand(
     string CampaignId,
     string SourceId,
-    FieldEdit? Title,
-    FieldEdit? Category,
-    FieldEdit? KnowledgeStatus) : IRequest<Result<SourceDto>>;
+    FieldEdit<string?>? Title,
+    FieldEdit<string?>? Category,
+    FieldEdit<string?>? KnowledgeStatus,
+    FieldEdit<int?>? SessionNumber) : IRequest<Result<SourceDto>>;

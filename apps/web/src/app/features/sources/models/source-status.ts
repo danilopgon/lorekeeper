@@ -72,6 +72,7 @@ export const knowledgeStatusOptions: readonly { value: KnowledgeStatusDto; label
   { value: 'unknown', label: 'Desconocido' },
   { value: 'preparation', label: 'Preparación' },
   { value: 'occurred', label: 'Ocurrido' },
+  { value: 'canon', label: 'Canon' },
 ];
 
 /** Spanish label of a content category, or `Sin categoría`. */
@@ -82,6 +83,11 @@ export function categoryLabel(category: SourceCategoryDto | null): string {
 /** Spanish label of a knowledge status. */
 export function knowledgeStatusLabel(status: KnowledgeStatusDto): string {
   return knowledgeStatusOptions.find((option) => option.value === status)?.label ?? status;
+}
+
+/** `Sesión N`, or null when the source has no place in the play order. */
+export function sessionLabel(sessionNumber: SourceDto['sessionNumber']): string | null {
+  return sessionNumber === null ? null : `Sesión ${sessionNumber}`;
 }
 
 /** Spanish label of where a source came from. */

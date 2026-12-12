@@ -20,7 +20,7 @@ public sealed class PasteSourceHandler(
             return campaignId.Error!;
         }
 
-        var metadata = SourceMetadata.Parse(command.Title, command.Category, command.KnowledgeStatus);
+        var metadata = SourceMetadata.Parse(command.Title, command.Category, command.KnowledgeStatus, command.SessionNumber, frontmatter: null);
         var text = SourceText.Create(command.Text);
         IReadOnlyList<FieldError> errors = [.. metadata.FieldErrors("metadata"), .. text.FieldErrors("text")];
         if (errors.Count > 0)
@@ -42,5 +42,5 @@ public sealed class PasteSourceHandler(
     }
 }
 
-public sealed record PasteSourceCommand(string CampaignId, string? Title, string? Text, string? Category, string? KnowledgeStatus)
+public sealed record PasteSourceCommand(string CampaignId, string? Title, string? Text, string? Category, string? KnowledgeStatus, int? SessionNumber)
     : IRequest<Result<SourceDto>>;

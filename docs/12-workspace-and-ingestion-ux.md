@@ -39,13 +39,13 @@ Do not render unfinished methods as working actions. Do not silently accept unsu
 4. Confirm import. Bind the operation to that campaign even if the user later navigates elsewhere.
 5. Show progress per document, then availability or an actionable error and retry.
 
-Content categories: session notes, preparation, characters/places, general reference; optional/unclassified is valid. Category is not knowledge status: session notes do not prove an event occurred or that players discovered a fact. Unknown knowledge status must remain possible.
+Content categories: session notes, preparation, characters/places, general reference; optional/unclassified is valid. Category is not knowledge status: session notes do not prove an event occurred or that players discovered a fact. Unknown knowledge status must remain possible. From block 06 a source can be marked Canon from Editar datos (US-05). The session number is not asked for at review or paste: the server proposes it from the frontmatter or the title, and the operator corrects or clears it in Editar datos (`03`).
 
 ## Progress and source list
 
 User-facing stages show only steps that exist: **En cola → Procesando → Disponible**, with **Error** and Reintentar (decided 2026-11-11; this replaces the earlier Reading → Preparing → Indexing → Available proposal). 05A adds an indexing stage only if its lexical index is not built in the same transaction as the chunks. 05B adds embedding as a separate stage after **Disponible** (decided by the maintainer on 2026-12-11): the source stays available and searchable by text while its semantic search is prepared, and a failed embedding shows its own error and Reintentar without marking the source as failed. A pending or finished embedding shows nothing: it takes seconds and nothing the operator can use depends on it before Chat (06). Jobs follow ADR-009 and progress streams over SSE (ADR-010). Partial batch failure must preserve successful documents and identify failed ones. Expose useful errors without provider credentials or private internal payloads.
 
-Rows show title, origin, state, last successful update and available actions: inspect, update, edit metadata (title, category, knowledge status), remove; retry after failure. The inspect action arrives with 05A, together with fragment and locator display. Show pending/failed updates distinctly from the availability of an older indexed version. Use accessible status announcements, keyboard navigation and loading/empty/error/success states. Colour alone does not communicate status.
+Rows show title, origin, state, session number when it has one ("Sesión 3"), last successful update and available actions: inspect, update, edit metadata (title, category, knowledge status including Canon, session number), remove; retry after failure. The inspect action arrives with 05A, together with fragment and locator display. Show pending/failed updates distinctly from the availability of an older indexed version. Use accessible status announcements, keyboard navigation and loading/empty/error/success states. Colour alone does not communicate status.
 
 ## Update and removal semantics
 

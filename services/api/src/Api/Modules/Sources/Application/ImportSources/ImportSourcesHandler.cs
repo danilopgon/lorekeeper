@@ -1,6 +1,7 @@
 using Api.Modules.Sources.Application.SourceEvents;
 using System.Text.Json.Serialization;
 using Api.Modules.Sources.Domain;
+using Api.Modules.Sources.Domain.Chunking;
 using Api.SharedKernel;
 using FluentValidation;
 using MediatR;
@@ -64,7 +65,12 @@ public sealed class ImportSourcesHandler(
             return upload.Error!;
         }
 
-        var parsed = SourceMetadata.Parse(metadata.Title, metadata.Category, metadata.KnowledgeStatus);
+        var parsed = SourceMetadata.Parse(
+            metadata.Title,
+            metadata.Category,
+            metadata.KnowledgeStatus,
+            metadata.SessionNumber,
+            upload.Value.Format == SourceFormat.Markdown ? MarkdownSyntax.Frontmatter(upload.Value.Text.Value) : null);
         if (!parsed.IsSuccess)
         {
             return parsed.Error!;
@@ -82,7 +88,7 @@ public sealed class ImportSourcesHandler(
     private sealed record AcceptedSource(Source Source, SourceVersion Version, SourceIngestionJob Job);
 }
 
-public sealed record ImportMetadataEntry(string? Title, string? Category, string? KnowledgeStatus);
+public sealed record ImportMetadataEntry(string? Title, string? Category, string? KnowledgeStatus, int? SessionNumber = null);
 
 /// <summary><see cref="Metadata"/> is null when the metadata part is missing or is not a JSON array of entries.</summary>
 public sealed record ImportSourcesCommand(string CampaignId, IReadOnlyList<UploadedFile> Files, IReadOnlyList<ImportMetadataEntry>? Metadata)

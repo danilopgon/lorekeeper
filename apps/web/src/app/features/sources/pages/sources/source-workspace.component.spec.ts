@@ -267,6 +267,7 @@ describe('SourceWorkspaceComponent', () => {
       title: 'Sesión 1: el puerto',
       category: null,
       knowledgeStatus: 'unknown',
+      sessionNumber: null,
     });
     request.flush(source({ title: 'Sesión 1: el puerto' }));
     await settle();
@@ -275,6 +276,66 @@ describe('SourceWorkspaceComponent', () => {
     expect((document.activeElement as HTMLElement | null)?.textContent?.trim()).toBe(
       'Editar datos',
     );
+  });
+
+  it('marks a source as canon, sets its session and shows both in the row', async () => {
+    await flushList([source({ title: 'Resolución', sessionNumber: 3 })]);
+    expect(rowText()).toContain('Sesión 3');
+
+    click('Editar datos');
+    await settle();
+    expect(element<HTMLInputElement>(`#edit-session-${sourceId}`).value).toBe('3');
+    choose(`#edit-knowledge-${sourceId}`, 'canon');
+    type(`#edit-session-${sourceId}`, '4');
+    submit('app-source-row form');
+    const request = http.expectOne({ method: 'PATCH', url: `${listUrl}/${sourceId}` });
+    expect(request.request.body).toEqual({
+      title: 'Resolución',
+      category: null,
+      knowledgeStatus: 'canon',
+      sessionNumber: 4,
+    });
+    request.flush({
+      ...source({ title: 'Resolución', sessionNumber: 4 }),
+      knowledgeStatus: 'canon',
+    });
+    await settle();
+
+    expect(rowText()).toContain('Canon');
+    expect(rowText()).toContain('Sesión 4');
+  });
+
+  it('keeps the edit form open with the session error next to its field', async () => {
+    await flushList([source({ title: 'Notas' })]);
+
+    click('Editar datos');
+    await settle();
+    type(`#edit-session-${sourceId}`, '2.5');
+    submit('app-source-row form');
+    http.expectNone({ method: 'PATCH', url: `${listUrl}/${sourceId}` });
+    expect(element(`#edit-session-error-${sourceId}`).textContent).toContain('entre 0 y 9999');
+    expect(element(`#edit-session-${sourceId}`).getAttribute('aria-invalid')).toBe('true');
+
+    const field = element<HTMLInputElement>(`#edit-session-${sourceId}`);
+    type(`#edit-session-${sourceId}`, '');
+    Object.defineProperty(field, 'validity', { configurable: true, value: { badInput: true } });
+    submit('app-source-row form');
+    http.expectNone({ method: 'PATCH', url: `${listUrl}/${sourceId}` });
+    delete (field as { validity?: ValidityState }).validity;
+
+    type(`#edit-session-${sourceId}`, '10000');
+    submit('app-source-row form');
+    http.expectOne({ method: 'PATCH', url: `${listUrl}/${sourceId}` }).flush(
+      {
+        status: 400,
+        code: 'source_session_number_invalid',
+        errors: { sessionNumber: ['source_session_number_invalid'] },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(element(`#edit-session-error-${sourceId}`).textContent).toContain('entre 0 y 9999');
   });
 
   it('says nothing changed when the new content equals the published one', async () => {
@@ -401,6 +462,13 @@ describe('SourceWorkspaceComponent', () => {
     fixture.detectChanges();
   }
 
+  function choose(selector: string, value: string): void {
+    const field = element<HTMLSelectElement>(selector);
+    field.value = value;
+    field.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
   function submit(selector: string): void {
     element<HTMLFormElement>(selector).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
@@ -415,6 +483,7 @@ function source(options: {
   errorCode?: string;
   available?: boolean;
   embedding?: 'queued' | 'ready' | 'failed';
+  sessionNumber?: number;
 }): SourceDto {
   const available = options.available ?? !options.state;
   return {
@@ -424,6 +493,7 @@ function source(options: {
     origin: 'paste',
     category: null,
     knowledgeStatus: 'unknown',
+    sessionNumber: options.sessionNumber ?? null,
     availability: available ? 'available' : 'unavailable',
     lastPublishedAt: available ? '2026-12-10T10:00:00Z' : null,
     processing: options.state
