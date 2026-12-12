@@ -24,6 +24,7 @@ import {
   knowledgeStatusLabel,
   knowledgeStatusOptions,
   originLabel,
+  sessionLabel,
 } from '../../models/source-status';
 import { SourceListStore } from '../../state/source-list.store';
 
@@ -50,6 +51,8 @@ export class SourceRowComponent {
   protected readonly error = signal<string | null>(null);
   /** A title error from the edit form, shown next to the title field. */
   protected readonly titleError = signal<string | null>(null);
+  /** A session number error from the edit form, shown next to its field. */
+  protected readonly sessionError = signal<string | null>(null);
   protected readonly statusTone = computed(() => {
     switch (this.status().label) {
       case 'Disponible':
@@ -66,11 +69,14 @@ export class SourceRowComponent {
   protected readonly categoryLabel = categoryLabel;
   protected readonly knowledgeStatusLabel = knowledgeStatusLabel;
   protected readonly originLabel = originLabel;
+  protected readonly sessionLabel = sessionLabel;
   protected readonly formatDate = formatCampaignDate;
 
   protected editTitle = '';
   protected editCategory: SourceCategoryDto | '' = '';
   protected editKnowledgeStatus: KnowledgeStatusDto = 'unknown';
+  /** Bound to a number input: a number, or null when the field is empty or not a number. */
+  protected editSessionNumber: number | null = null;
   protected replacementText = '';
   protected replacementFile: File | null = null;
 
@@ -78,10 +84,12 @@ export class SourceRowComponent {
     const source = this.source();
     this.error.set(null);
     this.titleError.set(null);
+    this.sessionError.set(null);
     this.notice.set(null);
     this.editTitle = source.title;
     this.editCategory = source.category ?? '';
     this.editKnowledgeStatus = source.knowledgeStatus;
+    this.editSessionNumber = source.sessionNumber === null ? null : Number(source.sessionNumber);
     this.replacementText = '';
     this.replacementFile = null;
     this.mode.set(mode);
@@ -93,6 +101,7 @@ export class SourceRowComponent {
     this.mode.set('view');
     this.error.set(null);
     this.titleError.set(null);
+    this.sessionError.set(null);
     this.focusAfterRender(`[data-action="${opened}"]`);
   }
 
@@ -108,11 +117,17 @@ export class SourceRowComponent {
   }
 
   protected saveMetadata(): Promise<void> {
+    const sessionNumber = this.editSessionNumber;
+    if (sessionNumber !== null && !Number.isInteger(sessionNumber)) {
+      this.sessionError.set(sourceErrorMessage('source_session_number_invalid'));
+      return Promise.resolve();
+    }
     return this.run(async () => {
       const updated = await this.commands.edit(this.campaignId(), this.source().id, {
         title: this.editTitle,
         category: this.editCategory === '' ? null : this.editCategory,
         knowledgeStatus: this.editKnowledgeStatus,
+        sessionNumber,
       });
       this.store.upsert(updated);
       this.close();
@@ -156,6 +171,8 @@ export class SourceRowComponent {
     }
     this.busy.set(true);
     this.error.set(null);
+    this.titleError.set(null);
+    this.sessionError.set(null);
     try {
       await action();
     } catch (error) {
@@ -167,6 +184,10 @@ export class SourceRowComponent {
       }
       if (apiError.kind === 'fieldError' && apiError.field === 'title') {
         this.titleError.set(sourceErrorMessage(apiError.code));
+        return;
+      }
+      if (apiError.kind === 'fieldError' && apiError.field === 'sessionNumber') {
+        this.sessionError.set(sourceErrorMessage(apiError.code));
         return;
       }
       this.error.set(sourceErrorMessage(apiError.code));

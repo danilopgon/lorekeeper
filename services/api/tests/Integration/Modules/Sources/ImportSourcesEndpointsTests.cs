@@ -118,6 +118,8 @@ public sealed class ImportSourcesEndpointsTests : IAsyncLifetime
                 (6, "solo-frontmatter.md", "rejected", "source_empty"),
                 (7, "enorme.txt", "rejected", "source_too_large"));
         items[0]!["source"]!["origin"]!.GetValue<string>().Should().Be("file");
+        items[0]!["source"]!["sessionNumber"]!.GetValue<int>().Should().Be(3, "proposed from the title");
+        items[1]!["source"]!["sessionNumber"].Should().BeNull();
         items[2]!["source"].Should().BeNull();
 
         var markdownId = items[0]!["source"]!["id"]!.GetValue<string>();
@@ -132,6 +134,32 @@ public sealed class ImportSourcesEndpointsTests : IAsyncLifetime
         var chunks = await db.Chunks.Where(chunk => chunk.SourceVersionId == version.Id).OrderBy(chunk => chunk.Ordinal).ToListAsync();
         chunks.Select(chunk => (chunk.StartLine, chunk.EndLine, string.Join(" > ", chunk.HeadingPath)))
             .Should().Equal((4, 4, "Sesión 3"), (6, 8, "Sesión 3 > Taberna"));
+    }
+
+    [Fact]
+    public async Task TheSessionNumberComesFromTheEntryThenTheFrontmatterThenTheTitle()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Ash Crown");
+        UploadFile[] files =
+        [
+            Utf8("dada.md", "---\nsession: 7\n---\n# Sesión 3"),
+            Utf8("frontmatter.md", "---\nsession: 7\n---\n# Sesión 3"),
+            Utf8("texto.txt", "session: 7"),
+            Utf8("fuera.md", "# Sesión 3")
+        ];
+        object[] metadata =
+        [
+            new { title = "Sesión 3", sessionNumber = 2 },
+            new { title = "Sesión 3" },
+            new { title = "Sesión 3" },
+            new { title = "Sesión 3", sessionNumber = -1 }
+        ];
+
+        using var response = await ImportAsync(campaignId, files, metadata);
+
+        var items = (await response.Content.ReadFromJsonAsync<JsonObject>())!["items"]!.AsArray();
+        items.Take(3).Select(item => item!["source"]!["sessionNumber"]!.GetValue<int>()).Should().Equal(2, 7, 3);
+        items[3]!["errorCode"]!.GetValue<string>().Should().Be("source_session_number_invalid");
     }
 
     [Fact]

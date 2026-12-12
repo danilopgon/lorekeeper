@@ -115,7 +115,7 @@
           "Sources"
         ],
         "summary": "Edit a source's metadata",
-        "description": "Changes any subset of title, category and knowledge status without creating a version; absent fields stay as they are.",
+        "description": "Changes any subset of title, category, knowledge status and session number without creating a version; absent fields stay as they are.",
         "operationId": "EditSource",
         "parameters": [
           {
@@ -1137,6 +1137,15 @@
               "null",
               "string"
             ]
+          },
+          "sessionNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1210,7 +1219,8 @@
         "enum": [
           "unknown",
           "preparation",
-          "occurred"
+          "occurred",
+          "canon"
         ]
       },
       "PasteSourceRequest": {
@@ -1243,6 +1253,15 @@
               "null",
               "string"
             ]
+          },
+          "sessionNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1318,6 +1337,7 @@
           "origin",
           "category",
           "knowledgeStatus",
+          "sessionNumber",
           "availability",
           "lastPublishedAt",
           "processing",
@@ -1351,6 +1371,15 @@
           },
           "knowledgeStatus": {
             "$ref": "#/components/schemas/KnowledgeStatusDto"
+          },
+          "sessionNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           },
           "availability": {
             "$ref": "#/components/schemas/SourceAvailabilityDto"

@@ -14,6 +14,7 @@ public sealed class Source
         SourceOrigin origin,
         SourceCategory? category,
         KnowledgeStatus knowledgeStatus,
+        int? sessionNumber,
         DateTimeOffset now)
     {
         Id = id;
@@ -22,6 +23,7 @@ public sealed class Source
         Origin = origin;
         Category = category;
         KnowledgeStatus = knowledgeStatus;
+        SessionNumber = sessionNumber;
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -32,6 +34,7 @@ public sealed class Source
     public SourceOrigin Origin { get; private set; }
     public SourceCategory? Category { get; private set; }
     public KnowledgeStatus KnowledgeStatus { get; private set; }
+    public int? SessionNumber { get; private set; }
     public Guid? PublishedVersionId { get; private set; }
     public DateTimeOffset? LastPublishedAt { get; private set; }
     public DateTimeOffset? RemovedAt { get; private set; }
@@ -41,7 +44,7 @@ public sealed class Source
     public bool IsRemoved => RemovedAt is not null;
 
     public static Source Create(Guid campaignId, SourceMetadata metadata, SourceOrigin origin, DateTimeOffset now) =>
-        new(Guid.NewGuid(), campaignId, metadata.Title, origin, metadata.Category, metadata.KnowledgeStatus, now.ToUniversalTime());
+        new(Guid.NewGuid(), campaignId, metadata.Title, origin, metadata.Category, metadata.KnowledgeStatus, metadata.SessionNumber, now.ToUniversalTime());
 
     public void Publish(SourceVersion version, DateTimeOffset now)
     {
@@ -66,7 +69,10 @@ public sealed class Source
     {
         EnsureNotRemoved();
 
-        if (Title == metadata.Title && Category == metadata.Category && KnowledgeStatus == metadata.KnowledgeStatus)
+        if (Title == metadata.Title
+            && Category == metadata.Category
+            && KnowledgeStatus == metadata.KnowledgeStatus
+            && SessionNumber == metadata.SessionNumber)
         {
             return false;
         }
@@ -74,6 +80,7 @@ public sealed class Source
         Title = metadata.Title;
         Category = metadata.Category;
         KnowledgeStatus = metadata.KnowledgeStatus;
+        SessionNumber = metadata.SessionNumber;
         UpdatedAt = now.ToUniversalTime();
         return true;
     }

@@ -17,6 +17,7 @@ internal sealed class SourceEntityTypeConfiguration : IEntityTypeConfiguration<S
             table.HasCheckConstraint("ck_sources_origin", $"origin IN ({SnakeCaseEnumConverter<SourceOrigin>.SqlList})");
             table.HasCheckConstraint("ck_sources_category", $"category IS NULL OR category IN ({SnakeCaseEnumConverter<SourceCategory>.SqlList})");
             table.HasCheckConstraint("ck_sources_knowledge_status", $"knowledge_status IN ({SnakeCaseEnumConverter<KnowledgeStatus>.SqlList})");
+            table.HasCheckConstraint("ck_sources_session_number", $"session_number IS NULL OR session_number BETWEEN 0 AND {SessionNumber.Max}");
         });
 
         builder.HasKey(source => source.Id);
@@ -35,6 +36,7 @@ internal sealed class SourceEntityTypeConfiguration : IEntityTypeConfiguration<S
             .HasConversion(new SnakeCaseEnumConverter<SourceCategory>());
         builder.Property(source => source.KnowledgeStatus).HasColumnName("knowledge_status").HasColumnType("varchar(16)")
             .HasConversion(new SnakeCaseEnumConverter<KnowledgeStatus>());
+        builder.Property(source => source.SessionNumber).HasColumnName("session_number");
         builder.Property(source => source.PublishedVersionId).HasColumnName("published_version_id");
         builder.Property(source => source.LastPublishedAt).HasColumnName("last_published_at");
         builder.Property(source => source.RemovedAt).HasColumnName("removed_at");

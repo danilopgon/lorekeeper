@@ -23,7 +23,7 @@ public sealed class PasteSourceController(ISender sender) : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new PasteSourceCommand(campaignId, request?.Title, request?.Text, request?.Category, request?.KnowledgeStatus),
+            new PasteSourceCommand(campaignId, request?.Title, request?.Text, request?.Category, request?.KnowledgeStatus, request?.SessionNumber),
             cancellationToken);
 
         return result.Match<ActionResult<SourceDto>>(source => Accepted(source), error => error.ToProblem());
@@ -34,5 +34,8 @@ public sealed class PasteSourceController(ISender sender) : ControllerBase
         public string? Category { get; init; }
 
         public string? KnowledgeStatus { get; init; }
+
+        /// <summary>Absent or null: proposed from the title (`03`).</summary>
+        public int? SessionNumber { get; init; }
     }
 }

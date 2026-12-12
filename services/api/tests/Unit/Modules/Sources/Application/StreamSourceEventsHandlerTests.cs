@@ -89,6 +89,7 @@ public sealed class StreamSourceEventsHandlerTests
         SourceOriginDto.Paste,
         null,
         KnowledgeStatusDto.Occurred,
+        null,
         SourceAvailabilityDto.Available,
         null,
         null,

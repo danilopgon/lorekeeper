@@ -96,6 +96,6 @@ public sealed class SourceValueTests
     {
         SourceClassification.ParseKnowledgeStatus(null).Value.Should().Be(KnowledgeStatus.Unknown);
         SourceClassification.ParseKnowledgeStatus("occurred").Value.Should().Be(KnowledgeStatus.Occurred);
-        SourceClassification.ParseKnowledgeStatus("canon").Error!.Code.Should().Be("source_knowledge_status_invalid");
+        SourceClassification.ParseKnowledgeStatus("rumoured").Error!.Code.Should().Be("source_knowledge_status_invalid");
     }
 }

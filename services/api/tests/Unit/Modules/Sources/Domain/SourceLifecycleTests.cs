@@ -77,7 +77,7 @@ public sealed class SourceLifecycleTests
     {
         var source = NewSource(Guid.NewGuid());
 
-        var changed = source.Edit(SourceMetadata.Parse("Sesión 3", null, null).Value, Now.AddMinutes(1));
+        var changed = source.Edit(SourceMetadata.Parse("Sesión 3", null, null, null, null).Value, Now.AddMinutes(1));
 
         changed.Should().BeFalse();
         source.UpdatedAt.Should().Be(Now.ToUniversalTime());
@@ -89,7 +89,7 @@ public sealed class SourceLifecycleTests
         var source = NewSource(Guid.NewGuid());
         var later = Now.AddMinutes(1);
 
-        var changed = source.Edit(SourceMetadata.Parse("Sesión 4", "session_notes", "occurred").Value, later);
+        var changed = source.Edit(SourceMetadata.Parse("Sesión 4", "session_notes", "occurred", null, null).Value, later);
 
         changed.Should().BeTrue();
         source.Should().BeEquivalentTo(new { Category = SourceCategory.SessionNotes, KnowledgeStatus = KnowledgeStatus.Occurred, UpdatedAt = later });
@@ -109,7 +109,7 @@ public sealed class SourceLifecycleTests
         source.Title.Value.Should().Be("Sesión 3");
         ((Action)(() => source.Remove(later))).Should().Throw<InvalidOperationException>();
         ((Action)(() => source.ReceiveContentUpdate(later))).Should().Throw<InvalidOperationException>();
-        ((Action)(() => source.Edit(SourceMetadata.Parse("Otra", null, null).Value, later))).Should().Throw<InvalidOperationException>();
+        ((Action)(() => source.Edit(SourceMetadata.Parse("Otra", null, null, null, null).Value, later))).Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -123,5 +123,5 @@ public sealed class SourceLifecycleTests
     }
 
     private static Source NewSource(Guid campaignId) =>
-        Source.Create(campaignId, SourceMetadata.Parse("Sesión 3", null, null).Value, SourceOrigin.Paste, Now);
+        Source.Create(campaignId, SourceMetadata.Parse("Sesión 3", null, null, null, null).Value, SourceOrigin.Paste, Now);
 }

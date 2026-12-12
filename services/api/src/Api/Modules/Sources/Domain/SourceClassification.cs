@@ -20,7 +20,8 @@ public enum KnowledgeStatus
 {
     Unknown,
     Preparation,
-    Occurred
+    Occurred,
+    Canon
 }
 
 public static class SourceClassification
@@ -40,7 +41,8 @@ public static class SourceClassification
     {
         ["unknown"] = KnowledgeStatus.Unknown,
         ["preparation"] = KnowledgeStatus.Preparation,
-        ["occurred"] = KnowledgeStatus.Occurred
+        ["occurred"] = KnowledgeStatus.Occurred,
+        ["canon"] = KnowledgeStatus.Canon
     };
 
     public static Result<SourceCategory?> ParseCategory(string? value)

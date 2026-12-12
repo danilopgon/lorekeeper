@@ -74,8 +74,8 @@ Decided on 2026-11-11. Block 04A implements it; Campaign deletion stays out of s
 | `title` | Required; trimmed; 1–120 characters; never contains U+0000. Proposed from the first heading or the file name, editable at review and afterwards. Not unique. |
 | `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. |
 | `category` | Optional: `session_notes`, `preparation`, `characters_places`, `general_reference`. Absent means unclassified. |
-| `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` is added to the contract in block 06 (US-05). |
-| `sessionNumber` | Optional non-negative integer, editable; proposed from the title or frontmatter. Added in block 06 (US-04, US-08). |
+| `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` joined the contract in block 06 (US-05). |
+| `sessionNumber` | Optional integer from 0 to 9999, editable; added in block 06 (US-04, US-08). When a paste or import gives none, it is proposed from the Markdown frontmatter `session: N`, otherwise from the first `sesión N` in the title (any case, with or without the accent). Updating content never changes it, and sources created before block 06 have none until edited. Two sources may share a session number. |
 | `publishedVersionId` | The version retrieval reads, or none before the first successful publication. |
 | `removedAt` | Set when the source is removed. |
 

@@ -14,7 +14,7 @@ public sealed class EditSourceController(ISender sender) : ControllerBase
 {
     [HttpPatch(Name = "EditSource")]
     [EndpointSummary("Edit a source's metadata")]
-    [EndpointDescription("Changes any subset of title, category and knowledge status without creating a version; absent fields stay as they are.")]
+    [EndpointDescription("Changes any subset of title, category, knowledge status and session number without creating a version; absent fields stay as they are.")]
     [ProducesResponseType(typeof(SourceDto), StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
@@ -29,9 +29,10 @@ public sealed class EditSourceController(ISender sender) : ControllerBase
             new EditSourceCommand(
                 campaignId,
                 sourceId,
-                edit.HasTitle ? new FieldEdit(edit.Title) : null,
-                edit.HasCategory ? new FieldEdit(edit.Category) : null,
-                edit.HasKnowledgeStatus ? new FieldEdit(edit.KnowledgeStatus) : null),
+                edit.HasTitle ? new FieldEdit<string?>(edit.Title) : null,
+                edit.HasCategory ? new FieldEdit<string?>(edit.Category) : null,
+                edit.HasKnowledgeStatus ? new FieldEdit<string?>(edit.KnowledgeStatus) : null,
+                edit.HasSessionNumber ? new FieldEdit<int?>(edit.SessionNumber) : null),
             cancellationToken);
 
         return result.Match<ActionResult<SourceDto>>(source => Ok(source), error => error.ToProblem());
@@ -43,6 +44,7 @@ public sealed class EditSourceController(ISender sender) : ControllerBase
         private readonly string? _title;
         private readonly string? _category;
         private readonly string? _knowledgeStatus;
+        private readonly int? _sessionNumber;
 
         public string? Title
         {
@@ -75,6 +77,17 @@ public sealed class EditSourceController(ISender sender) : ControllerBase
             }
         }
 
+        /// <summary>`null` clears the session number.</summary>
+        public int? SessionNumber
+        {
+            get => _sessionNumber;
+            init
+            {
+                _sessionNumber = value;
+                HasSessionNumber = true;
+            }
+        }
+
         [JsonIgnore]
         public bool HasTitle { get; private init; }
 
@@ -83,5 +96,8 @@ public sealed class EditSourceController(ISender sender) : ControllerBase
 
         [JsonIgnore]
         public bool HasKnowledgeStatus { get; private init; }
+
+        [JsonIgnore]
+        public bool HasSessionNumber { get; private init; }
     }
 }

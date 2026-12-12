@@ -22,6 +22,7 @@ export type EditSourceRequest = {
     title?: null | string;
     category?: null | string;
     knowledgeStatus?: null | string;
+    sessionNumber?: null | number | string;
 };
 
 export type IFormFile = Blob | File;
@@ -40,13 +41,14 @@ export type ImportSourcesResultDto = {
     items: Array<ImportItemDto>;
 };
 
-export type KnowledgeStatusDto = 'unknown' | 'preparation' | 'occurred';
+export type KnowledgeStatusDto = 'unknown' | 'preparation' | 'occurred' | 'canon';
 
 export type PasteSourceRequest = {
     title: null | string;
     text: null | string;
     category?: null | string;
     knowledgeStatus?: null | string;
+    sessionNumber?: null | number | string;
 };
 
 export type ProblemDetails = {
@@ -72,6 +74,7 @@ export type SourceDto = {
     origin: SourceOriginDto;
     category: null | SourceCategoryDto;
     knowledgeStatus: KnowledgeStatusDto;
+    sessionNumber: null | number | string;
     availability: SourceAvailabilityDto;
     lastPublishedAt: null | string;
     processing: null | SourceProcessingDto;
