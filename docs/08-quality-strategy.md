@@ -24,7 +24,7 @@ Test behaviour at the cheapest layer that provides confidence. Most tests live b
 - Tailwind from block 00, aligned to the durable tokens and visual direction in `DESIGN.md`.
 - Vitest as the test runner.
 - Angular Testing Library for behaviour-first component tests.
-- Playwright for E2E, with axe WCAG 2.2 AA checks and screenshots on every reached state (`conventions/frontend-design-review.md`). E2E starts its own API on port 5054 and web server on 4210, apart from the development ports 5044 and 4200, with its own migrated database (`lorekeeper_e2e` locally; CI passes its own connection string) and no AI provider, so every pasted source reaches the failed-embedding state.
+- Playwright for E2E, with axe WCAG 2.2 AA checks and screenshots on every reached state (`conventions/frontend-design-review.md`). E2E starts its own API on port 5054 and web server on 4210, apart from the development ports 5044 and 4200, with its own migrated database (`lorekeeper_e2e` on the `docker compose` PostgreSQL at port 5433, not the Aspire one; CI passes its own connection string) and no AI provider, so every pasted source reaches the failed-embedding state.
 - Angular ESLint, Prettier and TypeScript strict mode.
 - Avoid shallow tests coupled to component internals.
 

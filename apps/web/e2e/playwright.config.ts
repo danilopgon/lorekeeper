@@ -20,6 +20,8 @@ export default defineConfig({
       cwd: '../../..',
       // Its own ports, so a development API with a working AI provider is never reused by mistake.
       url: 'http://127.0.0.1:5054/health',
+      // Covers the migration run and the API start, two `dotnet run` calls on a cold build.
+      timeout: 120_000,
       reuseExistingServer: !process.env.CI,
       env: {
         ASPNETCORE_ENVIRONMENT: 'Development',
