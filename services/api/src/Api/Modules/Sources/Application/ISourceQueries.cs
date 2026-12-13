@@ -34,6 +34,6 @@ public interface ISourceQueries
     /// <summary>The published text and chunk locators of a non-removed source, or null when nothing is published.</summary>
     Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 
-    /// <summary>The published version and chunk locators of a non-removed source, or null when nothing is published.</summary>
+    /// <summary>The published version's id and chunk locators, without its text, of a non-removed source; null when nothing is published.</summary>
     Task<PublishedChunks?> GetPublishedChunksAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }

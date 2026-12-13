@@ -87,6 +87,27 @@ public sealed class ChatCitationsEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_citation_of_a_turn_still_streaming_can_be_opened()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
+        await _api.PublishAsync(campaignId, "Sesión 2", "Tomás muere en el río.");
+        var threadId = await _api.CreateThreadAsync(campaignId);
+        var gate = new TaskCompletionSource();
+        _api.Chat.Script = ScriptedChatModel.Gated(gate.Task, "Tomás muere [F1]. Lo ", "lloran.");
+
+        await using var stream = await _api.AskAsync(campaignId, threadId, "¿Está vivo Tomás?");
+        (await stream.ReadAsync()).Name.Should().Be("turn-started");
+        var citation = await stream.ReadAsync();
+        citation.Name.Should().Be("citation");
+
+        var view = await GetViewAsync(campaignId, citation.Data["citation"]!["id"]!.GetValue<string>());
+        view["sourceState"]!.GetValue<string>().Should().Be("available");
+
+        gate.SetResult();
+        (await stream.ReadToEndAsync())[^1].Name.Should().Be("turn-completed");
+    }
+
+    [Fact]
     public async Task A_citation_is_found_only_in_its_own_campaign()
     {
         var (_, _, citation) = await CiteNotesAsync();

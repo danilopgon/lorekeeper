@@ -41,7 +41,7 @@ public static class CitedSourceResolution
     /// <summary>
     /// Available while the cited version is still published, linking to the cited chunk. Updated once another version is
     /// published, linking to its first chunk with the same heading path, or to its start when none has it. Removed, with
-    /// no link, when nothing is published any more.
+    /// no link, when nothing is published any more. Heading paths match exactly: a renamed heading links to the start.
     /// </summary>
     public static CitedSource Resolve(ResolveCitedSourceQuery citation, PublishedChunks? published)
     {

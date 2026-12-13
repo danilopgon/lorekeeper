@@ -44,7 +44,8 @@ public sealed class GetChatCitationHandler(ChatLookup lookup, IChatQueries chats
             {
                 CitedSourceState.Available => ChatCitationSourceStateDto.Available,
                 CitedSourceState.Updated => ChatCitationSourceStateDto.Updated,
-                _ => ChatCitationSourceStateDto.Removed
+                CitedSourceState.Removed => ChatCitationSourceStateDto.Removed,
+                _ => throw new InvalidOperationException($"Unknown cited source state {source.Value.State}.")
             },
             source.Value.Current is { } current
                 ? new ChatCitationLocationDto(
