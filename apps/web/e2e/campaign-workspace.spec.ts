@@ -22,10 +22,10 @@ test('creates a campaign and moves between its workspace sections', async ({ pag
   await campaign.getByRole('link', { name: 'Chat' }).click();
   await expect(page).toHaveTitle('Chat — Lorekeeper');
   await expect(page.getByRole('heading', { level: 1, name: campaignName })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'El chat aún no está disponible' })).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await expect(page.getByRole('button')).toHaveCount(0);
-  await expectAccessibleState(page, testInfo, 'chat shell');
+  await expect(page.getByRole('heading', { level: 2, name: 'Conversaciones' })).toBeVisible();
+  await expect(page.getByText('Añade fuentes para consultar esta campaña.')).toBeVisible();
+  await expect(page.getByText('Aún no hay conversaciones en esta campaña.')).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'empty chat');
 
   const sections = page.getByRole('navigation', { name: 'Secciones de la campaña' });
   await sections.getByRole('link', { name: 'Fuentes' }).click();

@@ -1,0 +1,135 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { chatErrorMessage, toChatApiError } from '../../api/chat-api-error';
+import { ChatCommands } from '../../api/chat-commands.service';
+import { injectChatThreadQuery } from '../../api/chat.queries';
+import { ChatTurnComponent } from '../../ui/chat-turn/chat-turn.component';
+
+type Panel = 'rename' | 'delete' | null;
+
+/** One conversation: its questions and answers in order, with rename and delete. */
+@Component({
+  imports: [ChatTurnComponent, FormsModule, RouterLink],
+  selector: 'app-chat-thread',
+  templateUrl: './chat-thread.component.html',
+})
+export class ChatThreadComponent {
+  readonly campaignId = input.required<string>();
+  readonly threadId = input.required<string>();
+
+  private readonly commands = inject(ChatCommands);
+  private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  private readonly optionalCampaignId = computed<string | undefined>(() => this.campaignId());
+  private readonly optionalThreadId = computed<string | undefined>(() => this.threadId());
+  protected readonly thread = injectChatThreadQuery(this.optionalCampaignId, this.optionalThreadId);
+
+  /** The loaded thread, only while it is the one the URL names. */
+  protected readonly current = computed(() => {
+    if (!this.thread.hasValue()) {
+      return undefined;
+    }
+    const thread = this.thread.value();
+    return thread.id === this.threadId() && thread.campaignId === this.campaignId()
+      ? thread
+      : undefined;
+  });
+  protected readonly title = computed(() => this.current()?.title ?? 'Nueva conversación');
+  protected readonly loadError = computed<'missing' | 'recoverable' | null>(() => {
+    const error = this.thread.error();
+    if (!error) {
+      return null;
+    }
+    const mapped = toChatApiError(error);
+    return mapped.kind === 'notFound' || mapped.code === 'chat_thread_id_invalid'
+      ? 'missing'
+      : 'recoverable';
+  });
+
+  protected readonly panel = signal<Panel>(null);
+  protected readonly busy = signal(false);
+  protected readonly titleError = signal<string | null>(null);
+  protected readonly actionError = signal<string | null>(null);
+  protected newTitle = '';
+
+  protected open(panel: Exclude<Panel, null>): void {
+    this.newTitle = this.current()?.title ?? '';
+    this.titleError.set(null);
+    this.actionError.set(null);
+    this.panel.set(panel);
+    this.focusAfterRender(panel === 'rename' ? '#thread-title' : '#thread-delete-confirm');
+  }
+
+  protected close(): void {
+    const panel = this.panel();
+    this.panel.set(null);
+    this.focusAfterRender(panel === 'delete' ? '#thread-delete' : '#thread-rename');
+  }
+
+  protected async rename(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.titleError.set(null);
+    this.actionError.set(null);
+    try {
+      await this.commands.renameThread(this.campaignId(), this.threadId(), this.newTitle);
+      this.thread.reload();
+      this.close();
+    } catch (error) {
+      const mapped = toChatApiError(error);
+      if (mapped.kind === 'fieldError') {
+        this.titleError.set(chatErrorMessage(mapped.code));
+      } else {
+        this.actionError.set(chatErrorMessage(mapped.code));
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.actionError.set(null);
+    try {
+      await this.commands.deleteThread(this.campaignId(), this.threadId());
+      await this.leave();
+    } catch (error) {
+      const mapped = toChatApiError(error);
+      if (mapped.kind === 'notFound') {
+        await this.leave();
+        return;
+      }
+      this.actionError.set(chatErrorMessage(mapped.code));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async leave(): Promise<void> {
+    await this.router.navigate(['/campaigns', this.campaignId(), 'chat']);
+  }
+
+  /** Focuses an element once the panel change has rendered, since it may not exist yet. */
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+}

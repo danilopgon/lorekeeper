@@ -1,0 +1,9 @@
+<app-campaign-workspace-shell workspaceKind="chat">
+  <ng-template let-campaign>
+    @if (threadId(); as threadId) {
+      <app-chat-thread [campaignId]="campaign.id" [threadId]="threadId" />
+    } @else {
+      <app-chat-thread-list [campaignId]="campaign.id" />
+    }
+  </ng-template>
+</app-campaign-workspace-shell>

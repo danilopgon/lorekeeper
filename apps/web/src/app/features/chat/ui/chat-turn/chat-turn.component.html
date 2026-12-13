@@ -1,0 +1,84 @@
+<article
+  class="border-b border-dotted border-border-strong py-6 last:border-b-0"
+  [attr.aria-labelledby]="'question-' + turn().id"
+>
+  <h3 [id]="'question-' + turn().id" class="text-xl font-semibold">{{ turn().question }}</h3>
+
+  @switch (turn().state) {
+    @case ('failed') {
+      <p class="mt-3 font-semibold text-pimenton-deep">{{ errorMessage() }}</p>
+    }
+    @default {
+      @if (turn().grounding === 'limitation') {
+        <div class="mt-3 border-l-2 border-ink-tertiary bg-ink-primary/5 px-4 py-3">
+          <p class="folio text-ink-secondary">Las notas no lo recogen</p>
+          @if (turn().answer; as answer) {
+            <p class="mt-2 text-lg whitespace-pre-line">{{ answer }}</p>
+          }
+        </div>
+      } @else if (segments().length > 0) {
+        <p class="mt-3 text-lg">
+          @for (segment of segments(); track $index) {
+            @if (segment.kind === 'citation') {
+              <button
+                type="button"
+                class="action-link font-mono text-sm"
+                [attr.aria-label]="'Ir a la cita ' + segment.number"
+                (click)="focusCitation(segment.number)"
+              >
+                [{{ segment.number }}]
+              </button>
+            } @else {
+              <span class="whitespace-pre-line">{{ segment.text }}</span>
+            }
+          }
+        </p>
+      }
+      @if (turn().state === 'streaming') {
+        <p class="mt-3 text-ink-secondary">Respondiendo…</p>
+      }
+    }
+  }
+
+  @if (turn().state !== 'failed' && cited().length > 0) {
+    <ol class="m-0 mt-4 list-none p-0" aria-label="Fragmentos citados">
+      @for (citation of cited(); track citation.id) {
+        <li
+          [id]="anchor(citation.number)"
+          class="mt-3 border-l-2 border-border-strong pl-4"
+          tabindex="-1"
+        >
+          <p>
+            <span class="font-mono text-sm text-ink-secondary">[{{ citation.number }}]</span>
+            <span class="ml-2 font-mono text-sm font-semibold text-pimenton-deep">{{
+              citation.sourceTitle
+            }}</span>
+          </p>
+          <p class="mt-1 font-mono text-sm text-ink-secondary">{{ locator(citation) }}</p>
+          <p class="mt-1 text-ink-secondary">{{ evidence(citation) }}</p>
+          <p class="mt-1 line-clamp-4 font-serif whitespace-pre-line text-ink-secondary italic">
+            {{ citation.text }}
+          </p>
+        </li>
+      }
+    </ol>
+  }
+
+  @if (turn().state !== 'failed' && closest().length > 0) {
+    <h4 class="mt-4 text-lg">Fragmentos más cercanos</h4>
+    <ul class="m-0 list-none p-0">
+      @for (citation of closest(); track citation.id) {
+        <li class="mt-3 border-l-2 border-border-strong pl-4">
+          <p class="font-mono text-sm font-semibold text-pimenton-deep">
+            {{ citation.sourceTitle }}
+          </p>
+          <p class="mt-1 font-mono text-sm text-ink-secondary">{{ locator(citation) }}</p>
+          <p class="mt-1 text-ink-secondary">{{ evidence(citation) }}</p>
+          <p class="mt-1 line-clamp-4 font-serif whitespace-pre-line text-ink-secondary italic">
+            {{ citation.text }}
+          </p>
+        </li>
+      }
+    </ul>
+  }
+</article>
