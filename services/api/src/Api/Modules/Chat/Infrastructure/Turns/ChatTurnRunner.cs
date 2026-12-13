@@ -110,6 +110,8 @@ public sealed class ChatTurnRunner(
             }
             else
             {
+                // Completed in a save that committed as the turn was cancelled: the final turn carries the whole answer.
+                errorCode = ChatTurnErrors.InterruptedCode;
                 var thread = await scope.ServiceProvider.GetRequiredService<IChatQueries>()
                     .GetThreadAsync(work.CampaignId, work.ThreadId, lifetime.ApplicationStopping);
                 if (thread?.Turns.SingleOrDefault(stored => stored.Id == CanonicalUuid.Format(work.TurnId)) is { } completed)

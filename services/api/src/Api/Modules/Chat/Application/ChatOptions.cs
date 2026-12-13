@@ -15,16 +15,19 @@ public sealed class ChatOptions : IValidatableObject
     /// <summary>How often a turn's event stream sends a <c>: ping</c> comment (`06`).</summary>
     public TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>The longest delay a .NET timer accepts, about 49.7 days.</summary>
+    public static readonly TimeSpan MaxTimerDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (TurnTimeout <= TimeSpan.Zero)
+        if (TurnTimeout <= TimeSpan.Zero || TurnTimeout > MaxTimerDelay)
         {
-            yield return new ValidationResult("Chat:TurnTimeout must be positive.", [nameof(TurnTimeout)]);
+            yield return new ValidationResult("Chat:TurnTimeout must be positive and at most 49 days.", [nameof(TurnTimeout)]);
         }
 
-        if (PingInterval <= TimeSpan.Zero)
+        if (PingInterval <= TimeSpan.Zero || PingInterval > MaxTimerDelay)
         {
-            yield return new ValidationResult("Chat:PingInterval must be positive.", [nameof(PingInterval)]);
+            yield return new ValidationResult("Chat:PingInterval must be positive and at most 49 days.", [nameof(PingInterval)]);
         }
     }
 }
