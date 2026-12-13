@@ -2,6 +2,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -68,12 +69,17 @@ export class ChatThreadComponent {
   protected newTitle = '';
 
   private readonly loadedId = computed(() => this.current()?.id);
+  /** Changes whenever a panel opens or closes, so a late reply never acts on a newer panel. */
+  private panelGeneration = 0;
+  private destroyed = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     // The same component shows the next thread when the URL changes: nothing of the last one stays open.
     effect(() => {
       this.threadId();
       untracked(() => {
+        this.panelGeneration++;
         this.panel.set(null);
         this.newTitle = '';
         this.titleError.set(null);
@@ -92,12 +98,14 @@ export class ChatThreadComponent {
     this.newTitle = this.current()?.title ?? '';
     this.titleError.set(null);
     this.actionError.set(null);
+    this.panelGeneration++;
     this.panel.set(panel);
     this.focusAfterRender(panel === 'rename' ? '#thread-title' : '#thread-delete-confirm');
   }
 
   protected close(): void {
     const panel = this.panel();
+    this.panelGeneration++;
     this.panel.set(null);
     this.focusAfterRender(panel === 'delete' ? '#thread-delete' : '#thread-rename');
   }
@@ -109,11 +117,17 @@ export class ChatThreadComponent {
     this.busy.set(true);
     this.titleError.set(null);
     this.actionError.set(null);
+    const generation = this.panelGeneration;
     try {
       await this.commands.renameThread(this.campaignId(), this.threadId(), this.newTitle);
       this.thread.reload();
-      this.close();
+      if (generation === this.panelGeneration) {
+        this.close();
+      }
     } catch (error) {
+      if (generation !== this.panelGeneration) {
+        return;
+      }
       const mapped = toChatApiError(error);
       if (mapped.kind === 'fieldError') {
         this.titleError.set(chatErrorMessage(mapped.code));
@@ -131,13 +145,17 @@ export class ChatThreadComponent {
     }
     this.busy.set(true);
     this.actionError.set(null);
+    const threadId = this.threadId();
     try {
-      await this.commands.deleteThread(this.campaignId(), this.threadId());
-      await this.leave();
+      await this.commands.deleteThread(this.campaignId(), threadId);
+      await this.leave(threadId);
     } catch (error) {
       const mapped = toChatApiError(error);
       if (mapped.kind === 'notFound') {
-        await this.leave();
+        await this.leave(threadId);
+        return;
+      }
+      if (this.destroyed || this.threadId() !== threadId) {
         return;
       }
       this.actionError.set(chatErrorMessage(mapped.code));
@@ -146,7 +164,11 @@ export class ChatThreadComponent {
     }
   }
 
-  private async leave(): Promise<void> {
+  /** Goes back to the list, unless the operator has already left this thread. */
+  private async leave(threadId: string): Promise<void> {
+    if (this.destroyed || this.threadId() !== threadId) {
+      return;
+    }
     await this.router.navigate(['/campaigns', this.campaignId(), 'chat'], {
       state: { [focusListHeading]: true },
     });

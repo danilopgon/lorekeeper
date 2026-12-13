@@ -178,6 +178,26 @@ describe('ChatThreadComponent', () => {
     });
   });
 
+  it('does not leave for the list when the operator moved to another thread meanwhile', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    (await expectThread()).flush(thread([]));
+    await settle();
+    element<HTMLButtonElement>('#thread-delete').click();
+    await settle();
+    element<HTMLButtonElement>('#thread-delete-confirm').click();
+    const deletion = await expectRequest('DELETE');
+
+    fixture.componentRef.setInput('threadId', '00000000-0000-4000-8000-0000000000ff');
+    deletion.flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => {
+      http.expectOne(
+        `/api/campaigns/${campaignId}/chat/threads/00000000-0000-4000-8000-0000000000ff`,
+      );
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('says when the thread does not exist', async () => {
     (await expectThread()).flush(
       { code: 'chat_thread_not_found' },
