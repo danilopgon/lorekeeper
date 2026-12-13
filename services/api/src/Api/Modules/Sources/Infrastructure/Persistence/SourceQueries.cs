@@ -2,6 +2,7 @@ using Api.Common.Persistence;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.ResolveCitedSource;
 using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
@@ -169,6 +170,26 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         return new PublishedSourceText(
             version.OriginalText,
             chunks.Select(chunk => new SourceTextChunkDto(CanonicalUuid.Format(chunk.Id), chunk.HeadingPath, chunk.StartLine, chunk.EndLine)).ToList());
+    }
+
+    public async Task<PublishedChunks?> GetPublishedChunksAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        var versionId = await Live(campaignId)
+            .Where(source => source.Id == sourceId)
+            .Select(source => source.PublishedVersionId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (versionId is not { } published)
+        {
+            return null;
+        }
+
+        var chunks = await dbContext.Chunks.AsNoTracking()
+            .Where(chunk => chunk.SourceVersionId == published && chunk.CampaignId == campaignId)
+            .OrderBy(chunk => chunk.Ordinal)
+            .Select(chunk => new PublishedChunk(chunk.Id, chunk.HeadingPath, chunk.StartLine, chunk.EndLine))
+            .ToListAsync(cancellationToken);
+
+        return new PublishedChunks(sourceId, published, chunks);
     }
 
     private sealed record SearchRow(

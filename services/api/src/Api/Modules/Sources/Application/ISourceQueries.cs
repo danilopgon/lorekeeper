@@ -1,5 +1,6 @@
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.ResolveCitedSource;
 using Api.Modules.Sources.Application.SearchSources;
 
 namespace Api.Modules.Sources.Application;
@@ -32,4 +33,7 @@ public interface ISourceQueries
 
     /// <summary>The published text and chunk locators of a non-removed source, or null when nothing is published.</summary>
     Task<PublishedSourceText?> GetPublishedTextAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
+
+    /// <summary>The published version and chunk locators of a non-removed source, or null when nothing is published.</summary>
+    Task<PublishedChunks?> GetPublishedChunksAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }

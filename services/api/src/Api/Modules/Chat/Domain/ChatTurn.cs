@@ -211,3 +211,14 @@ public static class ChatTurnErrors
             ? id
             : Error.Validation("chat_turn_id_invalid", "Chat turn id is invalid.");
 }
+
+public static class ChatCitationErrors
+{
+    /// <summary>Also the answer for a citation of another campaign, or of a failed turn, which shows none (`06`).</summary>
+    public static Error NotFound { get; } = Error.NotFound("chat_citation_not_found", "Chat citation was not found.");
+
+    public static Result<Guid> ParseId(string? value) =>
+        CanonicalUuid.TryParse(value, out var id)
+            ? id
+            : Error.Validation("chat_citation_id_invalid", "Chat citation id is invalid.");
+}

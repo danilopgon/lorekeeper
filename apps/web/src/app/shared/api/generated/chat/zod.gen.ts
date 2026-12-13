@@ -49,7 +49,26 @@ export const zChatCitationEventDto = z.object({
     })
 });
 
+export const zChatCitationLocationDto = z.object({
+    sourceId: z.string(),
+    chunkId: z.string(),
+    startLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    endLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ])
+});
+
 export const zChatCitationRoleDto = z.enum(['cited', 'closest']);
+
+export const zChatCitationSourceStateDto = z.enum([
+    'available',
+    'updated',
+    'removed'
+]);
 
 export const zChatGroundingDto = z.enum(['cited', 'limitation']);
 
@@ -217,6 +236,12 @@ export const zChatCitationDto = z.object({
     text: z.string()
 });
 
+export const zChatCitationViewDto = z.object({
+    citation: zChatCitationDto,
+    sourceState: zChatCitationSourceStateDto,
+    current: zChatCitationLocationDto.nullable()
+});
+
 export const zChatTurnDto = z.object({
     id: z.string(),
     ordinal: z.union([
@@ -276,6 +301,16 @@ export const zAskChatQuestionResponse = z.union([
     zChatTurnCompletedEventDto,
     zChatTurnFailedEventDto
 ]);
+
+export const zGetChatCitationPath = z.object({
+    campaignId: z.string(),
+    citationId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetChatCitationResponse = zChatCitationViewDto;
 
 export const zListChatThreadsPath = z.object({
     campaignId: z.string()
