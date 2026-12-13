@@ -91,3 +91,17 @@ public enum ChatCitationRoleDto
     [JsonStringEnumMemberName("cited")] Cited,
     [JsonStringEnumMemberName("closest")] Closest
 }
+
+/// <summary>A citation with its source as it is now (`06`): the kept text always shows, whatever happened to the source.</summary>
+public sealed record ChatCitationViewDto(ChatCitationDto Citation, ChatCitationSourceStateDto SourceState, ChatCitationLocationDto? Current);
+
+/// <summary>The chunk of the source's published version to link to.</summary>
+public sealed record ChatCitationLocationDto(string SourceId, string ChunkId, int StartLine, int EndLine);
+
+[JsonConverter(typeof(JsonStringEnumConverter<ChatCitationSourceStateDto>))]
+public enum ChatCitationSourceStateDto
+{
+    [JsonStringEnumMemberName("available")] Available,
+    [JsonStringEnumMemberName("updated")] Updated,
+    [JsonStringEnumMemberName("removed")] Removed
+}

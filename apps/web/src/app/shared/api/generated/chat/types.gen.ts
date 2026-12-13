@@ -48,7 +48,22 @@ export type ChatCitationEventDto = {
     };
 };
 
+export type ChatCitationLocationDto = {
+    sourceId: string;
+    chunkId: string;
+    startLine: number | string;
+    endLine: number | string;
+};
+
 export type ChatCitationRoleDto = 'cited' | 'closest';
+
+export type ChatCitationSourceStateDto = 'available' | 'updated' | 'removed';
+
+export type ChatCitationViewDto = {
+    citation: ChatCitationDto;
+    sourceState: ChatCitationSourceStateDto;
+    current: null | ChatCitationLocationDto;
+};
 
 export type ChatGroundingDto = 'cited' | 'limitation';
 
@@ -206,6 +221,38 @@ export type AskChatQuestionResponses = {
 };
 
 export type AskChatQuestionResponse = AskChatQuestionResponses[keyof AskChatQuestionResponses];
+
+export type GetChatCitationData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        citationId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/chat/citations/{citationId}';
+};
+
+export type GetChatCitationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetChatCitationError = GetChatCitationErrors[keyof GetChatCitationErrors];
+
+export type GetChatCitationResponses = {
+    /**
+     * OK
+     */
+    200: ChatCitationViewDto;
+};
+
+export type GetChatCitationResponse = GetChatCitationResponses[keyof GetChatCitationResponses];
 
 export type ListChatThreadsData = {
     body?: never;

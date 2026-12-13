@@ -2,6 +2,7 @@ using Api.Common.Persistence;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.ResolveCitedSource;
 using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
@@ -169,6 +170,27 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         return new PublishedSourceText(
             version.OriginalText,
             chunks.Select(chunk => new SourceTextChunkDto(CanonicalUuid.Format(chunk.Id), chunk.HeadingPath, chunk.StartLine, chunk.EndLine)).ToList());
+    }
+
+    public async Task<PublishedChunks?> GetPublishedChunksAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        // One statement, so a publish that commits meanwhile cannot pair one version with another's chunks. A published
+        // version always has chunks (its text is never blank), so no rows means nothing is published.
+        var rows = await (
+                from source in Live(campaignId)
+                join chunk in dbContext.Chunks.AsNoTracking()
+                    on new { VersionId = source.PublishedVersionId!.Value, source.CampaignId } equals new { VersionId = chunk.SourceVersionId, chunk.CampaignId }
+                where source.Id == sourceId
+                orderby chunk.Ordinal
+                select new { chunk.SourceVersionId, chunk.Id, chunk.HeadingPath, chunk.StartLine, chunk.EndLine })
+            .ToListAsync(cancellationToken);
+
+        return rows.Count == 0
+            ? null
+            : new PublishedChunks(
+                sourceId,
+                rows[0].SourceVersionId,
+                rows.Select(row => new PublishedChunk(row.Id, row.HeadingPath, row.StartLine, row.EndLine)).ToList());
     }
 
     private sealed record SearchRow(

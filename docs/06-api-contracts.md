@@ -437,8 +437,6 @@ Retries the last turn when it failed. Same response and events as asking. Errors
 
 ### `GET /chat/citations/{citationId}`
 
-Ships in slice 4d (#69).
-
 `200`:
 
 ```json
@@ -452,9 +450,10 @@ Ships in slice 4d (#69).
 - `sourceState` is `available`, `updated` or `removed` (`03`).
 - `current` is the chunk of the published version to link to:
   - for `available`, the cited chunk;
-  - for `updated`, the first chunk with the same heading path, or `null` when none has it;
+  - for `updated`, the first chunk with the same heading path, or the first chunk of the text when none has it (`03`);
   - for `removed`, always `null`.
-- Errors: `400 chat_citation_id_invalid`; `404 chat_citation_not_found`, also for a citation of another campaign.
+- `citation` is the kept snapshot, unchanged whatever happened to the source.
+- Errors: `400 chat_citation_id_invalid`; `404 chat_citation_not_found`, also for a citation of another campaign or of a failed turn, which shows no citations.
 
 ## External integrations
 

@@ -48,4 +48,11 @@ public sealed class ChatQueries(ChatDbContext dbContext) : IChatQueries
             summary.LastActivityAt,
             turns.Select(turn => ChatTurnMapping.ToDto(turn, citations[turn.Id])).ToList());
     }
+
+    public Task<ChatCitation?> GetCitationAsync(Guid campaignId, Guid citationId, CancellationToken cancellationToken) =>
+        (from citation in dbContext.Citations.AsNoTracking()
+         join turn in dbContext.Turns.AsNoTracking() on citation.TurnId equals turn.Id
+         where citation.Id == citationId && citation.CampaignId == campaignId && turn.State != ChatTurnState.Failed
+         select citation)
+        .SingleOrDefaultAsync(cancellationToken);
 }

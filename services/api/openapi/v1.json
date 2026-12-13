@@ -994,6 +994,66 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/chat/citations/{citationId}": {
+      "get": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Get a Chat citation",
+        "description": "The cited fragment as the answer used it, with its source as it is now: available, updated or removed, and the chunk of the published version to link to.",
+        "operationId": "GetChatCitation",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "citationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCitationViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns/{campaignId}/chat/threads": {
       "get": {
         "tags": [
@@ -1801,11 +1861,77 @@
           }
         }
       },
+      "ChatCitationLocationDto": {
+        "required": [
+          "sourceId",
+          "chunkId",
+          "startLine",
+          "endLine"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "chunkId": {
+            "type": "string"
+          },
+          "startLine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "endLine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ChatCitationRoleDto": {
         "enum": [
           "cited",
           "closest"
         ]
+      },
+      "ChatCitationSourceStateDto": {
+        "enum": [
+          "available",
+          "updated",
+          "removed"
+        ]
+      },
+      "ChatCitationViewDto": {
+        "required": [
+          "citation",
+          "sourceState",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/ChatCitationDto"
+          },
+          "sourceState": {
+            "$ref": "#/components/schemas/ChatCitationSourceStateDto"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChatCitationLocationDto"
+              }
+            ]
+          }
+        }
       },
       "ChatGroundingDto": {
         "enum": [
