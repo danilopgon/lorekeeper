@@ -25,6 +25,8 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | `Ai__ChatModel` | API | Default: the development model recorded in `05` |
 | `Ai__EmbeddingTimeout` / `Ai__ChatTimeout` | API | Per-attempt timeouts; defaults `00:00:30` / `00:02:00` |
 | `Ai__MaxRetries` | API | Retries after the first attempt for transient failures; default `2` |
+| `Ai__ChatContextTokens` | API | The chat model's context window that answer prompts are packed into (`05`, Grounded answers); default `4096` |
+| `Chat__TurnTimeout` | API | Longest a Chat turn may run, retrieval and generation together (`05`); default `00:05:00` |
 
 Each block that adds a variable records it here.
 

@@ -420,8 +420,10 @@ Events:
   - It closes the request when the operator switches thread or campaign. The turn keeps running on the server.
   - After any interruption, or when it shows a thread again, it loads `GET /chat/threads/{threadId}`. A turn still `streaming` there is shown as in progress, and the client loads the thread again every 2 seconds until the turn completes or fails.
 - **Failure codes:**
-  - `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`, `ai_response_truncated` (`05`).
-  - `chat_turn_interrupted`: the API restarted while the turn was streaming.
+  - `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response`, `ai_response_truncated` (`05`). A turn that runs past `Chat:TurnTimeout` fails as `ai_provider_unavailable` (`05`).
+  - `chat_turn_interrupted`: the turn stopped before it finished. The API stopped or restarted while it was streaming (the stored turn fails at the next start), the thread was deleted while it streamed, or the server failed unexpectedly.
+- **Deleting a thread while it streams:** the delete succeeds. The open stream ends with `turn-failed` and `chat_turn_interrupted`, and nothing more of the turn is stored.
+- **Server:** the request only starts the turn; a background runner finishes it whether or not the client still reads. The turn's events are buffered for its own request; a second request never receives them.
 - **Retrieval failure:** if the question cannot be embedded, the turn fails with the provider's `ai_*` code (`05`, Fusion).
 
 ### `POST /chat/threads/{threadId}/turns/{turnId}/retry`
@@ -434,6 +436,8 @@ Retries the last turn when it failed. Same response and events as asking. Errors
 - `409 chat_turn_in_progress`.
 
 ### `GET /chat/citations/{citationId}`
+
+Ships in slice 4d (#69).
 
 `200`:
 

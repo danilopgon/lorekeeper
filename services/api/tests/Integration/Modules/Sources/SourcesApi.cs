@@ -1,5 +1,6 @@
 using Api.Common.Ai;
 using Api.Common.Persistence;
+using Api.Modules.Sources.Infrastructure.Ingestion;
 using Integration.Common.Ai.Fakes;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -53,7 +54,7 @@ internal sealed class SourcesApi : IAsyncDisposable
                 services.Replace(ServiceDescriptor.Singleton<IEmbeddingGenerator>(new FakeEmbeddingGenerator()));
                 if (!runWorker)
                 {
-                    ApiFactory.RemoveIngestionWorker(services);
+                    services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(SourceIngestionWorker)));
                 }
 
                 configureServices?.Invoke(services);

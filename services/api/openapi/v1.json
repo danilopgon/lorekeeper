@@ -868,6 +868,132 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/chat/threads/{threadId}/turns": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Ask a question in a Chat thread",
+        "description": "Starts a turn and streams its answer as server-sent events: `turn-started`, then `citation` and `answer-delta` events, and exactly one `turn-completed` or `turn-failed`. Each citation comes before the first delta that shows its number. A `: ping` comment is sent every 15 s. Closing the request does not stop the turn: load the thread to see how it ended.",
+        "operationId": "AskChatQuestion",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AskChatQuestionRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AskChatQuestionRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AskChatQuestionRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChatTurnStartedEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatAnswerDeltaEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatCitationEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatTurnCompletedEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatTurnFailedEventDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns/{campaignId}/chat/threads": {
       "get": {
         "tags": [
@@ -1179,6 +1305,100 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/chat/threads/{threadId}/turns/{turnId}/retry": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Retry the last Chat turn",
+        "description": "Answers the thread's last turn again after it failed, with the same question; the events are those of asking.",
+        "operationId": "RetryChatTurn",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "threadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChatTurnStartedEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatAnswerDeltaEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatCitationEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatTurnCompletedEventDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChatTurnFailedEventDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns": {
       "get": {
         "tags": [
@@ -1339,6 +1559,20 @@
   },
   "components": {
     "schemas": {
+      "AskChatQuestionRequest": {
+        "required": [
+          "question"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CampaignDto": {
         "required": [
           "id",
@@ -1361,6 +1595,29 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ChatAnswerDeltaEventDto": {
+        "required": [
+          "campaignId",
+          "threadId",
+          "turnId",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "turnId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -1437,6 +1694,110 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "ChatCitationEventDto": {
+        "required": [
+          "campaignId",
+          "threadId",
+          "turnId",
+          "citation"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "turnId": {
+            "type": "string"
+          },
+          "citation": {
+            "required": [
+              "id",
+              "number",
+              "role",
+              "sourceId",
+              "sourceTitle",
+              "knowledgeStatus",
+              "sessionNumber",
+              "headingPath",
+              "startLine",
+              "endLine",
+              "text"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "null",
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "role": {
+                "enum": [
+                  "cited",
+                  "closest"
+                ]
+              },
+              "sourceId": {
+                "type": "string"
+              },
+              "sourceTitle": {
+                "type": "string"
+              },
+              "knowledgeStatus": {
+                "enum": [
+                  "unknown",
+                  "preparation",
+                  "occurred",
+                  "canon"
+                ]
+              },
+              "sessionNumber": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "null",
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "headingPath": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "startLine": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "endLine": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -1537,6 +1898,176 @@
           }
         }
       },
+      "ChatTurnCompletedEventDto": {
+        "required": [
+          "campaignId",
+          "threadId",
+          "turn"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "turn": {
+            "required": [
+              "id",
+              "ordinal",
+              "question",
+              "state",
+              "answer",
+              "grounding",
+              "citations",
+              "errorCode",
+              "createdAt",
+              "completedAt"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ordinal": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "question": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "streaming",
+                  "completed",
+                  "failed"
+                ]
+              },
+              "answer": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "grounding": {
+                "enum": [
+                  "cited",
+                  "limitation"
+                ]
+              },
+              "citations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "id",
+                    "number",
+                    "role",
+                    "sourceId",
+                    "sourceTitle",
+                    "knowledgeStatus",
+                    "sessionNumber",
+                    "headingPath",
+                    "startLine",
+                    "endLine",
+                    "text"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "null",
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "role": {
+                      "enum": [
+                        "cited",
+                        "closest"
+                      ]
+                    },
+                    "sourceId": {
+                      "type": "string"
+                    },
+                    "sourceTitle": {
+                      "type": "string"
+                    },
+                    "knowledgeStatus": {
+                      "enum": [
+                        "unknown",
+                        "preparation",
+                        "occurred",
+                        "canon"
+                      ]
+                    },
+                    "sessionNumber": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "null",
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "headingPath": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "startLine": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "endLine": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "errorCode": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completedAt": {
+                "type": [
+                  "null",
+                  "string"
+                ],
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
       "ChatTurnDto": {
         "required": [
           "id",
@@ -1607,6 +2138,199 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "ChatTurnFailedEventDto": {
+        "required": [
+          "campaignId",
+          "threadId",
+          "turnId",
+          "errorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "turnId": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatTurnStartedEventDto": {
+        "required": [
+          "campaignId",
+          "threadId",
+          "turn"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "turn": {
+            "required": [
+              "id",
+              "ordinal",
+              "question",
+              "state",
+              "answer",
+              "grounding",
+              "citations",
+              "errorCode",
+              "createdAt",
+              "completedAt"
+            ],
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ordinal": {
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "format": "int32"
+              },
+              "question": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "streaming",
+                  "completed",
+                  "failed"
+                ]
+              },
+              "answer": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "grounding": {
+                "enum": [
+                  "cited",
+                  "limitation"
+                ]
+              },
+              "citations": {
+                "type": "array",
+                "items": {
+                  "required": [
+                    "id",
+                    "number",
+                    "role",
+                    "sourceId",
+                    "sourceTitle",
+                    "knowledgeStatus",
+                    "sessionNumber",
+                    "headingPath",
+                    "startLine",
+                    "endLine",
+                    "text"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "null",
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "role": {
+                      "enum": [
+                        "cited",
+                        "closest"
+                      ]
+                    },
+                    "sourceId": {
+                      "type": "string"
+                    },
+                    "sourceTitle": {
+                      "type": "string"
+                    },
+                    "knowledgeStatus": {
+                      "enum": [
+                        "unknown",
+                        "preparation",
+                        "occurred",
+                        "canon"
+                      ]
+                    },
+                    "sessionNumber": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "null",
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "headingPath": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "startLine": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "endLine": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "errorCode": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completedAt": {
+                "type": [
+                  "null",
+                  "string"
+                ],
+                "format": "date-time"
+              }
+            }
           }
         }
       },

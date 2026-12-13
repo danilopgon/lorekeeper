@@ -45,6 +45,31 @@ public sealed record ChatCitationDto(
     int EndLine,
     string Text);
 
+public sealed record AskChatQuestionRequest(string? Question);
+
+/// <summary>The SSE events of asking or retrying (`06`); each carries the campaign and thread so a client can drop stale ones.</summary>
+public static class ChatTurnEventNames
+{
+    public const string TurnStarted = "turn-started";
+    public const string AnswerDelta = "answer-delta";
+    public const string Citation = "citation";
+    public const string TurnCompleted = "turn-completed";
+    public const string TurnFailed = "turn-failed";
+}
+
+/// <summary>The turn as it starts: state <c>streaming</c> and no answer.</summary>
+public sealed record ChatTurnStartedEventDto(string CampaignId, string ThreadId, ChatTurnDto Turn);
+
+/// <summary>The next whole sentences of the answer, markers already renumbered.</summary>
+public sealed record ChatAnswerDeltaEventDto(string CampaignId, string ThreadId, string TurnId, string Text);
+
+/// <summary>Sent before the first delta that shows its number; closest fragments come before the turn completes.</summary>
+public sealed record ChatCitationEventDto(string CampaignId, string ThreadId, string TurnId, ChatCitationDto Citation);
+
+public sealed record ChatTurnCompletedEventDto(string CampaignId, string ThreadId, ChatTurnDto Turn);
+
+public sealed record ChatTurnFailedEventDto(string CampaignId, string ThreadId, string TurnId, string ErrorCode);
+
 [JsonConverter(typeof(JsonStringEnumConverter<ChatTurnStateDto>))]
 public enum ChatTurnStateDto
 {

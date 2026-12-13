@@ -2,6 +2,53 @@
 
 import * as z from 'zod';
 
+export const zAskChatQuestionRequest = z.object({
+    question: z.string().nullable()
+});
+
+export const zChatAnswerDeltaEventDto = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turnId: z.string(),
+    text: z.string()
+});
+
+export const zChatCitationEventDto = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turnId: z.string(),
+    citation: z.object({
+        id: z.string(),
+        number: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]).nullable(),
+        role: z.enum(['cited', 'closest']),
+        sourceId: z.string(),
+        sourceTitle: z.string(),
+        knowledgeStatus: z.enum([
+            'unknown',
+            'preparation',
+            'occurred',
+            'canon'
+        ]),
+        sessionNumber: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]).nullable(),
+        headingPath: z.array(z.string()),
+        startLine: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]),
+        endLine: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]),
+        text: z.string()
+    })
+});
+
 export const zChatCitationRoleDto = z.enum(['cited', 'closest']);
 
 export const zChatGroundingDto = z.enum(['cited', 'limitation']);
@@ -16,6 +63,119 @@ export const zChatThreadSummaryDto = z.object({
 
 export const zChatThreadListDto = z.object({
     threads: z.array(zChatThreadSummaryDto)
+});
+
+export const zChatTurnCompletedEventDto = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turn: z.object({
+        id: z.string(),
+        ordinal: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]),
+        question: z.string(),
+        state: z.enum([
+            'streaming',
+            'completed',
+            'failed'
+        ]),
+        answer: z.string().nullable(),
+        grounding: z.enum(['cited', 'limitation']),
+        citations: z.array(z.object({
+            id: z.string(),
+            number: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]).nullable(),
+            role: z.enum(['cited', 'closest']),
+            sourceId: z.string(),
+            sourceTitle: z.string(),
+            knowledgeStatus: z.enum([
+                'unknown',
+                'preparation',
+                'occurred',
+                'canon'
+            ]),
+            sessionNumber: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]).nullable(),
+            headingPath: z.array(z.string()),
+            startLine: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]),
+            endLine: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]),
+            text: z.string()
+        })),
+        errorCode: z.string().nullable(),
+        createdAt: z.iso.datetime({ offset: true }),
+        completedAt: z.iso.datetime({ offset: true }).nullable()
+    })
+});
+
+export const zChatTurnFailedEventDto = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turnId: z.string(),
+    errorCode: z.string()
+});
+
+export const zChatTurnStartedEventDto = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turn: z.object({
+        id: z.string(),
+        ordinal: z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ]),
+        question: z.string(),
+        state: z.enum([
+            'streaming',
+            'completed',
+            'failed'
+        ]),
+        answer: z.string().nullable(),
+        grounding: z.enum(['cited', 'limitation']),
+        citations: z.array(z.object({
+            id: z.string(),
+            number: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]).nullable(),
+            role: z.enum(['cited', 'closest']),
+            sourceId: z.string(),
+            sourceTitle: z.string(),
+            knowledgeStatus: z.enum([
+                'unknown',
+                'preparation',
+                'occurred',
+                'canon'
+            ]),
+            sessionNumber: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]).nullable(),
+            headingPath: z.array(z.string()),
+            startLine: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]),
+            endLine: z.union([
+                z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+                z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+            ]),
+            text: z.string()
+        })),
+        errorCode: z.string().nullable(),
+        createdAt: z.iso.datetime({ offset: true }),
+        completedAt: z.iso.datetime({ offset: true }).nullable()
+    })
 });
 
 export const zChatTurnStateDto = z.enum([
@@ -99,6 +259,24 @@ export const zRenameChatThreadRequest = z.object({
     title: z.string().nullable()
 });
 
+export const zAskChatQuestionBody = zAskChatQuestionRequest.nullable();
+
+export const zAskChatQuestionPath = z.object({
+    campaignId: z.string(),
+    threadId: z.string()
+});
+
+/**
+ * Server-sent events
+ */
+export const zAskChatQuestionResponse = z.union([
+    zChatTurnStartedEventDto,
+    zChatAnswerDeltaEventDto,
+    zChatCitationEventDto,
+    zChatTurnCompletedEventDto,
+    zChatTurnFailedEventDto
+]);
+
 export const zListChatThreadsPath = z.object({
     campaignId: z.string()
 });
@@ -148,3 +326,20 @@ export const zRenameChatThreadPath = z.object({
  * OK
  */
 export const zRenameChatThreadResponse = zChatThreadSummaryDto;
+
+export const zRetryChatTurnPath = z.object({
+    campaignId: z.string(),
+    threadId: z.string(),
+    turnId: z.string()
+});
+
+/**
+ * Server-sent events
+ */
+export const zRetryChatTurnResponse = z.union([
+    zChatTurnStartedEventDto,
+    zChatAnswerDeltaEventDto,
+    zChatCitationEventDto,
+    zChatTurnCompletedEventDto,
+    zChatTurnFailedEventDto
+]);

@@ -27,14 +27,30 @@ public sealed class ChatThread
     public DateTimeOffset LastActivityAt { get; private set; }
 
     /// <summary>Times keep PostgreSQL's microsecond precision, so the created thread reads back exactly as it was returned.</summary>
-    public static ChatThread Create(Guid campaignId, DateTimeOffset now)
-    {
-        var utc = now.ToUniversalTime();
-        return new(Guid.NewGuid(), campaignId, utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond)));
-    }
+    public static ChatThread Create(Guid campaignId, DateTimeOffset now) => new(Guid.NewGuid(), campaignId, ChatTime.Stored(now));
 
     /// <summary>Renaming never changes <see cref="LastActivityAt"/>.</summary>
     public void Rename(ChatThreadTitle title) => Title = title.Value;
+
+    /// <summary>An accepted question: the first one names the thread, and every one is its latest activity (`03`).</summary>
+    public void Asked(ChatQuestion question, DateTimeOffset now)
+    {
+        Title ??= question.ThreadTitle;
+        LastActivityAt = ChatTime.Stored(now);
+    }
+
+    /// <summary>A retried question is the thread's latest activity; the title stays.</summary>
+    public void Retried(DateTimeOffset now) => LastActivityAt = ChatTime.Stored(now);
+}
+
+/// <summary>Server times as PostgreSQL stores them, to the microsecond, so what is returned reads back the same.</summary>
+public static class ChatTime
+{
+    public static DateTimeOffset Stored(DateTimeOffset now)
+    {
+        var utc = now.ToUniversalTime();
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
 }
 
 /// <summary>A thread title set by renaming: 1–120 characters once trimmed, never U+0000 (`03`).</summary>
