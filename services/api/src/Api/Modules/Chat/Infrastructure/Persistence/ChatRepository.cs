@@ -86,7 +86,7 @@ public sealed class ChatRepository(ChatDbContext dbContext) : IChatRepository, I
         {
             outcome = ChatSaveOutcome.TurnInProgress;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+        catch (DbUpdateException exception) when (IsDeletedMeanwhile(exception))
         {
             // A citation of a turn whose thread was deleted meanwhile.
             outcome = ChatSaveOutcome.Gone;
@@ -107,6 +107,13 @@ public sealed class ChatRepository(ChatDbContext dbContext) : IChatRepository, I
     private static bool IsTurnRace(DbUpdateException exception) =>
         exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: { } index }
         && TurnRaceIndexes.Contains(index);
+
+    private static bool IsDeletedMeanwhile(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ForeignKeyViolation,
+            ConstraintName: "fk_chat_citations_turn" or "fk_chat_turns_thread"
+        };
 
     public async Task ReleaseAsync(CancellationToken cancellationToken)
     {

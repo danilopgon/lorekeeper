@@ -82,7 +82,7 @@ export type ChatTurnCompletedEventDto = {
         question: string;
         state: 'streaming' | 'completed' | 'failed';
         answer: null | string;
-        grounding: 'cited' | 'limitation';
+        grounding: null | ChatGroundingDto;
         citations: Array<{
             id: string;
             number: null | number | string;
@@ -131,7 +131,7 @@ export type ChatTurnStartedEventDto = {
         question: string;
         state: 'streaming' | 'completed' | 'failed';
         answer: null | string;
-        grounding: 'cited' | 'limitation';
+        grounding: null | ChatGroundingDto;
         citations: Array<{
             id: string;
             number: null | number | string;

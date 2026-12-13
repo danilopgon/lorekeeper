@@ -28,7 +28,10 @@ public static class ChatModule
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<IChatQueries, ChatQueries>();
 
-        services.Configure<ChatOptions>(configuration.GetSection(ChatOptions.SectionName));
+        services.AddOptions<ChatOptions>()
+            .Bind(configuration.GetSection(ChatOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddSingleton<ChatTurnRunner>();
         services.AddSingleton<IChatTurnRunner>(provider => provider.GetRequiredService<ChatTurnRunner>());
         services.AddHostedService<ChatTurnRecovery>();

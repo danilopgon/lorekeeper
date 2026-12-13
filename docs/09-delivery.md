@@ -27,6 +27,7 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | `Ai__MaxRetries` | API | Retries after the first attempt for transient failures; default `2` |
 | `Ai__ChatContextTokens` | API | The chat model's context window that answer prompts are packed into (`05`, Grounded answers); default `4096` |
 | `Chat__TurnTimeout` | API | Longest a Chat turn may run, retrieval and generation together (`05`); default `00:05:00` |
+| `Chat__PingInterval` | API | How often a turn's event stream sends `: ping` (`06`); default `00:00:15` |
 
 Each block that adds a variable records it here.
 

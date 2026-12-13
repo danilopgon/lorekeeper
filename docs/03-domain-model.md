@@ -180,7 +180,7 @@ Deleting a thread deletes its turns and citations. Nothing else refers to them.
 | `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
 
 - A thread has at most one `streaming` turn.
-- A turn does not depend on its client: if the client goes away, the server still finishes it and stores the result. Only a turn that is still `streaming` when the API starts again becomes `failed` with `chat_turn_interrupted`.
+- A turn does not depend on its client: if the client goes away, the server still finishes it and stores the result. A turn that stops before it finishes fails with `chat_turn_interrupted`: one still `streaming` when the API starts again, or one the server stopped on an unexpected error. A turn past `Chat:TurnTimeout` fails with `ai_provider_unavailable` (`05`).
 - Only the last turn of a thread can be retried. A retry replaces that turn's answer, citations and state, and keeps its question and ordinal.
 
 ### ChatCitation

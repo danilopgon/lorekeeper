@@ -255,6 +255,42 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_retry_while_the_turn_streams_again_is_a_conflict()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
+        await _api.PublishAsync(campaignId, "Sesión 2", "Tomás muere en el río.");
+        var threadId = await _api.CreateThreadAsync(campaignId);
+        _api.Chat.Script = ScriptedChatModel.Fails(AiErrors.Unavailable);
+        var turnId = (await _api.AskToEndAsync(campaignId, threadId, "¿Está vivo Tomás?"))[^1].Data["turnId"]!.GetValue<string>();
+        var gate = new TaskCompletionSource();
+        _api.Chat.Script = ScriptedChatModel.Gated(gate.Task, "Tomás muere [F1]. ", "Fin [F1].");
+
+        await using var first = await _api.RetryAsync(campaignId, threadId, turnId);
+        (await first.ReadAsync()).Name.Should().Be("turn-started");
+        await using var second = await _api.RetryAsync(campaignId, threadId, turnId);
+
+        (second.StatusCode, (await second.ProblemAsync())["code"]!.GetValue<string>()).Should().Be((HttpStatusCode.Conflict, "chat_turn_in_progress"));
+        gate.SetResult();
+        (await first.ReadToEndAsync())[^1].Name.Should().Be("turn-completed");
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_while_answering_fails_the_turn_as_interrupted()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
+        await _api.PublishAsync(campaignId, "Sesión 2", "Tomás muere en el río.");
+        var threadId = await _api.CreateThreadAsync(campaignId);
+        _api.Chat.Script = (_, cancellationToken) => Throws(cancellationToken);
+
+        var events = await _api.AskToEndAsync(campaignId, threadId, "¿Está vivo Tomás?");
+
+        events.Select(item => item.Name).Should().Equal("turn-started", "citation", "answer-delta", "turn-failed");
+        events[^1].Data["errorCode"]!.GetValue<string>().Should().Be("chat_turn_interrupted");
+        var turn = (await _api.GetThreadAsync(campaignId, threadId))["turns"]![0]!.AsObject();
+        (turn["state"]!.GetValue<string>(), turn["errorCode"]!.GetValue<string>()).Should().Be(("failed", "chat_turn_interrupted"));
+    }
+
+    [Fact]
     public async Task A_question_the_embedding_provider_cannot_embed_fails_with_its_code()
     {
         var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
@@ -346,6 +382,15 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
         cancellationToken.ThrowIfCancellationRequested();
         yield return new ChatTextDelta("Tomás muere [F1]. Y ");
         yield return new ChatStreamFailed(AiErrors.Truncated);
+    }
+
+    private static async IAsyncEnumerable<ChatStreamUpdate> Throws(
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        cancellationToken.ThrowIfCancellationRequested();
+        yield return new ChatTextDelta("Tomás muere [F1]. Y ");
+        throw new InvalidOperationException("A bug in the answer path.");
     }
 
     private async Task<long> CountAsync(string sql)

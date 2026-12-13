@@ -30,8 +30,13 @@ public sealed class RenameChatThreadHandler(ChatLookup lookup, IChatRepository c
             return title.Error!;
         }
 
-        thread.Rename(title.Value);
-        await chats.SaveChangesAsync(cancellationToken);
+        thread.Rename(title.Value!);
+        if (await chats.SaveChangesAsync(cancellationToken) != ChatSaveOutcome.Saved)
+        {
+            // Deleted after it was read.
+            return ChatThreadIdParser.NotFound;
+        }
+
         return ChatThreadMapping.ToSummary(thread);
     }
 }

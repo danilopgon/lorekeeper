@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Api.Modules.Chat.Application;
 
-public sealed class ChatOptions
+public sealed class ChatOptions : IValidatableObject
 {
     public const string SectionName = "Chat";
 
@@ -12,4 +14,17 @@ public sealed class ChatOptions
 
     /// <summary>How often a turn's event stream sends a <c>: ping</c> comment (`06`).</summary>
     public TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (TurnTimeout <= TimeSpan.Zero)
+        {
+            yield return new ValidationResult("Chat:TurnTimeout must be positive.", [nameof(TurnTimeout)]);
+        }
+
+        if (PingInterval <= TimeSpan.Zero)
+        {
+            yield return new ValidationResult("Chat:PingInterval must be positive.", [nameof(PingInterval)]);
+        }
+    }
 }

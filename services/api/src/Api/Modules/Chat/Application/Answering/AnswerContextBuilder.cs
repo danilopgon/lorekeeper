@@ -77,6 +77,14 @@ public static partial class AnswerContextBuilder
                 }
             }
         }
+        else
+        {
+            // Without evidence the earlier turns still must fit; they give way oldest first.
+            while (turns.Count > 0 && fixedTokens + TurnTokens() > options.InputTokens)
+            {
+                turns.RemoveAt(0);
+            }
+        }
 
         List<ChatTurn> messages =
         [

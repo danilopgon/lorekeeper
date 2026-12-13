@@ -31,8 +31,11 @@ public sealed class AiOptions : IValidatableObject
 
     public TimeSpan ChatTimeout { get; set; } = TimeSpan.FromSeconds(120);
 
-    /// <summary>The chat model's context window in tokens; the answer prompt is packed to fit it (`05`, Grounded answers).</summary>
-    [Range(2048, 1_048_576)]
+    /// <summary>
+    /// The chat model's context window in tokens; the answer prompt is packed to fit it (`05`, Grounded answers). At
+    /// least 4,096, so the instructions, a question of 1,000 characters and the output limit always fit.
+    /// </summary>
+    [Range(4096, 1_048_576)]
     public int ChatContextTokens { get; set; } = 4096;
 
     /// <summary>Retries after the first attempt, only for timeouts, network failures, <c>408</c>, <c>429</c>, <c>500</c>, <c>502</c>, <c>503</c> and <c>504</c>.</summary>

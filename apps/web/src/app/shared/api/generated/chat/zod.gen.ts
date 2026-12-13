@@ -81,7 +81,7 @@ export const zChatTurnCompletedEventDto = z.object({
             'failed'
         ]),
         answer: z.string().nullable(),
-        grounding: z.enum(['cited', 'limitation']),
+        grounding: zChatGroundingDto.nullable(),
         citations: z.array(z.object({
             id: z.string(),
             number: z.union([
@@ -141,7 +141,7 @@ export const zChatTurnStartedEventDto = z.object({
             'failed'
         ]),
         answer: z.string().nullable(),
-        grounding: z.enum(['cited', 'limitation']),
+        grounding: zChatGroundingDto.nullable(),
         citations: z.array(z.object({
             id: z.string(),
             number: z.union([

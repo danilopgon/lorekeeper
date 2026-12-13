@@ -35,17 +35,20 @@ public sealed class ChatTurnRunner(
 
         var running = Task.Run(() => RunAsync(turn, events.Writer));
         _running[turn.TurnId] = running;
-        _ = running.ContinueWith(_ => _running.TryRemove(turn.TurnId, out var _), TaskScheduler.Default);
+        // A retry reuses the turn id: each run removes only its own task.
+        _ = running.ContinueWith(_ => _running.TryRemove(KeyValuePair.Create(turn.TurnId, running)), TaskScheduler.Default);
         return events.Reader;
     }
 
     private async Task RunAsync(ChatTurnWork turn, ChannelWriter<ChatTurnMessage> events)
     {
         var stopping = lifetime.ApplicationStopping;
-        using var deadline = new CancellationTokenSource(options.Value.TurnTimeout, timeProvider);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stopping, deadline.Token);
+        CancellationTokenSource? deadline = null;
+        CancellationTokenSource? linked = null;
         try
         {
+            deadline = new CancellationTokenSource(options.Value.TurnTimeout, timeProvider);
+            linked = CancellationTokenSource.CreateLinkedTokenSource(stopping, deadline.Token);
             await using var scope = scopeFactory.CreateAsyncScope();
             var outcome = await scope.ServiceProvider.GetRequiredService<ISender>()
                 .Send(new AnswerChatTurnCommand(turn, events), linked.Token);
@@ -60,7 +63,7 @@ public sealed class ChatTurnRunner(
             // The turn stays streaming; the next start fails it as interrupted (`03`).
             Failed(turn, events, ChatTurnErrors.InterruptedCode);
         }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        catch (OperationCanceledException) when (deadline?.IsCancellationRequested == true)
         {
             logger.LogWarning("Chat turn {TurnId} ran past its {Timeout} timeout.", turn.TurnId, options.Value.TurnTimeout);
             await FailAsync(turn, events, AiErrors.Unavailable.Code);
@@ -72,11 +75,16 @@ public sealed class ChatTurnRunner(
         }
         finally
         {
+            linked?.Dispose();
+            deadline?.Dispose();
             events.TryComplete();
         }
     }
 
-    /// <summary>Stores the failure in a fresh scope, as the turn's own may hold a failed save, then ends the stream.</summary>
+    /// <summary>
+    /// Stores the failure in a fresh scope, as the turn's own may hold a failed save, then ends the stream with what
+    /// the turn now is: a turn deleted meanwhile was interrupted, and one that finished just before keeps its outcome.
+    /// </summary>
     private async Task FailAsync(ChatTurnWork work, ChannelWriter<ChatTurnMessage> events, string errorCode)
     {
         try
@@ -84,10 +92,33 @@ public sealed class ChatTurnRunner(
             await using var scope = scopeFactory.CreateAsyncScope();
             var chats = scope.ServiceProvider.GetRequiredService<IChatRepository>();
             var turn = await chats.FindTurnAsync(work.CampaignId, work.TurnId, lifetime.ApplicationStopping);
-            if (turn?.State == ChatTurnState.Streaming)
+            if (turn is null)
+            {
+                errorCode = ChatTurnErrors.InterruptedCode;
+            }
+            else if (turn.State == ChatTurnState.Streaming)
             {
                 turn.Fail(errorCode, timeProvider.GetUtcNow());
-                await chats.SaveChangesAsync(lifetime.ApplicationStopping);
+                if (await chats.SaveChangesAsync(lifetime.ApplicationStopping) != ChatSaveOutcome.Saved)
+                {
+                    errorCode = ChatTurnErrors.InterruptedCode;
+                }
+            }
+            else if (turn.State == ChatTurnState.Failed)
+            {
+                errorCode = turn.ErrorCode!;
+            }
+            else
+            {
+                var thread = await scope.ServiceProvider.GetRequiredService<IChatQueries>()
+                    .GetThreadAsync(work.CampaignId, work.ThreadId, lifetime.ApplicationStopping);
+                if (thread?.Turns.SingleOrDefault(stored => stored.Id == CanonicalUuid.Format(work.TurnId)) is { } completed)
+                {
+                    events.TryWrite(new ChatTurnMessage(
+                        ChatTurnEventNames.TurnCompleted,
+                        new ChatTurnCompletedEventDto(CanonicalUuid.Format(work.CampaignId), CanonicalUuid.Format(work.ThreadId), completed)));
+                    return;
+                }
             }
         }
         catch (Exception exception)

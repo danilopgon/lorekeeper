@@ -16,8 +16,8 @@ public sealed class AskChatQuestionController(ISender sender, ChatTurnEventStrea
     [EndpointDescription(
         "Starts a turn and streams its answer as server-sent events: `turn-started`, then `citation` and `answer-delta` " +
         "events, and exactly one `turn-completed` or `turn-failed`. Each citation comes before the first delta that shows " +
-        "its number. A `: ping` comment is sent every 15 s. Closing the request does not stop the turn: load the thread to " +
-        "see how it ended.")]
+        "its number. A `: ping` comment is sent periodically (15 s by default). Closing the request does not stop the " +
+        "turn: load the thread to see how it ended.")]
     [ServerSentEvents(
         typeof(ChatTurnStartedEventDto),
         typeof(ChatAnswerDeltaEventDto),
