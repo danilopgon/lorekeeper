@@ -238,7 +238,7 @@ public sealed class ChatThreadsEndpointsTests : IAsyncLifetime
     private async Task<JsonObject> GetThreadAsync(string campaignId, string threadId) =>
         (await Client.GetFromJsonAsync<JsonObject>($"/api/campaigns/{campaignId}/chat/threads/{threadId}"))!;
 
-    // Turns and citations have no write endpoint until the turn lifecycle (block 06, slice 4c), so the tests write rows directly.
+    // Rows written directly reach each turn state without going through a chat model.
     private async Task<Guid> InsertTurnAsync(
         string campaignId, string threadId, int ordinal, string state,
         string? answer = null, string? grounding = null, string? errorCode = null)

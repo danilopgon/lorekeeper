@@ -1,6 +1,8 @@
 using Api.Common.Persistence;
 using Api.Modules.Chat.Application;
 using Api.Modules.Chat.Infrastructure.Persistence;
+using Api.Modules.Chat.Infrastructure.Turns;
+using Api.Modules.Chat.Presentation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -25,6 +27,15 @@ public static class ChatModule
         services.AddScoped<ChatLookup>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<IChatQueries, ChatQueries>();
+
+        services.AddOptions<ChatOptions>()
+            .Bind(configuration.GetSection(ChatOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<ChatTurnRunner>();
+        services.AddSingleton<IChatTurnRunner>(provider => provider.GetRequiredService<ChatTurnRunner>());
+        services.AddHostedService<ChatTurnRecovery>();
+        services.AddScoped<ChatTurnEventStream>();
 
         return services;
     }

@@ -1,8 +1,5 @@
-using Api.Common.Persistence;
 using Api.Modules.Chat.Application;
 using Api.Modules.Chat.Domain;
-using Api.Modules.Sources.Application;
-using Api.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Modules.Chat.Infrastructure.Persistence;
@@ -49,41 +46,6 @@ public sealed class ChatQueries(ChatDbContext dbContext) : IChatQueries
             summary.Title,
             summary.CreatedAt,
             summary.LastActivityAt,
-            turns.Select(turn => ToDto(turn, citations[turn.Id])).ToList());
+            turns.Select(turn => ChatTurnMapping.ToDto(turn, citations[turn.Id])).ToList());
     }
-
-    private static ChatTurnDto ToDto(ChatTurn turn, IEnumerable<ChatCitation> citations)
-    {
-        // A failed turn keeps its partial text for diagnosis only; it is never returned (`06`).
-        var failed = turn.State == ChatTurnState.Failed;
-        return new ChatTurnDto(
-            CanonicalUuid.Format(turn.Id),
-            turn.Ordinal,
-            turn.Question,
-            turn.State switch
-            {
-                ChatTurnState.Streaming => ChatTurnStateDto.Streaming,
-                ChatTurnState.Completed => ChatTurnStateDto.Completed,
-                _ => ChatTurnStateDto.Failed
-            },
-            failed || string.IsNullOrEmpty(turn.Answer) ? null : turn.Answer,
-            turn.State != ChatTurnState.Completed ? null : turn.Grounding == ChatGrounding.Cited ? ChatGroundingDto.Cited : ChatGroundingDto.Limitation,
-            failed ? [] : citations.Select(ToDto).ToList(),
-            failed ? turn.ErrorCode : null,
-            turn.CreatedAt,
-            turn.CompletedAt);
-    }
-
-    private static ChatCitationDto ToDto(ChatCitation citation) => new(
-        CanonicalUuid.Format(citation.Id),
-        citation.Number,
-        citation.Role == ChatCitationRole.Cited ? ChatCitationRoleDto.Cited : ChatCitationRoleDto.Closest,
-        CanonicalUuid.Format(citation.SourceId),
-        citation.SourceTitle,
-        SnakeCaseEnumConverter<KnowledgeStatusDto>.Parse(citation.KnowledgeStatus),
-        citation.SessionNumber,
-        citation.HeadingPath,
-        citation.StartLine,
-        citation.EndLine,
-        citation.Text);
 }

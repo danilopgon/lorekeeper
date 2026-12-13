@@ -4,6 +4,17 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AskChatQuestionRequest = {
+    question: null | string;
+};
+
+export type ChatAnswerDeltaEventDto = {
+    campaignId: string;
+    threadId: string;
+    turnId: string;
+    text: string;
+};
+
 export type ChatCitationDto = {
     id: string;
     number: null | number | string;
@@ -16,6 +27,25 @@ export type ChatCitationDto = {
     startLine: number | string;
     endLine: number | string;
     text: string;
+};
+
+export type ChatCitationEventDto = {
+    campaignId: string;
+    threadId: string;
+    turnId: string;
+    citation: {
+        id: string;
+        number: null | number | string;
+        role: 'cited' | 'closest';
+        sourceId: string;
+        sourceTitle: string;
+        knowledgeStatus: 'unknown' | 'preparation' | 'occurred' | 'canon';
+        sessionNumber: null | number | string;
+        headingPath: Array<string>;
+        startLine: number | string;
+        endLine: number | string;
+        text: string;
+    };
 };
 
 export type ChatCitationRoleDto = 'cited' | 'closest';
@@ -43,6 +73,35 @@ export type ChatThreadSummaryDto = {
     lastActivityAt: string;
 };
 
+export type ChatTurnCompletedEventDto = {
+    campaignId: string;
+    threadId: string;
+    turn: {
+        id: string;
+        ordinal: number | string;
+        question: string;
+        state: 'streaming' | 'completed' | 'failed';
+        answer: null | string;
+        grounding: null | ChatGroundingDto;
+        citations: Array<{
+            id: string;
+            number: null | number | string;
+            role: 'cited' | 'closest';
+            sourceId: string;
+            sourceTitle: string;
+            knowledgeStatus: 'unknown' | 'preparation' | 'occurred' | 'canon';
+            sessionNumber: null | number | string;
+            headingPath: Array<string>;
+            startLine: number | string;
+            endLine: number | string;
+            text: string;
+        }>;
+        errorCode: null | string;
+        createdAt: string;
+        completedAt: null | string;
+    };
+};
+
 export type ChatTurnDto = {
     id: string;
     ordinal: number | string;
@@ -54,6 +113,42 @@ export type ChatTurnDto = {
     errorCode: null | string;
     createdAt: string;
     completedAt: null | string;
+};
+
+export type ChatTurnFailedEventDto = {
+    campaignId: string;
+    threadId: string;
+    turnId: string;
+    errorCode: string;
+};
+
+export type ChatTurnStartedEventDto = {
+    campaignId: string;
+    threadId: string;
+    turn: {
+        id: string;
+        ordinal: number | string;
+        question: string;
+        state: 'streaming' | 'completed' | 'failed';
+        answer: null | string;
+        grounding: null | ChatGroundingDto;
+        citations: Array<{
+            id: string;
+            number: null | number | string;
+            role: 'cited' | 'closest';
+            sourceId: string;
+            sourceTitle: string;
+            knowledgeStatus: 'unknown' | 'preparation' | 'occurred' | 'canon';
+            sessionNumber: null | number | string;
+            headingPath: Array<string>;
+            startLine: number | string;
+            endLine: number | string;
+            text: string;
+        }>;
+        errorCode: null | string;
+        createdAt: string;
+        completedAt: null | string;
+    };
 };
 
 export type ChatTurnStateDto = 'streaming' | 'completed' | 'failed';
@@ -75,6 +170,42 @@ export type ProblemDetails = {
 export type RenameChatThreadRequest = {
     title: null | string;
 };
+
+export type AskChatQuestionData = {
+    body?: null | AskChatQuestionRequest;
+    path: {
+        campaignId: string;
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/chat/threads/{threadId}/turns';
+};
+
+export type AskChatQuestionErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type AskChatQuestionError = AskChatQuestionErrors[keyof AskChatQuestionErrors];
+
+export type AskChatQuestionResponses = {
+    /**
+     * Server-sent events
+     */
+    200: ChatTurnStartedEventDto | ChatAnswerDeltaEventDto | ChatCitationEventDto | ChatTurnCompletedEventDto | ChatTurnFailedEventDto;
+};
+
+export type AskChatQuestionResponse = AskChatQuestionResponses[keyof AskChatQuestionResponses];
 
 export type ListChatThreadsData = {
     body?: never;
@@ -233,3 +364,40 @@ export type RenameChatThreadResponses = {
 };
 
 export type RenameChatThreadResponse = RenameChatThreadResponses[keyof RenameChatThreadResponses];
+
+export type RetryChatTurnData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        threadId: string;
+        turnId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/chat/threads/{threadId}/turns/{turnId}/retry';
+};
+
+export type RetryChatTurnErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type RetryChatTurnError = RetryChatTurnErrors[keyof RetryChatTurnErrors];
+
+export type RetryChatTurnResponses = {
+    /**
+     * Server-sent events
+     */
+    200: ChatTurnStartedEventDto | ChatAnswerDeltaEventDto | ChatCitationEventDto | ChatTurnCompletedEventDto | ChatTurnFailedEventDto;
+};
+
+export type RetryChatTurnResponse = RetryChatTurnResponses[keyof RetryChatTurnResponses];

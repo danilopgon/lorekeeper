@@ -173,6 +173,22 @@ public sealed class AnswerContextBuilderTests
         context.Prompt.Turns.Should().ContainSingle().Which.Text.Should().Be("Fragmentos:\n\nPregunta: ¿Quién es Kael?");
     }
 
+    [Fact]
+    public void Without_evidence_earlier_turns_that_do_not_fit_give_way_oldest_first()
+    {
+        var question = "¿Quién es Kael?";
+        var fixedTokens = AnswerContextBuilder.Estimate(AnswerPrompt.Instructions, Budget)
+            + AnswerContextBuilder.Estimate($"Fragmentos:\n\nPregunta: {question}", Budget);
+        var tight = Budget with { ContextTokens = Budget.OutputTokens + Budget.MarginTokens + fixedTokens + 50 };
+        EarlierTurn[] earlier = [new(new string('a', 300), "Las notas no lo dicen."), new("¿Y Mirela?", "Las notas no lo dicen.")];
+
+        var context = AnswerContextBuilder.Build(question, earlier, [], tight);
+
+        context.EarlierTurns.Should().Be(1);
+        context.Prompt.Turns[0].Text.Should().Be("¿Y Mirela?");
+        context.EstimatedTokens.Should().BeLessThanOrEqualTo(tight.InputTokens);
+    }
+
     private static RetrievedChunk Chunk(string text, string title = "Sesión 1", int startLine = 1, int endLine = 1) =>
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), title, KnowledgeStatusDto.Occurred, 1, [], startLine, endLine, text);
 }
