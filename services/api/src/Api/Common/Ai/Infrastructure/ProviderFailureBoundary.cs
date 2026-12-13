@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Api.SharedKernel;
 using Microsoft.Extensions.AI;
 
@@ -28,9 +29,42 @@ internal sealed class ChatFailureBoundary(IChatClient provider) : DelegatingChat
         }
     }
 
-    public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
-        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("IChatModel does not stream yet; block 06 decides the chat transport.");
+    /// <summary>A failure can come with the first update or after text has streamed; both are classified.</summary>
+    public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        IAsyncEnumerator<ChatResponseUpdate> updates;
+        try
+        {
+            updates = base.GetStreamingResponseAsync(messages, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
+        }
+        catch (Exception exception) when (ProviderFailures.Classify(exception, cancellationToken) is { } error)
+        {
+            throw new ProviderFailureException(error);
+        }
+
+        await using (updates)
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!await updates.MoveNextAsync())
+                    {
+                        yield break;
+                    }
+                }
+                catch (Exception exception) when (ProviderFailures.Classify(exception, cancellationToken) is { } error)
+                {
+                    throw new ProviderFailureException(error);
+                }
+
+                yield return updates.Current;
+            }
+        }
+    }
 }
 
 /// <summary>Sits between the provider and the telemetry middleware so telemetry never sees a provider exception.</summary>

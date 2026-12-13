@@ -1,0 +1,271 @@
+using Api.Modules.Chat.Application.Answering;
+using Api.Modules.Chat.Domain;
+using Api.Modules.Sources.Application;
+using Api.Modules.Sources.Application.SearchSources;
+using FluentAssertions;
+
+namespace Unit.Modules.Chat.Application;
+
+public sealed class AnswerStreamTests
+{
+    private static readonly IReadOnlyList<PackedFragment> Evidence = [Fragment(1), Fragment(2), Fragment(3), Fragment(4), Fragment(5)];
+
+    [Fact]
+    public void Markers_are_renumbered_by_first_appearance()
+    {
+        var (events, outcome) = Run("Mirela capitanea la Gaviota [F3]. Tomás murió en el río [F1][F3].");
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1]. Tomás murió en el río [2][1].");
+        outcome.Grounding.Should().Be(ChatGrounding.Cited);
+        outcome.Citations.Select(citation => (citation.Number, citation.Fragment.Number)).Should().Equal((1, 3), (2, 1));
+        Texts(events).Should().Equal("Mirela capitanea la Gaviota [1].", " Tomás murió en el río [2][1].");
+    }
+
+    [Fact]
+    public void Each_citation_is_sent_before_the_first_text_that_shows_its_number()
+    {
+        var (events, _) = Run("Mirela capitanea la Gaviota [F2]. Tomás murió [F2][F4].");
+
+        events.Select(Describe).Should().Equal("cite 1", "text Mirela capitanea la Gaviota [1].", "cite 2", "text  Tomás murió [1][2].");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(7)]
+    public void A_reply_split_anywhere_streams_the_same_answer(int pieceLength)
+    {
+        const string reply = "Mirela capitanea la Gaviota [F12][F1]. ¿Y Tomás? Murió en el río [F2]. Fin sin cita.";
+        var whole = Run(reply).Outcome;
+
+        var pieces = Enumerable.Range(0, (reply.Length + pieceLength - 1) / pieceLength)
+            .Select(index => reply.Substring(index * pieceLength, Math.Min(pieceLength, reply.Length - (index * pieceLength))));
+        var (events, outcome) = Run(pieces.ToArray());
+
+        outcome.Should().BeEquivalentTo(whole);
+        Texts(events).Should().Equal("Mirela capitanea la Gaviota [1].", " Murió en el río [2].");
+    }
+
+    [Fact]
+    public void Nothing_is_sent_until_the_sentence_is_known_to_have_ended()
+    {
+        var stream = new AnswerStream(Evidence);
+
+        stream.Push("Mirela capitanea la Gaviota [F1].").Should().BeEmpty("the next text may still be a marker of this sentence");
+        stream.Push(" [F").Should().BeEmpty();
+        stream.Push("2]").Should().BeEmpty();
+        Texts(stream.Push(" Tomás")).Should().Equal("Mirela capitanea la Gaviota [1]. [2]");
+    }
+
+    [Fact]
+    public void Markers_after_a_full_stop_belong_to_the_sentence_before_them()
+    {
+        Run("Mirela capitanea la Gaviota. [F1] Tomás murió en el río. [F2]").Outcome.Answer
+            .Should().Be("Mirela capitanea la Gaviota. [1] Tomás murió en el río. [2]");
+    }
+
+    [Fact]
+    public void Markers_after_a_full_stop_open_the_next_sentence_when_the_text_goes_on_in_lowercase()
+    {
+        var outcome = Run("Las notas no lo dicen. [F1] menciona a Mirela en el puerto.").Outcome;
+
+        outcome.Answer.Should().Be("Las notas no lo dicen. [1] menciona a Mirela en el puerto.");
+        outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+    }
+
+    [Fact]
+    public void A_sentence_without_a_valid_marker_is_removed()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F1]. Ya no es así. Tomás murió [F9].").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+        outcome.RemovedSentences.Should().Be(2);
+        outcome.DroppedMarkers.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_marker_outside_the_evidence_is_dropped_from_a_kept_sentence()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F9][F2] y el Albatros [F0].").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1] y el Albatros.");
+        outcome.DroppedMarkers.Should().Be(2);
+        outcome.Citations.Should().ContainSingle().Which.Fragment.Number.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("F3 dice que Mirela capitanea la Gaviota [F1].", "F3 dice que Mirela capitanea la Gaviota [1].")]
+    [InlineData("Está en notas[F2].md y en [F 3] [F1].", "Está en notas[1].md y en [F 3] [2].")]
+    public void Only_bracketed_F_numbers_are_markers(string reply, string answer) =>
+        Run(reply).Outcome.Answer.Should().Be(answer);
+
+    [Fact]
+    public void A_common_abbreviation_does_not_end_a_sentence()
+    {
+        var outcome = Run("El Sr. Valdés y la Dra. Ruiz llegan, p. ej. Mirela [F1]. Fin [F2].").Outcome;
+
+        outcome.Answer.Should().Be("El Sr. Valdés y la Dra. Ruiz llegan, p. ej. Mirela [1]. Fin [2].");
+        outcome.RemovedSentences.Should().Be(0);
+    }
+
+    [Fact]
+    public void A_line_break_before_an_uppercase_letter_ends_a_sentence()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F1]\nSin cita aquí\nTomás murió [F2]").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1]\nTomás murió [2]");
+        outcome.RemovedSentences.Should().Be(1);
+    }
+
+    [Fact]
+    public void The_limitation_phrase_as_the_first_sentence_is_kept_without_a_marker()
+    {
+        var outcome = Run("Las notas no lo dicen. Mirela aparece en el puerto [F2].").Outcome;
+
+        outcome.Answer.Should().Be("Las notas no lo dicen. Mirela aparece en el puerto [1].");
+        outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+        outcome.Citations.Select(citation => (citation.Role, citation.Fragment.Number)).Should().Equal(
+            (ChatCitationRole.Cited, 2), (ChatCitationRole.Closest, 1), (ChatCitationRole.Closest, 3), (ChatCitationRole.Closest, 4));
+        outcome.Citations.Where(citation => citation.Role == ChatCitationRole.Closest).Should().OnlyContain(citation => citation.Number == null);
+    }
+
+    [Theory]
+    [InlineData("Las notas no lo dicen, pero Mirela vive.")]
+    [InlineData("las notas no lo dicen.")]
+    public void Anything_else_without_a_marker_is_not_the_limitation_phrase(string reply)
+    {
+        var outcome = Run(reply + " Mirela capitanea la Gaviota [F1].").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+        outcome.Grounding.Should().Be(ChatGrounding.Cited);
+        outcome.RemovedSentences.Should().Be(1);
+    }
+
+    [Fact]
+    public void The_limitation_phrase_later_in_the_answer_is_an_uncited_sentence()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F1]. Las notas no lo dicen.").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+        outcome.Grounding.Should().Be(ChatGrounding.Cited);
+    }
+
+    [Fact]
+    public void An_answer_with_no_valid_marker_left_becomes_the_limitation_with_the_closest_fragments()
+    {
+        var (events, outcome) = Run("Mirela es probablemente la capitana. Lo sé por experiencia [F8].");
+
+        outcome.Answer.Should().Be(AnswerStream.LimitationPhrase);
+        outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+        outcome.Citations.Select(citation => citation.Fragment.Number).Should().Equal(1, 2, 3);
+        events.Select(Describe).Should().Equal($"text {AnswerStream.LimitationPhrase}", "closest 1", "closest 2", "closest 3");
+    }
+
+    [Fact]
+    public void An_empty_reply_becomes_the_limitation()
+    {
+        Run("   ").Outcome.Answer.Should().Be(AnswerStream.LimitationPhrase);
+    }
+
+    [Fact]
+    public void A_limitation_with_fewer_uncited_fragments_returns_only_those()
+    {
+        var stream = new AnswerStream([Fragment(1), Fragment(2)]);
+        stream.Push("Las notas no lo dicen. Mirela aparece [F2].");
+
+        var (_, outcome) = stream.Complete();
+
+        outcome.Citations.Where(citation => citation.Role == ChatCitationRole.Closest)
+            .Select(citation => citation.Fragment.Number).Should().Equal(1);
+    }
+
+    [Fact]
+    public void The_answer_so_far_is_what_has_been_sent()
+    {
+        var stream = new AnswerStream(Evidence);
+
+        stream.Push("Mirela capitanea la Gaviota [F1]. Sin cita. Tomás");
+
+        stream.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+    }
+
+    [Theory]
+    [InlineData("¡Cuidado! Mirela miente [F1].", "Mirela miente [1].")]
+    [InlineData("¿Mirela? Capitanea la Gaviota [F1]. ¿Y Tomás? Murió [F2]", "Capitanea la Gaviota [1]. Murió [2]")]
+    public void Questions_and_exclamations_end_sentences(string reply, string answer) =>
+        Run(reply).Outcome.Answer.Should().Be(answer);
+
+    [Theory]
+    [InlineData("Hola [F99999999999]. Mirela capitanea la Gaviota [F1].")]
+    [InlineData("Hola [F2147483648]. Mirela capitanea la Gaviota [F1].")]
+    [InlineData("Hola [F\u0661]. Mirela capitanea la Gaviota [F1].")]
+    public void A_marker_number_that_is_not_a_fragment_never_breaks_the_answer(string reply)
+    {
+        var outcome = Run(reply).Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+    }
+
+    [Fact]
+    public void Dropping_a_marker_never_leaves_a_new_one_behind()
+    {
+        var outcome = Run("Mirela capitanea la Gaviota [F2] [F[F99]1].").Outcome;
+
+        outcome.Answer.Should().Be("Mirela capitanea la Gaviota [1].");
+        outcome.Citations.Should().ContainSingle().Which.Fragment.Number.Should().Be(2);
+        outcome.DroppedMarkers.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Mirela capitanea la Gaviota [F1].\nTomás murió en el río [F2].", "Mirela capitanea la Gaviota [1].\nTomás murió en el río [2].")]
+    [InlineData("Mirela capitanea la Gaviota [F1].\n\nTomás murió en el río [F2].", "Mirela capitanea la Gaviota [1].\n\nTomás murió en el río [2].")]
+    [InlineData("Mirela capitanea la Gaviota [F1].\n\nSin cita.\n\nTomás murió [F2].", "Mirela capitanea la Gaviota [1].\n\nTomás murió [2].")]
+    public void Line_breaks_between_sentences_are_kept(string reply, string answer)
+    {
+        Run(reply).Outcome.Answer.Should().Be(answer);
+        Run([.. reply.Select(character => character.ToString())]).Outcome.Answer.Should().Be(answer);
+    }
+
+    [Fact]
+    public void Each_list_item_needs_its_own_marker()
+    {
+        var outcome = Run("Hechos:\n- El barco se hundió [F1]\n- La reina murió\n1. Tomás vive [F2]").Outcome;
+
+        outcome.Answer.Should().Be("- El barco se hundió [1]\n1. Tomás vive [2]");
+        outcome.RemovedSentences.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Las notas no lo dicen [F1]. Mirela aparece en el puerto [F2].")]
+    [InlineData("Las notas no lo dicen. [F1] Mirela aparece en el puerto [F2].")]
+    public void Where_its_marker_sits_does_not_change_the_limitation(string reply) =>
+        Run(reply).Outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+
+    private static (IReadOnlyList<AnswerEvent> Events, AnswerOutcome Outcome) Run(params string[] deltas)
+    {
+        var stream = new AnswerStream(Evidence);
+        var events = deltas.SelectMany(stream.Push).ToList();
+        var (last, outcome) = stream.Complete();
+        events.AddRange(last);
+        return (events, outcome);
+    }
+
+    private static IEnumerable<string> Texts(IEnumerable<AnswerEvent> events) => events.OfType<AnswerTextEvent>().Select(text => text.Text);
+
+    private static string Describe(AnswerEvent answerEvent) => answerEvent switch
+    {
+        AnswerTextEvent text => $"text {text.Text}",
+        AnswerCitationEvent { Citation.Role: ChatCitationRole.Closest } closest => $"closest {closest.Citation.Fragment.Number}",
+        AnswerCitationEvent cited => $"cite {cited.Citation.Number}",
+        _ => answerEvent.ToString()!
+    };
+
+    private static PackedFragment Fragment(int number)
+    {
+        var chunk = new RetrievedChunk(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", KnowledgeStatusDto.Occurred, null,
+            ["Sección"], 1, 2, $"Texto {number}.");
+        return new PackedFragment(number, chunk, 2, chunk.Text, false);
+    }
+}

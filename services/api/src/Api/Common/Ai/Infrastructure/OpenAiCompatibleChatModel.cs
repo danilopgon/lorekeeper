@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Api.SharedKernel;
 using Microsoft.Extensions.AI;
 using ChatCompletionOptions = OpenAI.Chat.ChatCompletionOptions;
@@ -32,6 +33,61 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
         }
 
         return new ChatReply(response.ModelId ?? options.ChatModel, response.Text);
+    }
+
+    public async IAsyncEnumerable<ChatStreamUpdate> StreamAsync(
+        ChatPrompt prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        List<ChatMessage> messages = [new(ChatRole.System, prompt.Instructions), .. prompt.Turns.Select(ToMessage)];
+        await using var updates = provider.GetStreamingResponseAsync(messages, Options(prompt), cancellationToken)
+            .GetAsyncEnumerator(cancellationToken);
+
+        string? model = null;
+        ChatFinishReason? finishReason = null;
+        var streamedText = false;
+        Error? failure = null;
+        while (true)
+        {
+            try
+            {
+                if (!await updates.MoveNextAsync())
+                {
+                    break;
+                }
+            }
+            catch (Exception exception) when (ProviderFailures.Classify(exception, cancellationToken) is { } error)
+            {
+                failure = error;
+                break;
+            }
+
+            var update = updates.Current;
+            model ??= update.ModelId;
+            finishReason = update.FinishReason ?? finishReason;
+            if (!string.IsNullOrEmpty(update.Text))
+            {
+                // Whitespace alone is no answer, as in CompleteAsync.
+                streamedText |= !string.IsNullOrWhiteSpace(update.Text);
+                yield return new ChatTextDelta(update.Text);
+            }
+        }
+
+        if (failure is not null)
+        {
+            yield return new ChatStreamFailed(failure);
+        }
+        else if (finishReason == ChatFinishReason.Length)
+        {
+            yield return new ChatStreamFailed(AiErrors.Truncated);
+        }
+        else if (!streamedText)
+        {
+            yield return new ChatStreamFailed(AiErrors.InvalidResponse);
+        }
+        else
+        {
+            yield return new ChatStreamCompleted(model ?? options.ChatModel);
+        }
     }
 
     /// <summary>
