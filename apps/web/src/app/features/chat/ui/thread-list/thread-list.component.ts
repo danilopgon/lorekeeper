@@ -1,9 +1,12 @@
-import { Component, computed, input } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatCampaignDate } from '../../../campaigns/models/campaign-date';
 import { injectSourceListQuery } from '../../../sources/api/source.queries';
 import { injectChatThreadListQuery } from '../../api/chat.queries';
 import { evidenceAvailability } from '../../models/evidence-availability';
+
+/** Navigation state that asks the list to focus its heading, as after deleting a conversation. */
+export const focusListHeading = 'focusChatListHeading';
 
 /** The campaign's conversations, newest activity first, and whether there are notes to ask about. */
 @Component({
@@ -31,5 +34,17 @@ export class ChatThreadListComponent {
   protected readonly availability = computed(() =>
     this.sources.hasValue() ? evidenceAvailability(this.sources.value()) : undefined,
   );
+  protected readonly sourcesFailed = computed(() => !!this.sources.error());
   protected readonly formatDate = formatCampaignDate;
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    if (
+      (globalThis.history?.state as Record<string, unknown> | null)?.[focusListHeading] === true
+    ) {
+      afterNextRender(() =>
+        host.nativeElement.querySelector<HTMLElement>('#workspace-section-heading')?.focus(),
+      );
+    }
+  }
 }

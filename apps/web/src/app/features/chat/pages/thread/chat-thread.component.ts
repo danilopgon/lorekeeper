@@ -2,11 +2,13 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -14,6 +16,7 @@ import { chatErrorMessage, toChatApiError } from '../../api/chat-api-error';
 import { ChatCommands } from '../../api/chat-commands.service';
 import { injectChatThreadQuery } from '../../api/chat.queries';
 import { ChatTurnComponent } from '../../ui/chat-turn/chat-turn.component';
+import { focusListHeading } from '../../ui/thread-list/thread-list.component';
 
 type Panel = 'rename' | 'delete' | null;
 
@@ -63,6 +66,27 @@ export class ChatThreadComponent {
   protected readonly titleError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected newTitle = '';
+
+  private readonly loadedId = computed(() => this.current()?.id);
+
+  constructor() {
+    // The same component shows the next thread when the URL changes: nothing of the last one stays open.
+    effect(() => {
+      this.threadId();
+      untracked(() => {
+        this.panel.set(null);
+        this.newTitle = '';
+        this.titleError.set(null);
+        this.actionError.set(null);
+      });
+    });
+    // A thread link disappears when it is followed, so focus moves to the heading of what it opened.
+    effect(() => {
+      if (this.loadedId() !== undefined) {
+        untracked(() => this.focusAfterRender('#workspace-section-heading'));
+      }
+    });
+  }
 
   protected open(panel: Exclude<Panel, null>): void {
     this.newTitle = this.current()?.title ?? '';
@@ -123,7 +147,9 @@ export class ChatThreadComponent {
   }
 
   private async leave(): Promise<void> {
-    await this.router.navigate(['/campaigns', this.campaignId(), 'chat']);
+    await this.router.navigate(['/campaigns', this.campaignId(), 'chat'], {
+      state: { [focusListHeading]: true },
+    });
   }
 
   /** Focuses an element once the panel change has rendered, since it may not exist yet. */

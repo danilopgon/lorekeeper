@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, input } from '@angular/core';
 import { ChatCitationDto, ChatTurnDto } from '../../../../shared/api/generated/chat';
 import { fragmentLocator } from '../../../sources/models/fragment-locator';
@@ -10,6 +11,7 @@ import { turnErrorMessage } from '../../models/turn-error';
  * fragment, listed below with its source, knowledge status and session.
  */
 @Component({
+  imports: [NgTemplateOutlet],
   selector: 'app-chat-turn',
   templateUrl: './chat-turn.component.html',
 })

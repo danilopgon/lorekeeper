@@ -45,7 +45,7 @@ describe('ChatThreadComponent', () => {
     const answer = element('article p');
     expect(answer.textContent).toContain('<b>Lo</b> lloran [9].');
     expect(answer.querySelector('b')).toBeNull();
-    const marker = element<HTMLButtonElement>('button[aria-label="Ir a la cita 1"]');
+    const marker = element<HTMLButtonElement>('button[aria-label="[1] Ir a la cita"]');
     marker.click();
     const cited = element('ol[aria-label="Fragmentos citados"] li');
     expect(document.activeElement).toBe(cited);
@@ -71,6 +71,39 @@ describe('ChatThreadComponent', () => {
     expect(text()).toContain('Fragmentos más cercanos');
     expect(text()).toContain('Desconocido, Sesión 2');
     expect(root().querySelector('ol[aria-label="Fragmentos citados"]')).toBeNull();
+  });
+
+  it('keeps citation markers usable inside a limitation', async () => {
+    (await expectThread()).flush(
+      thread([
+        turn({
+          grounding: 'limitation',
+          answer: 'Las notas no lo dicen. Mirela aparece en el puerto [1].',
+          citations: [citation({ number: 1 })],
+        }),
+      ]),
+    );
+    await settle();
+
+    expect(text()).toContain('Las notas no lo recogen');
+    element<HTMLButtonElement>('button[aria-label="[1] Ir a la cita"]').click();
+    expect(document.activeElement).toBe(element('ol[aria-label="Fragmentos citados"] li'));
+  });
+
+  it('never shows the previous thread while the next one loads', async () => {
+    (await expectThread()).flush(thread([turn({})]));
+    await settle();
+    expect(heading()).toBe('¿Está vivo Tomás?');
+
+    fixture.componentRef.setInput('threadId', '00000000-0000-4000-8000-0000000000ff');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      http.expectOne(
+        `/api/campaigns/${campaignId}/chat/threads/00000000-0000-4000-8000-0000000000ff`,
+      );
+    });
+
+    expect(heading()).toBe('Cargando conversación…');
   });
 
   it('shows a failed turn as an error, never as an answer', async () => {
@@ -140,7 +173,9 @@ describe('ChatThreadComponent', () => {
     (await expectRequest('DELETE')).flush(null, { status: 204, statusText: 'No Content' });
     await settle();
 
-    expect(navigate).toHaveBeenCalledWith(['/campaigns', campaignId, 'chat']);
+    expect(navigate).toHaveBeenCalledWith(['/campaigns', campaignId, 'chat'], {
+      state: { focusChatListHeading: true },
+    });
   });
 
   it('says when the thread does not exist', async () => {

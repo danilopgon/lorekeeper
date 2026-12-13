@@ -117,7 +117,7 @@ Reglas:
 
 ### Patrones futuros (documentados, no implementados)
 
-Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), citas (06), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
+Se implementan en el bloque que posee su capacidad, nunca como controles deshabilitados de relleno: `OracleVerdictCard` (06), la vista de una cita con el estado actual de su fuente (06, slice 5c), `MarginaliaColumn`, ilustración de frontispicio y textura (#17). Ver `docs/11-backlog.md`.
 
 #### A. Frontispicio
 
