@@ -168,6 +168,7 @@ Decided by the maintainer on 2026-12-14 (06B entry):
 - **A source without a session number proposes nothing**, even when occurred or canon, and Sources says it needs a session number to propose state. Every fact therefore has a session, so the session order of criterion 6 is always defined.
 - **An edited fact keeps its citation** and shows that the GM edited it. Chat uses it as canon with that citation and the same mark, so the reader sees the note does not say exactly that.
 - **A flagged fact** (criterion 7) offers three actions. Mantener clears the flag; the fact keeps its kept citation, which says the source changed, as Chat citations do. Borrar deletes it. Re-citar looks for the same fact in the source's current version: when found, the citation moves to it and the flag clears; when not found, the fact stays flagged and says so. A removed source cannot be re-cited.
+- **Automatic proposals stop at 50 KB** (decided by the maintainer on 2026-12-14): a published version over 50 KB of text proposes only when the GM runs the action, which shows its approximate cost, so one large import cannot spend the day's AI allowance that Chat also uses. Only a publication proposes on its own: a metadata edit that makes a source qualify does not.
 - **Updating an occurred or canon source** proposes from the whole new version. Proposals identical to an accepted fact, or to one the GM already rejected, are not made again. Pending proposals from the previous version are discarded.
 
 ## Accepted baseline requirements

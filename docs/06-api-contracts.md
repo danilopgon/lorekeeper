@@ -457,6 +457,92 @@ Retries the last turn when it failed. Same response and events as asking. Errors
 - `citation` is the kept snapshot, unchanged whatever happened to the source.
 - Errors: `400 chat_citation_id_invalid`; `404 chat_citation_not_found`, also for a citation of another campaign or of a failed turn, which shows no citations.
 
+## State (block 06B)
+
+Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/state` and check the campaign first (`400 campaign_id_invalid`, `404 campaign_not_found`); then a malformed id is `400 state_entity_id_invalid`, `state_fact_id_invalid` or `state_proposal_id_invalid`, and one of another campaign is `404 state_entity_not_found`, `state_fact_not_found` or `state_proposal_not_found`. Rules live in `03`.
+
+### DTOs
+
+`StateCitationDto`: `sourceId`, `sourceTitle`, `headingPath`, `startLine`, `endLine`, `text`, and `sourceState`: `available`, `updated` or `removed`, resolved like a Chat citation (`03`).
+
+`StateFactDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "key": "ubicación",
+  "value": "Puerto Gris",
+  "sessionNumber": 5,
+  "knowledgeStatus": "occurred",
+  "current": true,
+  "edited": false,
+  "review": null,
+  "citation": { "…": "StateCitationDto" },
+  "acceptedAt": "…"
+}
+```
+
+`current` is `false` for a fact superseded by a later one with the same key. `review` is `null`, `source_updated` or `source_removed`, derived when read (`03`).
+
+`StateEntityDto`: `id`, `kind`, `name`, `aliases`, `facts` (`StateFactDto[]`, current facts first by key, then superseded ones by session descending), `createdAt`, `updatedAt`.
+
+`StateProposalDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "entityName": "La posadera",
+  "kind": "npc",
+  "key": "ubicación",
+  "value": "Puerto Gris",
+  "matchedEntity": { "id": "opaque-id", "name": "Mirela Vos" },
+  "previousValue": "Posada del Cuervo",
+  "sessionNumber": 5,
+  "knowledgeStatus": "occurred",
+  "citation": { "…": "StateCitationDto" },
+  "createdAt": "…"
+}
+```
+
+`matchedEntity` is `null` when no entity matches; `previousValue` is the matched entity's current value for that key, or `null`.
+
+### Entities and facts
+
+- `GET /state/entities`: `200` with `{ "entities": [StateEntityDto] }`, ordered by kind, then name.
+- `GET /state/entities/{entityId}`: `200` with `StateEntityDto`.
+- `PATCH /state/entities/{entityId}` with any of `name`, `aliases`, `kind`: `200` with `StateEntityDto`. Errors (`400`): `state_entity_name_invalid`, `state_entity_alias_invalid`, `state_entity_kind_invalid`; `409 state_entity_name_conflict` when a name or alias would equal another entity's in match form.
+- `DELETE /state/entities/{entityId}`: `204`, with its facts.
+- `PATCH /state/facts/{factId}` with any of `key`, `value`: `200` with `StateFactDto`, now `edited`. Errors (`400`): `state_fact_key_invalid`, `state_fact_value_invalid`.
+- `DELETE /state/facts/{factId}`: `204`.
+- `POST /state/facts/{factId}/keep`: stores the published version as kept, or for a removed source marks the removal as kept, which clears `review` (`03`); `200` with `StateFactDto` and `review: null`. Error: `409 state_fact_not_flagged`.
+- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`); `503` with `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response` or `ai_response_truncated` (`05`), the status ADR-012 gives every unavailable error.
+
+### Proposals
+
+- `GET /state/proposals`: `200` with `{ "proposals": [StateProposalDto] }`, the pending ones, ordered by session, then source, then fragment.
+- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
+- `POST /state/proposals/{proposalId}/reject`: `204`. Errors: `409 state_proposal_decided`, `409 state_proposal_stale`.
+
+### Proposal runs by source
+
+- `GET /state/sources`: `200` with `{ "sources": [StateSourceDto] }`, one per non-removed source of the campaign. The Sources page joins it to its list by `sourceId`.
+- `POST /state/sources/{sourceId}/runs`: the on-demand action (US-08); creates or requeues the run of the published version, at any size. `202` with `StateSourceDto`. Errors: `400 source_id_invalid`; `404 source_not_found` (also a removed source); `409 state_source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 state_run_in_progress` while its run is queued or processing.
+
+`StateSourceDto`:
+
+```json
+{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1540, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+```
+
+- `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `not_published` or `no` (another status).
+- `automatic`: whether the published version got or would get an automatic run (published after State was enabled and at most 50 KB, `03`). `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
+- `run`: the published version's run, or `null` when none exists. `errorCode` is set only when `failed`: `state_proposals_unavailable` (the provider stayed unavailable after the retries, including an exhausted allowance) or `state_proposals_failed` (rejected request, invalid reply or unexpected failure; not retried automatically).
+- `pending`: the source's pending, non-stale proposals.
+
+### `GET /state/events`
+
+A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources. Review flags and stale proposals are derived from sources (`03`), so the Estado page also subscribes to `GET /sources/events` and reloads on `source-changed` and `source-removed`.
+
 ## External integrations
 
 Document provider contract, timeout, retry, mapping and fallback. Provider responses are not domain models. Block 04A calls no external provider. The AI provider policy for block 03 is in `05`.
