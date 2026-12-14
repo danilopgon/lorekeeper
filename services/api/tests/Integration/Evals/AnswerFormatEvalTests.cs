@@ -51,8 +51,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
     [LiveChatEvalFact]
     public async Task Candidates_answer_in_the_citation_format_from_numbered_evidence()
     {
-        var models = Environment.GetEnvironmentVariable(LiveChatEvalFactAttribute.ModelsVariable)!
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var models = LiveChatEvalFactAttribute.Models();
         var evals = EvalsDirectory();
         var cases = LoadCases(Path.Combine(evals, "fixtures", "answer-cases.yaml"));
         var corpus = Path.Combine(evals, "fixtures", "corpus");
@@ -63,8 +62,8 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             var options = LiveChatEvalFactAttribute.Options();
             options.ChatModel = model;
             var chat = OpenAiCompatibleProvider.CreateChatModel(options);
-            (await chat.CompleteAsync(new ChatPrompt("Responde con una palabra.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None))
-                .IsSuccess.Should().BeTrue($"{model} must answer through {LiveChatEvalFactAttribute.Provider()}");
+            var smoke = await chat.CompleteAsync(new ChatPrompt("Responde con una palabra.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None);
+            smoke.IsSuccess.Should().BeTrue($"{model} must answer through {LiveChatEvalFactAttribute.Provider()} ({smoke.Error?.Code}: {smoke.Error?.Message})");
 
             var answers = new List<CaseAnswer>();
             foreach (var (evalCase, run) in Enumerable.Range(1, LiveChatEvalFactAttribute.Runs() ?? 1).SelectMany(run => cases.Select(evalCase => (evalCase, run))))
