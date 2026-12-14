@@ -42,9 +42,29 @@ public sealed class ChatTurnTests
     public void A_finished_turn_takes_no_more_text()
     {
         var turn = Start(ChatThread.Create(Guid.NewGuid(), Now));
-        turn.Complete("Mirela atiende [1].", ChatGrounding.Cited, "fake-chat", Now);
+        turn.Complete("Mirela atiende [1].", ChatGrounding.Cited, [], "fake-chat", Now);
 
         turn.Invoking(finished => finished.Streamed("Más.")).Should().Throw<InvalidOperationException>();
         turn.Invoking(finished => finished.Retry()).Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void A_completed_turn_keeps_the_citation_numbers_that_mark_a_contradiction()
+    {
+        var turn = Start(ChatThread.Create(Guid.NewGuid(), Now));
+        turn.Contradiction.Should().BeEmpty();
+
+        turn.Complete("Las notas se contradicen [1][2].", ChatGrounding.Cited, [1, 2], "fake-chat", Now);
+
+        turn.Contradiction.Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void A_limitation_cannot_mark_a_contradiction()
+    {
+        var turn = Start(ChatThread.Create(Guid.NewGuid(), Now));
+
+        turn.Invoking(streaming => streaming.Complete("Las notas no lo dicen.", ChatGrounding.Limitation, [1, 2], "fake-chat", Now))
+            .Should().Throw<ArgumentException>();
     }
 }

@@ -27,6 +27,7 @@ public sealed record ChatTurnDto(
     ChatTurnStateDto State,
     string? Answer,
     ChatGroundingDto? Grounding,
+    IReadOnlyList<int> Contradiction,
     IReadOnlyList<ChatCitationDto> Citations,
     string? ErrorCode,
     DateTimeOffset CreatedAt,

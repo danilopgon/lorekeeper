@@ -544,6 +544,7 @@ function turn(overrides: Partial<ChatTurnDto>): ChatTurnDto {
     state: 'completed',
     answer: 'Tomás muere en el río [1].',
     grounding: 'cited',
+    contradiction: [],
     citations: [],
     errorCode: null,
     createdAt: '2026-12-13T10:00:00Z',

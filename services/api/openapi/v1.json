@@ -2046,6 +2046,7 @@
               "state",
               "answer",
               "grounding",
+              "contradiction",
               "citations",
               "errorCode",
               "createdAt",
@@ -2089,6 +2090,17 @@
                     "$ref": "#/components/schemas/ChatGroundingDto"
                   }
                 ]
+              },
+              "contradiction": {
+                "type": "array",
+                "items": {
+                  "pattern": "^-?(?:0|[1-9]\\d*)$",
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "format": "int32"
+                }
               },
               "citations": {
                 "type": "array",
@@ -2206,6 +2218,7 @@
           "state",
           "answer",
           "grounding",
+          "contradiction",
           "citations",
           "errorCode",
           "createdAt",
@@ -2245,6 +2258,17 @@
                 "$ref": "#/components/schemas/ChatGroundingDto"
               }
             ]
+          },
+          "contradiction": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           },
           "citations": {
             "type": "array",
@@ -2316,6 +2340,7 @@
               "state",
               "answer",
               "grounding",
+              "contradiction",
               "citations",
               "errorCode",
               "createdAt",
@@ -2359,6 +2384,17 @@
                     "$ref": "#/components/schemas/ChatGroundingDto"
                   }
                 ]
+              },
+              "contradiction": {
+                "type": "array",
+                "items": {
+                  "pattern": "^-?(?:0|[1-9]\\d*)$",
+                  "type": [
+                    "integer",
+                    "string"
+                  ],
+                  "format": "int32"
+                }
               },
               "citations": {
                 "type": "array",

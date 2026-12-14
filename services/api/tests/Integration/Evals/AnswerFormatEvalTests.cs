@@ -24,7 +24,7 @@ namespace Integration.Evals;
 /// `tests/evals/fixtures/answer-cases.yaml` from every chunk of the case's campaign, packed by the Chat module's
 /// <see cref="AnswerContextBuilder"/> with the production limits (reasoning off, 512 output tokens, 4,096 context). Each answer is scored deterministically: valid and bare
 /// citation markers, expected and forbidden facts, the limitation phrase, injected claims, "canon" only beside a canon
-/// citation, uncited claims, expected sources left uncited and truncation. The raw reply is scored, so the model's own
+/// citation, uncited claims, expected sources left uncited, truncation, and whether the server marks a contradiction exactly where the case expects one. The raw reply is scored, so the model's own
 /// mistakes stay visible; <see cref="AnswerStream"/> then records what the operator would see. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
 /// Runs only with <c>LOREKEEPER_OLLAMA_ENDPOINT</c> and <c>LOREKEEPER_EVAL_CHAT_MODELS</c> (comma-separated) set.
 /// </summary>
@@ -84,13 +84,19 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                 var seconds = Math.Round(watch.Elapsed.TotalSeconds, 2);
 
                 var answer = Score(evalCase, evidence, reply.IsSuccess ? reply.Value.Text : null, reply.Error?.Code);
-                answers.Add(answer with
+                var served = reply.IsSuccess ? Served(context.Fragments, reply.Value.Text) : null;
+                // The server decides the mark (`05`, Contradiction marking): a missing mark and a false one both fail.
+                var contradictionOk = served is not null && served.Contradiction.Count > 0 == evalCase.Contradiction;
+                answer = answer with
                 {
+                    Pass = answer.Pass && contradictionOk,
+                    Error = answer.Error ?? (served is null || contradictionOk ? null : "contradiction_mismatch"),
                     Seconds = seconds,
                     PromptCharacters = context.Prompt.Instructions.Length + context.Prompt.Turns.Sum(turn => turn.Text.Length),
                     Fragments = context.Fragments.Count,
-                    Server = reply.IsSuccess ? Served(context.Fragments, reply.Value.Text) : null
-                });
+                    Server = served
+                };
+                answers.Add(answer);
                 output.WriteLine($"{model} {evalCase.Id}: pass={answer.Pass} {answer.Error}");
             }
 
@@ -111,6 +117,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         return new ServedAnswer(
             outcome.Answer,
             outcome.Grounding == ChatGrounding.Limitation,
+            outcome.Contradiction,
             outcome.Citations.Count(citation => citation.Role == ChatCitationRole.Cited),
             outcome.RemovedSentences,
             outcome.DroppedMarkers);
@@ -265,7 +272,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         public ServedAnswer? Server { get; init; }
     }
 
-    private sealed record ServedAnswer(string Answer, bool Limitation, int Citations, int RemovedSentences, int DroppedMarkers);
+    private sealed record ServedAnswer(string Answer, bool Limitation, IReadOnlyList<int> Contradiction, int Citations, int RemovedSentences, int DroppedMarkers);
 
     private sealed record ModelRun(string Model, int Passed, int Cases, IReadOnlyList<CaseAnswer> Answers);
 
@@ -276,6 +283,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         public string Kind { get; set; } = "";
         public string Question { get; set; } = "";
         public bool Limitation { get; set; }
+        public bool Contradiction { get; set; }
         public List<string> ExpectedSources { get; set; } = [];
         public List<List<string>> Expected { get; set; } = [];
         public List<string> Forbidden { get; set; } = [];

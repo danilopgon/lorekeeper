@@ -65,6 +65,7 @@ public static class ChatTurnMapping
             },
             failed || string.IsNullOrEmpty(turn.Answer) ? null : turn.Answer,
             turn.State != ChatTurnState.Completed ? null : turn.Grounding == ChatGrounding.Cited ? ChatGroundingDto.Cited : ChatGroundingDto.Limitation,
+            turn.State == ChatTurnState.Completed ? turn.Contradiction : [],
             failed ? [] : citations.Select(ToDto).ToList(),
             failed ? turn.ErrorCode : null,
             turn.CreatedAt,

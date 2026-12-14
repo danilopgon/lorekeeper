@@ -61,6 +61,32 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_answer_that_marks_a_contradiction_stores_its_citation_numbers_on_the_turn()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
+        await _api.PublishAsync(campaignId, "Sesión 2", "Tomás muere en el río.");
+        await _api.PublishAsync(campaignId, "Sesión 3", "Tomás sobrevive al río.");
+        var threadId = await _api.CreateThreadAsync(campaignId);
+        _api.Chat.Script = ScriptedChatModel.Reply("Las notas se contradicen sobre Tomás [F2][F1]. Tomás muere [F1].");
+
+        var events = await _api.AskToEndAsync(campaignId, threadId, "¿Está vivo Tomás?");
+
+        events[0].Data["turn"]!["contradiction"]!.AsArray().Should().BeEmpty();
+        var completed = events[^1].Data["turn"]!.AsObject();
+        completed["contradiction"]!.AsArray().Select(number => number!.GetValue<int>()).Should().Equal(1, 2);
+
+        var thread = await _api.GetThreadAsync(campaignId, threadId);
+        thread["turns"]![0]!["contradiction"]!.ToJsonString().Should().Be("[1,2]");
+
+        // Only a completed, cited turn may hold a contradiction (`03`): the database refuses it on any other.
+        var turnId = completed["id"]!.GetValue<string>();
+        var failing = () => ExecuteAsync(
+            "UPDATE chat_turns SET state = 'failed', grounding = NULL, error_code = 'ai_provider_unavailable' WHERE id = @id",
+            ("id", Guid.Parse(turnId)));
+        (await failing.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("ck_chat_turns_contradiction");
+    }
+
+    [Fact]
     public async Task An_answer_with_no_valid_citation_becomes_the_limitation_with_the_closest_fragments_before_it_completes()
     {
         var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
@@ -75,6 +101,7 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
         events[2].Data["citation"]!["role"]!.GetValue<string>().Should().Be("closest");
         events[2].Data["citation"]!["number"].Should().BeNull();
         events[3].Data["turn"]!["grounding"]!.GetValue<string>().Should().Be("limitation");
+        events[3].Data["turn"]!["contradiction"]!.AsArray().Should().BeEmpty();
     }
 
     [Fact]

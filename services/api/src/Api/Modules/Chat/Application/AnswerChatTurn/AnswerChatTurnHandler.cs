@@ -95,7 +95,7 @@ public sealed class AnswerChatTurnHandler(
                 case ChatStreamCompleted completed:
                     var (last, outcome) = answer.Complete();
                     AddCitations(turn, last, citations);
-                    turn.Complete(outcome.Answer, outcome.Grounding, completed.Model, timeProvider.GetUtcNow());
+                    turn.Complete(outcome.Answer, outcome.Grounding, outcome.Contradiction, completed.Model, timeProvider.GetUtcNow());
                     if (await chats.SaveChangesAsync(cancellationToken) != ChatSaveOutcome.Saved)
                     {
                         return AnswerChatTurnOutcome.Gone;

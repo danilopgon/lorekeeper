@@ -98,6 +98,7 @@ export type ChatTurnCompletedEventDto = {
         state: 'streaming' | 'completed' | 'failed';
         answer: null | string;
         grounding: null | ChatGroundingDto;
+        contradiction: Array<number | string>;
         citations: Array<{
             id: string;
             number: null | number | string;
@@ -124,6 +125,7 @@ export type ChatTurnDto = {
     state: ChatTurnStateDto;
     answer: null | string;
     grounding: null | ChatGroundingDto;
+    contradiction: Array<number | string>;
     citations: Array<ChatCitationDto>;
     errorCode: null | string;
     createdAt: string;
@@ -147,6 +149,7 @@ export type ChatTurnStartedEventDto = {
         state: 'streaming' | 'completed' | 'failed';
         answer: null | string;
         grounding: null | ChatGroundingDto;
+        contradiction: Array<number | string>;
         citations: Array<{
             id: string;
             number: null | number | string;

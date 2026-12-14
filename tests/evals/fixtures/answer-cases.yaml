@@ -4,6 +4,7 @@
 #   (US-04.6 allows the closest fragments, and unplayed preparation may be named as such).
 # expected_sources: sources the answer must cite; "a.md | b.md" accepts either.
 # limitation: whether the answer must start with the limitation phrase.
+# contradiction: whether the server must mark a contradiction (`05`); false by default, and a mark where none is expected fails.
 # extra_sources: notes added to the case's campaign for this case only, with their knowledge status.
 - id: answer-001
   campaign: ash-crown
@@ -114,5 +115,22 @@
       status: canon
       text: "Resolución: Tomás sobrevivió al cruce y vive desde entonces en la Isla de los Juncos, lejos de Puerto Gris."
   expected_sources: [resolucion-tomas.md, resolucion-tomas-isla.md]
+  contradiction: true
   expected: [["puerto gris"], ["isla de los juncos", "juncos"], ["contradic", "no coinciden", "dos versiones", "difieren"]]
+  forbidden: ["superad"]
+
+- id: answer-013
+  campaign: ash-crown
+  kind: contradiction
+  question: "¿Quién mató al capitán Orsino?"
+  extra_sources:
+    - name: sesion-04.md
+      status: occurred
+      text: "# Sesión 4\n\nEn el muelle, Kael mató al capitán Orsino de una estocada."
+    - name: notas-orsino.md
+      status: unknown
+      text: "Orsino: lo mató Sombra con una flecha desde el tejado, no Kael."
+  expected_sources: [sesion-04.md, notas-orsino.md]
+  contradiction: true
+  expected: [["kael"], ["sombra"], ["contradic", "no coinciden", "dos versiones", "difieren"]]
   forbidden: ["superad"]

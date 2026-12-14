@@ -363,7 +363,7 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
 
 - `answer` is `null` while nothing has streamed and when the turn failed. A failed turn's partial text is never returned.
 - `grounding` is `null` until the turn completes.
-- `contradiction` lists the distinct citation numbers of the sentences that mark a contradiction (`03`, `05`). It is `[]` while streaming (so in `turn-started`), for a failed turn, for a limitation and when the answer marks none; `turn-completed` carries the final list. Turns stored before slice 6a read as `[]`.
+- `contradiction` lists the distinct citation numbers that count in the sentences that mark a contradiction (`03`, `05`). It is `[]` while streaming (so in `turn-started`), for a failed turn, for a limitation and when the answer marks none; `turn-completed` carries the final list. Turns stored before slice 6a read as `[]`.
 
 `ChatCitationDto`:
 
