@@ -210,7 +210,8 @@ public sealed class ProposalFormatEvalTests(ITestOutputHelper output)
         try
         {
             using var document = JsonDocument.Parse(trimmed[start..(end + 1)]);
-            if (!document.RootElement.TryGetProperty("propuestas", out var items) || items.ValueKind != JsonValueKind.Array)
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("propuestas", out var items) || items.ValueKind != JsonValueKind.Array)
             {
                 return (null, false);
             }
@@ -218,12 +219,17 @@ public sealed class ProposalFormatEvalTests(ITestOutputHelper output)
             var proposals = new List<Proposal>();
             foreach (var item in items.EnumerateArray())
             {
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    return (null, false);
+                }
+
                 proposals.Add(new Proposal(
                     Text(item, "entidad"),
                     Text(item, "tipo"),
                     Text(item, "clave"),
                     Text(item, "valor"),
-                    item.TryGetProperty("fragmento", out var fragment) && fragment.TryGetInt32(out var number) ? number : 0,
+                    FragmentNumber(item),
                     item.TryGetProperty("coincide", out var match) && match.ValueKind == JsonValueKind.String ? match.GetString() : null));
             }
 
@@ -234,6 +240,13 @@ public sealed class ProposalFormatEvalTests(ITestOutputHelper output)
             return (null, false);
         }
     }
+
+    /// <summary>The cited fragment as a JSON number or numeric string; 0 when missing or not a whole number.</summary>
+    private static int FragmentNumber(JsonElement item) =>
+        !item.TryGetProperty("fragmento", out var fragment) ? 0
+        : fragment.ValueKind == JsonValueKind.Number && fragment.TryGetInt32(out var number) ? number
+        : fragment.ValueKind == JsonValueKind.String && int.TryParse(fragment.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed
+        : 0;
 
     private static string Text(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
