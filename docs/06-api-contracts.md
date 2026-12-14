@@ -353,6 +353,7 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
   "state": "completed",
   "answer": "Tomás murió en el cruce del río [1]. La preparación planeaba que sobreviviera, pero no se ha jugado [2].",
   "grounding": "cited",
+  "contradiction": [],
   "citations": [{ "…": "ChatCitationDto" }],
   "errorCode": null,
   "createdAt": "…",
@@ -362,6 +363,7 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
 
 - `answer` is `null` while nothing has streamed and when the turn failed. A failed turn's partial text is never returned.
 - `grounding` is `null` until the turn completes.
+- `contradiction` lists the citation numbers of the sentences that mark a contradiction (`03`, `05`); it is `[]` until the turn completes and when the answer marks none.
 
 `ChatCitationDto`:
 
