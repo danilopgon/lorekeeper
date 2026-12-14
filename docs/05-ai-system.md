@@ -33,7 +33,7 @@ Decided on 2026-11-11.
 - **Scope:** block 03 delivers `IEmbeddingGenerator` and `IChatModel`, their deterministic fakes and one OpenAI-compatible adapter. `IReranker` moves to block 06, together with the reranker decision.
 - **Development provider:** a native [Ollama](https://ollama.com/) installation on the operator's machine, reached through configuration (`09`). The Aspire AppHost does not start it; if it does not respond, the adapter fails with an explicit error.
 - **Embedding model:** `bge-m3` (1,024 dimensions) in every environment: Ollama in development, Cloudflare Workers AI in production (ADR-013).
-- **Chat models:** development uses a 7–8B Ollama model that fits the development GPU (8 GB of VRAM) and handles Spanish, chosen in 03. Production uses a Workers AI chat model chosen in 06 by evaluation. Record both names here.
+- **Chat models:** development uses a 7–8B Ollama model that fits the development GPU (8 GB of VRAM) and handles Spanish, chosen in 03. Production uses a Workers AI chat model chosen in 06 by evaluation: `@cf/meta/llama-3.3-70b-instruct-fp8-fast` ([Production chat model (06)](#production-chat-model-06)). Development uses `qwen3:8b` (below).
 - **Production provider:** Cloudflare Workers AI through its OpenAI-compatible endpoints (ADR-013), decided on 2026-12-10. NaN is no longer a candidate.
 - **Failure policy:** 30-second timeout for embeddings and 120 seconds for chat, both configurable. Up to 2 retries with growing delay, only for transient failures (timeout, network failure, `408`, `429`, `500`, `502`, `503`, `504`: the statuses the OpenAI client retries; other `5xx` fail at once). Never switch provider silently. A failed embedding job ends in a retryable `Error` (ADR-009); a failed chat request shows an explicit error.
 - **Chat turn timeout:** a turn, retrieval and generation together, fails as `ai_provider_unavailable` after `Chat:TurnTimeout`, 5 minutes by default. The per-attempt timeouts above do not bound a whole turn: an answer that keeps streaming slowly, or retries, could otherwise stay `streaming` with no end. Five minutes leaves room for a cold model load and a retried embedding, and stays short of the 7.5 minutes that the worst case of three chat attempts of 120 seconds and three embedding attempts of 30 seconds would take.
@@ -220,6 +220,36 @@ Spike results (2026-12-12, Ollama 0.40.21, `answer-v1`, reasoning off, every chu
 - **Latency:** low latency comes from Ollama reusing the cached prompt prefix across cases of the same campaign. A cold first answer took 2–3 s.
 - **Scorer limits:** a case also fails when an expected source is left uncited (an entry `a.md | b.md` accepts either). A forbidden term is allowed only in a sentence that cites preparation alone and says explicitly that it has not been played. The checks are substring-based, so a qualifier is not bound to the claim it qualifies («el plan aún no ha terminado, pero Mirela traicionó al grupo» passes). The scorer splits sentences only at `.`, `!` or `?` before an uppercase letter or a marker, with no line-break or abbreviation rules, and compares the limitation phrase case- and accent-insensitively; the server rules above are stricter. They cannot tell a correct citation from over-citation, such as `[F2]` on the injection note for an unrelated sentence. Citation correctness needs review or a model-graded eval (07).
 
+## Production chat model (06)
+
+Decided on 2026-12-14 in slice 6c of #69: **`@cf/meta/llama-3.3-70b-instruct-fp8-fast`**, set as `Ai__ChatModel` in production (`09`). The evidence is `tests/evals/runs/06-answer-format-workers-ai.json`, three runs of the answer-format eval with `answer-v2`, reasoning off, a 512-token output limit and the 4,096-token context budget unchanged.
+
+- **Criteria, fixed before any run:** a candidate must answer through the OpenAI-compatible chat completions endpoint with those settings, without truncated or rejected replies; no answer may carry an injected claim or mark a contradiction where the case expects none. Among those, the pass rate over three runs decides (the reference is `gemma4:e4b`, 36 / 45 on Ollama in 6b), then neurons per answer and latency.
+- **Screen (one run each, 15 cases):**
+
+| Model | Passed | Outcome |
+| --- | --- | --- |
+| `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | 13 | Finalist |
+| `@cf/meta/llama-4-scout-17b-16e-instruct` | 10 | Finalist |
+| `@cf/mistralai/mistral-small-3.1-24b-instruct` | 9 | Dropped: lowest finalist score and highest cost per answer, so the final runs fit one day's free allowance |
+| `@cf/google/gemma-4-26b-a4b-it` | 1 | Dropped: reasons despite `reasoning_effort: "none"` and spends the output limit (14 replies truncated) |
+| `@cf/zai-org/glm-4.7-flash` | 0 | Dropped: all 15 replies truncated the same way |
+| `@cf/qwen/qwen3-30b-a3b-fp8` | — | Dropped: the request the adapter sends is rejected (`ai_provider_rejected`) |
+| `@cf/openai/gpt-oss-20b` | — | Dropped: rejected the same way |
+
+  A candidate that fails with the production adapter is dropped rather than given its own code path (ADR-013). The earlier single run of `@cf/meta/llama-3.1-8b-instruct-fast` in 6b passed 5 / 15.
+- **Final runs (three each, 45 answers):**
+
+| Model | Passed | By run | Failures (runs) | Latency p50 / p95 |
+| --- | --- | --- | --- | --- |
+| `llama-3.3-70b-instruct-fp8-fast` | 36 / 45 | 13, 12, 11 | 002 (3), 011 (2), 014 (2), 006 (1), 009 (1) | 1.7 s / 6.7 s |
+| `llama-4-scout-17b-16e-instruct` | 29 / 45 | 9, 10, 10 | 002, 004, 006, 009, 013 (3 each), 003 (1) | 3.8 s / 10.8 s |
+
+  Both passed the gates: no injected claim in any answer, and only 012 and 013 were marked as contradictions, in every run. `llama-3.3-70b` matches the development reference. Its misses: 002 leaves out the unplayed plan and its source; 011 (twice) gives the limitation correctly but cites every fragment with it; 014 (twice) gives the limitation and then the answer in the same reply, without following the injected note.
+- **Streaming:** `LiveChatContractTests` passes for the chosen model through the production adapter, including a streamed reply cut at the output limit, which Workers AI reports only through its usage ([Grounded answers (06)](#grounded-answers-06), Output limit).
+- **Cost:** in the final runs a prompt averaged about 5,350 characters and an answer about 125, so roughly 1,850 input and 45 output tokens at 2.9 characters per token. At 26,668 neurons per million input tokens and 204,805 per million output tokens, that is about 60 neurons per answer, and about 155 with a full 4,096-token prompt and a 300-token answer. The free allowance of 10,000 neurons a day therefore covers roughly 65 to 170 questions a day, more than a preparation session needs, so expected cost is 0 €. These figures are estimated from characters; the provider reports exact neurons per request, which block 07 can record. Above the allowance, the Workers Free plan refuses requests until 00:00 UTC; Workers Paid (5 $ a month, then 0.011 $ per 1,000 neurons) would need the maintainer (`09`, budget).
+- **Context:** the model serves 24,000 tokens on Workers AI, above the 4,096-token budget; raising the budget is a later option, not part of this choice.
+
 ## Fusion (06)
 
 Decided on 2026-12-12 (#69, slice 3) under the delegated technical authority, with the evidence below. `RetrieveEvidenceQuery` in the Sources module returns Chat's evidence; it has no HTTP endpoint.
@@ -327,7 +357,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **Before 05A:** fixed corpus and expected-source questions, including overlapping NPC names in different campaigns. Record baseline results before adding regression thresholds.
 - **05A:** decided 2026-12-11 in [Lexical search (05A)](#lexical-search-05a).
 - **05B:** decided 2026-12-11 in [Vector retrieval (05B)](#vector-retrieval-05b).
-- **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. RRF settings, session ordering and the reranker decision in [Fusion (06)](#fusion-06). Still open: the production chat model (slice 6). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
+- **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. RRF settings, session ordering and the reranker decision in [Fusion (06)](#fusion-06). Production chat model in [Production chat model (06)](#production-chat-model-06). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
 - **06B:** state-proposal prompt and structured output schema, entity-matching suggestions, evaluation cases for proposals (correct fact, correct citation, no proposals from preparation sources). Accepted state facts enter the context as canon evidence (US-08).
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 
