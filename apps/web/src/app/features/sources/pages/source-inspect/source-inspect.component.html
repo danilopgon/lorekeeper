@@ -1,10 +1,18 @@
 <p>
-  <a
-    class="action-link inline-block py-2"
-    [routerLink]="['/campaigns', campaignId(), 'sources']"
-    [queryParams]="backParams()"
-    >{{ query()?.trim() ? 'Volver a la búsqueda' : 'Volver a las fuentes' }}</a
-  >
+  @if (thread(); as thread) {
+    <a
+      class="action-link inline-block py-2"
+      [routerLink]="['/campaigns', campaignId(), 'chat', thread]"
+      >Volver a la conversación</a
+    >
+  } @else {
+    <a
+      class="action-link inline-block py-2"
+      [routerLink]="['/campaigns', campaignId(), 'sources']"
+      [queryParams]="backParams()"
+      >{{ query()?.trim() ? 'Volver a la búsqueda' : 'Volver a las fuentes' }}</a
+    >
+  }
 </p>
 
 @switch (state().kind) {
@@ -36,8 +44,13 @@
         }
         @if (moved()) {
           <p class="mt-4 font-semibold text-pimenton-deep" role="status">
-            La fuente ha cambiado desde la búsqueda y el fragmento ya no está en esas líneas. Vuelve
-            a buscar para encontrarlo.
+            @if (thread()) {
+              La fuente ha cambiado desde que se abrió la cita y el fragmento ya no está en esas
+              líneas. Vuelve a la conversación y ábrela de nuevo.
+            } @else {
+              La fuente ha cambiado desde la búsqueda y el fragmento ya no está en esas líneas.
+              Vuelve a buscar para encontrarlo.
+            }
           </p>
         }
         <div class="mt-6 bg-surface-sunken p-4 font-serif sm:p-6">
@@ -47,7 +60,9 @@
                 id="inspect-fragment"
                 tabindex="-1"
                 class="-mx-2 border-l-2 border-pimenton bg-surface-accent-tint px-2"
-                [attr.aria-label]="'Fragmento encontrado: ' + markedLabel()"
+                [attr.aria-label]="
+                  (thread() ? 'Fragmento de la cita: ' : 'Fragmento encontrado: ') + markedLabel()
+                "
               >
                 @for (line of segment.lines; track line.number) {
                   <ng-container

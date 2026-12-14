@@ -53,6 +53,13 @@
           <p class="mt-1 line-clamp-4 font-serif whitespace-pre-line text-ink-secondary italic">
             {{ citation.text }}
           </p>
+          @if (turn().state === 'completed') {
+            <app-citation-source
+              [campaignId]="campaignId()"
+              [threadId]="threadId()"
+              [citationId]="citation.id"
+            />
+          }
         </li>
       }
     </ol>
@@ -71,6 +78,13 @@
           <p class="mt-1 line-clamp-4 font-serif whitespace-pre-line text-ink-secondary italic">
             {{ citation.text }}
           </p>
+          @if (turn().state === 'completed') {
+            <app-citation-source
+              [campaignId]="campaignId()"
+              [threadId]="threadId()"
+              [citationId]="citation.id"
+            />
+          }
         </li>
       }
     </ul>

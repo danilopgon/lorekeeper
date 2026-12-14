@@ -1,0 +1,49 @@
+<button
+  type="button"
+  class="action-link py-2 text-sm"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="panelId()"
+  (click)="toggle()"
+>
+  Ver en la fuente
+</button>
+
+<p class="sr-only" role="status">{{ announcement() }}</p>
+
+@if (open()) {
+  <div [id]="panelId()" class="mt-1 text-ink-secondary">
+    @if (failure() === 'missing') {
+      <p>Esta cita ya no existe.</p>
+    } @else if (failure() === 'recoverable') {
+      <div role="alert">
+        <p class="font-semibold text-pimenton-deep">No se pudo comprobar la fuente.</p>
+        <button type="button" class="action-link py-2" (click)="view.reload()">Reintentar</button>
+      </div>
+    } @else if (loaded(); as loaded) {
+      @switch (loaded.sourceState) {
+        @case ('available') {
+          @if (link(); as link) {
+            <a class="action-link" [routerLink]="link.path" [queryParams]="link.params"
+              >Abrir el fragmento en «{{ loaded.citation.sourceTitle }}»</a
+            >
+          }
+        }
+        @case ('updated') {
+          <p>
+            La fuente se actualizó después de esta respuesta; el texto citado es el de entonces.
+          </p>
+          @if (link(); as link) {
+            <a class="action-link" [routerLink]="link.path" [queryParams]="link.params"
+              >Ver la versión actual</a
+            >
+          }
+        }
+        @case ('removed') {
+          <p>Esta fuente ya no está disponible.</p>
+        }
+      }
+    } @else {
+      <p>Comprobando la fuente…</p>
+    }
+  </div>
+}

@@ -17,6 +17,7 @@ import { SourceInspectComponent } from './source-inspect.component';
           [lines]="lines()"
           [chunk]="chunk()"
           [query]="query()"
+          [thread]="thread()"
         />
       </ng-template>
     </app-campaign-workspace-shell>
@@ -35,4 +36,5 @@ export class SourceInspectPage {
   protected readonly lines = computed(() => this.queryParams().get('lines'));
   protected readonly query = computed(() => this.queryParams().get('q'));
   protected readonly chunk = computed(() => this.queryParams().get('chunk'));
+  protected readonly thread = computed(() => this.queryParams().get('thread'));
 }

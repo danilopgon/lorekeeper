@@ -37,6 +37,8 @@ export class SourceInspectComponent {
   readonly chunk = input<string | null>(null);
   /** The search that led here, to return to its results. */
   readonly query = input<string | null>(null);
+  /** The Chat conversation whose citation led here, to return to it. */
+  readonly thread = input<string | null>(null);
 
   private readonly commands = inject(SourceCommands);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

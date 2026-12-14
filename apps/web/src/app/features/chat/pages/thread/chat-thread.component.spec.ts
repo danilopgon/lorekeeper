@@ -518,7 +518,7 @@ describe('ChatThreadComponent', () => {
   }
 
   function status(): string {
-    return element('p[role="status"].sr-only').textContent?.trim() ?? '';
+    return element('#chat-announcement').textContent?.trim() ?? '';
   }
 });
 
