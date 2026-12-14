@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { SourceDto } from '../../../../shared/api/generated/sources';
+import { ChatDrafts } from '../../state/chat-drafts.service';
 import { ChatThreadListComponent } from './thread-list.component';
 
 const campaignId = '00000000-0000-4000-8000-0000000000aa';
@@ -67,7 +68,49 @@ describe('ChatThreadListComponent', () => {
     await respond(null, [], 500);
 
     expect(text()).toContain('No se pudieron cargar las conversaciones.');
-    expect(root().querySelector('button')?.textContent).toContain('Reintentar');
+    expect(root().querySelector('[role="alert"] button')?.textContent).toContain('Reintentar');
+  });
+
+  it('starts a conversation: creates its thread and hands the question over to it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await respond([], [source('available')]);
+    type('¿Quién es Mirela?');
+    send();
+
+    const create = http.expectOne({ method: 'POST', url: threadsUrl });
+    create.flush({ ...thread('t9', null, '2026-12-14T10:00:00Z'), turns: [] });
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+
+    expect(navigate).toHaveBeenCalledWith(['/campaigns', campaignId, 'chat', 't9']);
+    const drafts = TestBed.inject(ChatDrafts);
+    expect(drafts.read(campaignId, undefined)).toBe('');
+    expect(drafts.read(campaignId, 't9')).toBe('¿Quién es Mirela?');
+    expect(drafts.takeHandedOver(campaignId, 't9')).toBe('¿Quién es Mirela?');
+  });
+
+  it('reuses an empty thread left by a question that was not accepted', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await respond([thread('t2', null, '2026-12-12T10:00:00Z')], [source('available')]);
+    type('¿Quién es Mirela?');
+    send();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+
+    expect(navigate).toHaveBeenCalledWith(['/campaigns', campaignId, 'chat', 't2']);
+    http.expectNone({ method: 'POST', url: threadsUrl });
+  });
+
+  it('keeps the question and says so when the conversation cannot be created', async () => {
+    await respond([], [source('available')]);
+    type('¿Quién es Mirela?');
+    send();
+
+    http.expectOne({ method: 'POST', url: threadsUrl }).flush(null, { status: 0, statusText: '' });
+    await settle();
+
+    expect(root().querySelector('#chat-question-error')?.textContent).toContain(
+      'Sin conexión con el servidor.',
+    );
+    expect(question().value).toBe('¿Quién es Mirela?');
   });
 
   async function respond(
@@ -102,6 +145,21 @@ describe('ChatThreadListComponent', () => {
 
   function text(): string {
     return root().textContent ?? '';
+  }
+
+  function question(): HTMLTextAreaElement {
+    return root().querySelector<HTMLTextAreaElement>('#chat-question')!;
+  }
+
+  function type(value: string): void {
+    question().value = value;
+    question().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function send(): void {
+    root().querySelector<HTMLButtonElement>('app-chat-composer button[type="submit"]')!.click();
+    fixture.detectChanges();
   }
 });
 

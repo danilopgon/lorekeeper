@@ -7,6 +7,9 @@
   @switch (turn().state) {
     @case ('failed') {
       <p class="mt-3 font-semibold text-pimenton-deep">{{ errorMessage() }}</p>
+      @if (retryable()) {
+        <button type="button" class="action-link py-2" (click)="retried.emit()">Reintentar</button>
+      }
     }
     @default {
       @if (turn().grounding === 'limitation') {

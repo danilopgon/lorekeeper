@@ -1,16 +1,32 @@
-import { afterNextRender, Component, computed, ElementRef, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { formatCampaignDate } from '../../../campaigns/models/campaign-date';
 import { injectSourceListQuery } from '../../../sources/api/source.queries';
+import { chatErrorMessage, toChatApiError } from '../../api/chat-api-error';
+import { ChatCommands } from '../../api/chat-commands.service';
 import { injectChatThreadListQuery } from '../../api/chat.queries';
 import { evidenceAvailability } from '../../models/evidence-availability';
+import { ChatDrafts } from '../../state/chat-drafts.service';
+import { ChatComposerComponent } from '../composer/chat-composer.component';
 
 /** Navigation state that asks the list to focus its heading, as after deleting a conversation. */
 export const focusListHeading = 'focusChatListHeading';
 
-/** The campaign's conversations, newest activity first, and whether there are notes to ask about. */
+/**
+ * The campaign's conversations, newest activity first, whether there are notes to ask about, and the field that
+ * starts a new conversation.
+ */
 @Component({
-  imports: [RouterLink],
+  imports: [ChatComposerComponent, RouterLink],
   selector: 'app-chat-thread-list',
   templateUrl: './thread-list.component.html',
 })
@@ -37,7 +53,15 @@ export class ChatThreadListComponent {
   protected readonly sourcesFailed = computed(() => !!this.sources.error());
   protected readonly formatDate = formatCampaignDate;
 
+  private readonly commands = inject(ChatCommands);
+  private readonly drafts = inject(ChatDrafts);
+  private readonly router = inject(Router);
+  protected readonly starting = signal(false);
+  protected readonly startError = signal<string | null>(null);
+  private destroyed = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     if (
       (globalThis.history?.state as Record<string, unknown> | null)?.[focusListHeading] === true
@@ -45,6 +69,34 @@ export class ChatThreadListComponent {
       afterNextRender(() =>
         host.nativeElement.querySelector<HTMLElement>('#workspace-section-heading')?.focus(),
       );
+    }
+  }
+
+  /**
+   * Starts a conversation: an empty thread left by a question that was not accepted is reused, otherwise one is
+   * created. The question moves to that thread, which asks it once it opens.
+   */
+  protected async start(question: string): Promise<void> {
+    if (this.starting()) {
+      return;
+    }
+    this.starting.set(true);
+    this.startError.set(null);
+    const campaignId = this.campaignId();
+    try {
+      const empty = this.list()?.find((thread) => thread.title === null);
+      const threadId = empty?.id ?? (await this.commands.createThread(campaignId)).id;
+      if (this.destroyed || this.campaignId() !== campaignId) {
+        return;
+      }
+      this.drafts.handOver(campaignId, threadId, question);
+      await this.router.navigate(['/campaigns', campaignId, 'chat', threadId]);
+    } catch (error) {
+      if (!this.destroyed && this.campaignId() === campaignId) {
+        this.startError.set(chatErrorMessage(toChatApiError(error).code));
+      }
+    } finally {
+      this.starting.set(false);
     }
   }
 }

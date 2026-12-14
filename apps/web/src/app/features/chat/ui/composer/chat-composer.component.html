@@ -1,0 +1,29 @@
+<form class="flex flex-col gap-3" novalidate (submit)="$event.preventDefault(); send()">
+  <label for="chat-question" class="text-lg">{{ label() }}</label>
+  <textarea
+    #field
+    id="chat-question"
+    name="question"
+    rows="3"
+    class="field-input w-full resize-y"
+    [value]="text()"
+    [attr.aria-invalid]="message() ? 'true' : null"
+    [attr.aria-describedby]="message() ? 'chat-question-error' : 'chat-question-hint'"
+    (input)="edit(field.value)"
+    (keydown)="keydown($event)"
+  ></textarea>
+  @if (message(); as message) {
+    <p id="chat-question-error" class="font-semibold text-pimenton-deep" role="alert">
+      {{ message }}
+    </p>
+  } @else {
+    <p id="chat-question-hint" class="text-ink-secondary">
+      Intro envía; Mayús+Intro añade una línea.
+    </p>
+  }
+  <div>
+    <button type="submit" class="action-primary" [attr.aria-disabled]="busy() ? 'true' : null">
+      Preguntar
+    </button>
+  </div>
+</form>

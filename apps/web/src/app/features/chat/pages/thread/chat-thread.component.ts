@@ -12,18 +12,29 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ChatTurnDto } from '../../../../shared/api/generated/chat';
 import { Router, RouterLink } from '@angular/router';
 import { chatErrorMessage, toChatApiError } from '../../api/chat-api-error';
 import { ChatCommands } from '../../api/chat-commands.service';
 import { injectChatThreadQuery } from '../../api/chat.queries';
+import { ChatTurnEvent, ChatTurnStream } from '../../api/chat-turn-stream';
+import { turnErrorMessage } from '../../models/turn-error';
+import { ChatDrafts } from '../../state/chat-drafts.service';
 import { ChatTurnComponent } from '../../ui/chat-turn/chat-turn.component';
+import { ChatComposerComponent } from '../../ui/composer/chat-composer.component';
 import { focusListHeading } from '../../ui/thread-list/thread-list.component';
 
 type Panel = 'rename' | 'delete' | null;
 
-/** One conversation: its questions and answers in order, with rename and delete. */
+/** How long a turn that streams for another request waits before the thread is loaded again (`06`). */
+export const streamingPollMs = 2_000;
+
+/**
+ * One conversation: its questions and answers in order, with rename and delete, and the field to ask the next
+ * question. An answer streams in as it is written; leaving the thread stops showing it, not producing it.
+ */
 @Component({
-  imports: [ChatTurnComponent, FormsModule, RouterLink],
+  imports: [ChatComposerComponent, ChatTurnComponent, FormsModule, RouterLink],
   selector: 'app-chat-thread',
   templateUrl: './chat-thread.component.html',
 })
@@ -32,6 +43,8 @@ export class ChatThreadComponent {
   readonly threadId = input.required<string>();
 
   private readonly commands = inject(ChatCommands);
+  private readonly stream = inject(ChatTurnStream);
+  private readonly drafts = inject(ChatDrafts);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -62,6 +75,32 @@ export class ChatThreadComponent {
       : 'recoverable';
   });
 
+  /** The turn streaming for this view's own request; it wins over the stored one until the thread loads again. */
+  private readonly live = signal<ChatTurnDto | null>(null);
+  protected readonly answering = signal(false);
+  protected readonly askError = signal<string | null>(null);
+  protected readonly announcement = signal('');
+  private controller: AbortController | undefined;
+
+  protected readonly turns = computed(() => {
+    const stored = this.current()?.turns ?? [];
+    const live = this.live();
+    if (!live) {
+      return stored;
+    }
+    return stored.some((turn) => turn.id === live.id)
+      ? stored.map((turn) => (turn.id === live.id ? live : turn))
+      : [...stored, live];
+  });
+  /** A turn is still answering, here or for another request: the next question has to wait. */
+  protected readonly busyAnswering = computed(
+    () => this.answering() || this.turns().some((turn) => turn.state === 'streaming'),
+  );
+  protected readonly retryableId = computed(() => {
+    const last = this.turns().at(-1);
+    return last?.state === 'failed' && !this.busyAnswering() ? last.id : undefined;
+  });
+
   protected readonly panel = signal<Panel>(null);
   protected readonly busy = signal(false);
   protected readonly titleError = signal<string | null>(null);
@@ -74,17 +113,42 @@ export class ChatThreadComponent {
   private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
-    // The same component shows the next thread when the URL changes: nothing of the last one stays open.
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopShowing();
+    });
+    // The same component shows the next thread when the URL changes: nothing of the last one stays open, and its
+    // answer stops streaming here while it finishes on the server.
     effect(() => {
-      this.threadId();
+      const campaignId = this.campaignId();
+      const threadId = this.threadId();
       untracked(() => {
         this.panelGeneration++;
         this.panel.set(null);
         this.newTitle = '';
         this.titleError.set(null);
         this.actionError.set(null);
+        this.stopShowing();
+        const handedOver = this.drafts.takeHandedOver(campaignId, threadId);
+        if (handedOver !== undefined) {
+          void this.ask(handedOver);
+        }
       });
+    });
+    // Once its own stream has ended and the thread has loaded again, the stored turn is the one to show.
+    effect(() => {
+      if (!this.answering() && this.thread.status() === 'resolved') {
+        untracked(() => this.live.set(null));
+      }
+    });
+    // A turn streaming for another request (an earlier visit, another tab) is followed by loading the thread again.
+    effect((onCleanup) => {
+      const waiting =
+        !this.answering() && this.current()?.turns.some((turn) => turn.state === 'streaming');
+      if (waiting) {
+        const timer = setTimeout(() => this.thread.reload(), streamingPollMs);
+        onCleanup(() => clearTimeout(timer));
+      }
     });
     // A thread link disappears when it is followed, so focus moves to the heading of what it opened.
     effect(() => {
@@ -92,6 +156,113 @@ export class ChatThreadComponent {
         untracked(() => this.focusAfterRender('#workspace-section-heading'));
       }
     });
+  }
+
+  protected ask(question: string): Promise<void> {
+    const campaignId = this.campaignId();
+    const threadId = this.threadId();
+    return this.run(
+      (onEvent, signal) => this.stream.ask(campaignId, threadId, question, onEvent, signal),
+      (error) => this.askError.set(error),
+      true,
+    );
+  }
+
+  protected retry(turnId: string): Promise<void> {
+    const campaignId = this.campaignId();
+    const threadId = this.threadId();
+    return this.run(
+      (onEvent, signal) => this.stream.retry(campaignId, threadId, turnId, onEvent, signal),
+      (error) => this.actionError.set(error),
+      false,
+    );
+  }
+
+  /** Reads one turn's stream for this thread; a stream of a thread no longer shown is aborted, never applied. */
+  private async run(
+    start: (onEvent: (event: ChatTurnEvent) => void, signal: AbortSignal) => Promise<void>,
+    showError: (message: string) => void,
+    clearsDraft: boolean,
+  ): Promise<void> {
+    if (this.answering()) {
+      return;
+    }
+    const campaignId = this.campaignId();
+    const threadId = this.threadId();
+    const controller = new AbortController();
+    this.controller = controller;
+    this.answering.set(true);
+    this.askError.set(null);
+    this.actionError.set(null);
+    try {
+      await start((event) => {
+        if (!controller.signal.aborted) {
+          this.apply(event, campaignId, threadId, clearsDraft);
+        }
+      }, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        showError(chatErrorMessage(toChatApiError(error).code));
+      }
+    } finally {
+      if (this.controller === controller) {
+        this.controller = undefined;
+        this.thread.reload();
+        this.answering.set(false);
+      }
+    }
+  }
+
+  private apply(
+    event: ChatTurnEvent,
+    campaignId: string,
+    threadId: string,
+    clearsDraft: boolean,
+  ): void {
+    switch (event.kind) {
+      case 'started':
+        if (clearsDraft) {
+          this.drafts.clear(campaignId, threadId);
+        }
+        this.live.set(event.turn);
+        this.announcement.set('Respondiendo…');
+        break;
+      case 'delta':
+        this.live.update((turn) =>
+          turn?.id === event.turnId ? { ...turn, answer: (turn.answer ?? '') + event.text } : turn,
+        );
+        break;
+      case 'citation':
+        this.live.update((turn) =>
+          turn?.id === event.turnId &&
+          !turn.citations.some((citation) => citation.id === event.citation.id)
+            ? { ...turn, citations: [...turn.citations, event.citation] }
+            : turn,
+        );
+        break;
+      case 'completed':
+        this.live.set(event.turn);
+        this.announcement.set('Respuesta lista.');
+        break;
+      case 'failed':
+        this.live.update((turn) =>
+          turn?.id === event.turnId
+            ? { ...turn, state: 'failed', answer: null, errorCode: event.errorCode }
+            : turn,
+        );
+        this.announcement.set(turnErrorMessage(event.errorCode));
+        break;
+    }
+  }
+
+  /** Stops showing this view's stream; the turn goes on on the server. */
+  private stopShowing(): void {
+    this.controller?.abort();
+    this.controller = undefined;
+    this.answering.set(false);
+    this.live.set(null);
+    this.askError.set(null);
+    this.announcement.set('');
   }
 
   protected open(panel: Exclude<Panel, null>): void {
