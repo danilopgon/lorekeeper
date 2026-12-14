@@ -44,6 +44,7 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
 
         string? model = null;
         ChatFinishReason? finishReason = null;
+        long outputTokens = 0;
         var streamedText = false;
         Error? failure = null;
         while (true)
@@ -64,6 +65,8 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
             var update = updates.Current;
             model ??= update.ModelId;
             finishReason = update.FinishReason ?? finishReason;
+            outputTokens = update.Contents.OfType<UsageContent>()
+                .Aggregate(outputTokens, (most, usage) => Math.Max(most, usage.Details.OutputTokenCount ?? 0));
             if (!string.IsNullOrEmpty(update.Text))
             {
                 // Whitespace alone is no answer, as in CompleteAsync.
@@ -76,7 +79,7 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
         {
             yield return new ChatStreamFailed(failure);
         }
-        else if (finishReason == ChatFinishReason.Length)
+        else if (finishReason == ChatFinishReason.Length || UsedTheWholeLimit(prompt, outputTokens))
         {
             yield return new ChatStreamFailed(AiErrors.Truncated);
         }
@@ -89,6 +92,14 @@ internal sealed class OpenAiCompatibleChatModel(IChatClient provider, AiOptions 
             yield return new ChatStreamCompleted(model ?? options.ChatModel);
         }
     }
+
+    /// <summary>
+    /// Workers AI ends a stream cut at <c>max_tokens</c> with <c>finish_reason</c> <c>stop</c>, not <c>length</c>
+    /// (measured 2026-12-14; its non-streamed replies say <c>length</c>), but its usage reports every token of the limit
+    /// spent. A streamed reply that used the whole limit is therefore cut, so it is never shown as complete (`05`).
+    /// </summary>
+    private static bool UsedTheWholeLimit(ChatPrompt prompt, long outputTokens) =>
+        prompt.MaxOutputTokens is { } limit && outputTokens >= limit;
 
     /// <summary>
     /// Reasoning is turned off: in the block 06 spike it tripled latency, shared and exhausted the output limit and

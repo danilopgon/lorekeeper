@@ -44,6 +44,10 @@ public sealed class LiveChatEvalFactAttribute : FactAttribute
         }
     }
 
+    /// <summary>The chat models named in <see cref="ModelsVariable"/>.</summary>
+    public static string[] Models() =>
+        (Environment.GetEnvironmentVariable(ModelsVariable) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     public static string Provider() =>
         Environment.GetEnvironmentVariable(ProviderVariable) is { Length: > 0 } provider ? provider.Trim().ToLowerInvariant() : Ollama;
 

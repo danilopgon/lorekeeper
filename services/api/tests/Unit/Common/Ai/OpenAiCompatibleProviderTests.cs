@@ -403,6 +403,27 @@ public sealed class OpenAiCompatibleProviderTests
     }
 
     [Fact]
+    public async Task AStreamThatSpentTheWholeOutputLimitIsTruncatedEvenWhenItSaysStop()
+    {
+        // Workers AI streams a cut reply this way: finish_reason stop, with usage at the limit.
+        var provider = new StubProvider(_ => ChatStream(["Tomás ", "está"], completionTokens: 16));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        var updates = await StreamAsync(chat, maxOutputTokens: 16);
+
+        updates.Should().Equal(new ChatTextDelta("Tomás "), new ChatTextDelta("está"), new ChatStreamFailed(AiErrors.Truncated));
+    }
+
+    [Fact]
+    public async Task AStreamThatEndsUnderTheOutputLimitCompletes()
+    {
+        var provider = new StubProvider(_ => ChatStream(["Tomás vive [F1]."], completionTokens: 15));
+        var chat = OpenAiCompatibleProvider.CreateChatModel(Options(), transport: provider.Client);
+
+        (await StreamAsync(chat, maxOutputTokens: 16))[^1].Should().Be(new ChatStreamCompleted("chatter"));
+    }
+
+    [Fact]
     public async Task AStreamWithNoTextIsAnInvalidResponse()
     {
         var provider = new StubProvider(_ => ChatStream([]));
@@ -489,7 +510,7 @@ public sealed class OpenAiCompatibleProviderTests
         return updates;
     }
 
-    private static HttpResponseMessage ChatStream(string[] deltas, string finishReason = "stop")
+    private static HttpResponseMessage ChatStream(string[] deltas, string finishReason = "stop", int? completionTokens = null)
     {
         var body = new StringBuilder();
         foreach (var delta in deltas)
@@ -497,7 +518,13 @@ public sealed class OpenAiCompatibleProviderTests
             body.Append(StreamChunk(delta, null));
         }
 
-        body.Append(StreamChunk(null, finishReason)).Append("data: [DONE]\n\n");
+        body.Append(StreamChunk(null, finishReason));
+        if (completionTokens is { } tokens)
+        {
+            body.Append(UsageChunk(tokens));
+        }
+
+        body.Append("data: [DONE]\n\n");
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToString(), Encoding.UTF8, "text/event-stream") };
     }
 
@@ -509,6 +536,17 @@ public sealed class OpenAiCompatibleProviderTests
             created = 0,
             model = "chatter",
             choices = new[] { new { index = 0, delta = new { content }, finish_reason = finishReason } }
+        }) + "\n\n";
+
+    private static string UsageChunk(int completionTokens) =>
+        "data: " + JsonSerializer.Serialize(new
+        {
+            id = "chatcmpl-stub",
+            @object = "chat.completion.chunk",
+            created = 0,
+            model = "chatter",
+            choices = Array.Empty<object>(),
+            usage = new { prompt_tokens = 10, completion_tokens = completionTokens, total_tokens = 10 + completionTokens }
         }) + "\n\n";
 
     /// <summary>Serves its bytes, then fails like a connection that drops in the middle of a stream.</summary>
