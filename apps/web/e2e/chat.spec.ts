@@ -78,6 +78,103 @@ test('asks from a new conversation, retries the failed answer and keeps a draft'
   await expect(page.getByLabel('Nueva pregunta')).toHaveValue('');
 });
 
+test('opens a cited fragment in its source and comes back to the conversation', async ({
+  page,
+  request,
+}, testInfo) => {
+  const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
+  const threadId = await createThread(request, campaignId);
+  const pasted = await request.post(`/api/campaigns/${campaignId}/sources/pastes`, {
+    data: {
+      title: 'Sesión 2',
+      text: '# Sesión 2\n\nTomás cruza el río.\nLa corriente lo arrastra.',
+    },
+  });
+  expect(pasted.status()).toBe(202);
+  const sourceId = ((await pasted.json()) as { id: string }).id;
+  let chunk: { id: string; headingPath: string[]; startLine: number; endLine: number } | undefined;
+  await expect
+    .poll(async () => {
+      const response = await request.get(`/api/campaigns/${campaignId}/sources/${sourceId}/text`);
+      if (response.status() === 200) {
+        chunk = ((await response.json()) as { chunks: (typeof chunk)[] }).chunks[0];
+      }
+      return response.status();
+    })
+    .toBe(200);
+
+  // E2E has no AI provider, so the answer and its citation view are served here; the endpoints are
+  // covered by the API integration tests.
+  const citation = {
+    id: '00000000-0000-4000-8000-00000000c171',
+    number: 1,
+    role: 'cited',
+    sourceId,
+    sourceTitle: 'Sesión 2',
+    knowledgeStatus: 'occurred',
+    sessionNumber: 2,
+    headingPath: chunk!.headingPath,
+    startLine: chunk!.startLine,
+    endLine: chunk!.endLine,
+    text: 'Tomás cruza el río.',
+  };
+  const at = new Date().toISOString();
+  await page.route(`**/api/campaigns/${campaignId}/chat/threads/${threadId}`, (route) =>
+    route.fulfill({
+      json: {
+        id: threadId,
+        campaignId,
+        title: '¿Está vivo Tomás?',
+        createdAt: at,
+        lastActivityAt: at,
+        turns: [
+          {
+            id: '00000000-0000-4000-8000-00000000c172',
+            ordinal: 1,
+            question: '¿Está vivo Tomás?',
+            state: 'completed',
+            answer: 'La corriente arrastró a Tomás en el río [1].',
+            grounding: 'cited',
+            citations: [citation],
+            errorCode: null,
+            createdAt: at,
+            completedAt: at,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`**/api/campaigns/${campaignId}/chat/citations/${citation.id}`, (route) =>
+    route.fulfill({
+      json: {
+        citation,
+        sourceState: 'available',
+        current: {
+          sourceId,
+          chunkId: chunk!.id,
+          startLine: chunk!.startLine,
+          endLine: chunk!.endLine,
+        },
+      },
+    }),
+  );
+
+  await page.goto(`/campaigns/${campaignId}/chat/${threadId}`);
+  await page.getByRole('button', { name: 'Ver en la fuente' }).click();
+  await expect(page.getByRole('button', { name: 'Ver en la fuente' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expectAccessibleState(page, testInfo, 'chat citation source opened');
+  await page.getByRole('link', { name: 'Abrir el fragmento en «Sesión 2»' }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/sources/${sourceId}\\?`));
+  await expect(page.getByLabel(/^Fragmento citado:/)).toContainText('Tomás cruza el río.');
+  await page.getByRole('link', { name: 'Volver a la conversación' }).click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/chat/${threadId}$`));
+  await expect(page.getByRole('article', { name: '¿Está vivo Tomás?' })).toBeVisible();
+});
+
 test('says when a conversation does not exist', async ({ page, request }, testInfo) => {
   const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
 

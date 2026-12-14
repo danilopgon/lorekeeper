@@ -1,8 +1,13 @@
 import { httpResource, HttpResourceRef } from '@angular/common/http';
 import { Signal } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { ChatThreadDto, ChatThreadListDto } from '../../../shared/api/generated/chat';
 import {
+  ChatCitationViewDto,
+  ChatThreadDto,
+  ChatThreadListDto,
+} from '../../../shared/api/generated/chat';
+import {
+  zGetChatCitationResponse,
   zGetChatThreadResponse,
   zListChatThreadsResponse,
 } from '../../../shared/api/generated/chat/zod.gen';
@@ -34,6 +39,23 @@ export function injectChatThreadQuery(
         : threadUrl(campaign, thread);
     },
     { parse: zGetChatThreadResponse.parse },
+  );
+}
+
+/** Reads a citation with its source's current state; no request while either id is undefined. */
+export function injectChatCitationQuery(
+  campaignId: Signal<string | undefined>,
+  citationId: Signal<string | undefined>,
+): HttpResourceRef<ChatCitationViewDto | undefined> {
+  return httpResource(
+    () => {
+      const campaign = campaignId();
+      const citation = citationId();
+      return campaign === undefined || citation === undefined
+        ? undefined
+        : `${environment.apiBaseUrl}/api/campaigns/${encodeURIComponent(campaign)}/chat/citations/${encodeURIComponent(citation)}`;
+    },
+    { parse: zGetChatCitationResponse.parse },
   );
 }
 

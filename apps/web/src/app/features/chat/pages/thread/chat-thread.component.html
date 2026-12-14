@@ -86,6 +86,8 @@
       @for (turn of turns(); track turn.id) {
         <li>
           <app-chat-turn
+            [campaignId]="campaignId()"
+            [threadId]="threadId()"
             [turn]="turn"
             [retryable]="turn.id === retryableId()"
             (retried)="retry(turn.id)"

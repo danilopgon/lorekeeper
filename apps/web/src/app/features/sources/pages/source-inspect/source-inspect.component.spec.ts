@@ -47,6 +47,20 @@ describe('SourceInspectComponent', () => {
     expect(back.getAttribute('href')).toBe(`/campaigns/${campaignId}/sources?q=tomas`);
   });
 
+  it('leads back to the conversation whose citation opened it', async () => {
+    show('3-4', null);
+    fixture.componentRef.setInput('thread', 't1');
+    (await expectText()).flush(sourceText());
+    await settle();
+
+    expect(element('#inspect-fragment').getAttribute('aria-label')).toBe(
+      'Fragmento citado: Líneas 3–4',
+    );
+    const back = element<HTMLAnchorElement>('a');
+    expect(back.textContent).toContain('Volver a la conversación');
+    expect(back.getAttribute('href')).toBe(`/campaigns/${campaignId}/chat/t1`);
+  });
+
   it('does not mark lines that are no longer a fragment, and says the source changed', async () => {
     show('2-4', null);
     (await expectText()).flush(sourceText());
