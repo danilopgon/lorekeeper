@@ -8,10 +8,12 @@
   Ver en la fuente
 </button>
 
+<p class="sr-only" role="status">{{ announcement() }}</p>
+
 @if (open()) {
   <div [id]="panelId()" class="mt-1 text-ink-secondary">
     @if (failure() === 'missing') {
-      <p role="status">Esta cita ya no existe.</p>
+      <p>Esta cita ya no existe.</p>
     } @else if (failure() === 'recoverable') {
       <div role="alert">
         <p class="font-semibold text-pimenton-deep">No se pudo comprobar la fuente.</p>
@@ -27,7 +29,7 @@
           }
         }
         @case ('updated') {
-          <p role="status">
+          <p>
             La fuente se actualizó después de esta respuesta; el texto citado es el de entonces.
           </p>
           @if (link(); as link) {
@@ -37,11 +39,11 @@
           }
         }
         @case ('removed') {
-          <p role="status">Esta fuente ya no está disponible.</p>
+          <p>Esta fuente ya no está disponible.</p>
         }
       }
     } @else {
-      <p role="status">Comprobando la fuente…</p>
+      <p>Comprobando la fuente…</p>
     }
   </div>
 }

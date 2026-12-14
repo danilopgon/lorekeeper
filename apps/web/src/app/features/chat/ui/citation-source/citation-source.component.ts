@@ -48,10 +48,34 @@ export class CitationSourceComponent {
     if (!error) {
       return null;
     }
-    const code = toChatApiError(error).code;
-    return code === 'chat_citation_not_found' || code === 'chat_citation_id_invalid'
+    const mapped = toChatApiError(error);
+    return mapped.kind === 'notFound' ||
+      mapped.code === 'chat_citation_not_found' ||
+      mapped.code === 'chat_citation_id_invalid'
       ? 'missing'
       : 'recoverable';
+  });
+  /**
+   * What a screen reader hears after the check: one status region that exists before its text changes, since a
+   * region rendered together with its text is not reliably announced.
+   */
+  protected readonly announcement = computed(() => {
+    if (!this.open() || this.failure() === 'recoverable') {
+      return '';
+    }
+    if (this.failure() === 'missing') {
+      return 'Esta cita ya no existe.';
+    }
+    switch (this.loaded()?.sourceState) {
+      case undefined:
+        return 'Comprobando la fuente…';
+      case 'available':
+        return 'La fuente no ha cambiado; el fragmento se puede abrir en ella.';
+      case 'updated':
+        return 'La fuente se actualizó después de esta respuesta.';
+      case 'removed':
+        return 'Esta fuente ya no está disponible.';
+    }
   });
 
   protected toggle(): void {

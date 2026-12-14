@@ -37,6 +37,7 @@ describe('CitationSourceComponent', () => {
     await open(view('available', { startLine: 3, endLine: 7, chunkId: 'c1' }));
 
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(status()).toBe('La fuente no ha cambiado; el fragmento se puede abrir en ella.');
     const link = root().querySelector('a');
     expect(link?.textContent).toContain('Abrir el fragmento en «Sesión 2»');
     expect(link?.getAttribute('href')).toBe(
@@ -56,8 +57,51 @@ describe('CitationSourceComponent', () => {
   it('says a removed source is no longer available', async () => {
     await open(view('removed', null));
 
-    expect(text()).toContain('Esta fuente ya no está disponible.');
+    expect(status()).toBe('Esta fuente ya no está disponible.');
     expect(root().querySelector('a')).toBeNull();
+  });
+
+  it('checks the next citation when the same panel shows another one', async () => {
+    await open(view('available', { startLine: 3, endLine: 7, chunkId: 'c1' }));
+
+    fixture.componentRef.setInput('citationId', 'other');
+    fixture.detectChanges();
+    expect(root().querySelector('a')).toBeNull();
+    expect(status()).toBe('Comprobando la fuente…');
+    await vi.waitFor(() =>
+      http.expectOne(`/api/campaigns/${campaignId}/chat/citations/other`).flush({
+        ...view('removed', null),
+        citation: { ...view('removed', null).citation, id: 'other' },
+      }),
+    );
+    await settle();
+
+    expect(status()).toBe('Esta fuente ya no está disponible.');
+  });
+
+  it('checks again after closing and opening the panel', async () => {
+    await open(view('available', { startLine: 3, endLine: 7, chunkId: 'c1' }));
+    toggle().click();
+    fixture.detectChanges();
+    expect(status()).toBe('');
+
+    await open(view('removed', null));
+
+    expect(status()).toBe('Esta fuente ya no está disponible.');
+  });
+
+  it('says the citation is gone when its campaign is', async () => {
+    toggle().click();
+    fixture.detectChanges();
+    await vi.waitFor(() =>
+      http
+        .expectOne(url)
+        .flush({ code: 'campaign_not_found' }, { status: 404, statusText: 'Not Found' }),
+    );
+    await settle();
+
+    expect(status()).toBe('Esta cita ya no existe.');
+    expect(root().querySelector('[role="alert"]')).toBeNull();
   });
 
   it('says when the citation no longer exists', async () => {
@@ -112,6 +156,10 @@ describe('CitationSourceComponent', () => {
 
   function toggle(): HTMLButtonElement {
     return root().querySelector<HTMLButtonElement>('button[aria-controls]')!;
+  }
+
+  function status(): string {
+    return root().querySelector('[role="status"]')?.textContent?.trim() ?? '';
   }
 
   function text(): string {

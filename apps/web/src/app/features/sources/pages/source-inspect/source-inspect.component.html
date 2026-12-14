@@ -61,7 +61,7 @@
                 tabindex="-1"
                 class="-mx-2 border-l-2 border-pimenton bg-surface-accent-tint px-2"
                 [attr.aria-label]="
-                  (thread() ? 'Fragmento citado: ' : 'Fragmento encontrado: ') + markedLabel()
+                  (thread() ? 'Fragmento de la cita: ' : 'Fragmento encontrado: ') + markedLabel()
                 "
               >
                 @for (line of segment.lines; track line.number) {

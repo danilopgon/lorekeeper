@@ -169,7 +169,7 @@ test('opens a cited fragment in its source and comes back to the conversation', 
   await page.getByRole('link', { name: 'Abrir el fragmento en «Sesión 2»' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/sources/${sourceId}\\?`));
-  await expect(page.getByLabel(/^Fragmento citado:/)).toContainText('Tomás cruza el río.');
+  await expect(page.getByLabel(/^Fragmento de la cita:/)).toContainText('Tomás cruza el río.');
   await page.getByRole('link', { name: 'Volver a la conversación' }).click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/chat/${threadId}$`));
   await expect(page.getByRole('article', { name: '¿Está vivo Tomás?' })).toBeVisible();

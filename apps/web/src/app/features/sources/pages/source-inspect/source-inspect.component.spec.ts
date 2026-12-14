@@ -54,7 +54,7 @@ describe('SourceInspectComponent', () => {
     await settle();
 
     expect(element('#inspect-fragment').getAttribute('aria-label')).toBe(
-      'Fragmento citado: Líneas 3–4',
+      'Fragmento de la cita: Líneas 3–4',
     );
     const back = element<HTMLAnchorElement>('a');
     expect(back.textContent).toContain('Volver a la conversación');
