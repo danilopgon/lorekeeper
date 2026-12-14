@@ -88,6 +88,23 @@ describe('ChatThreadListComponent', () => {
     expect(drafts.takeHandedOver(campaignId, 't9')).toBe('¿Quién es Mirela?');
   });
 
+  it('takes the question back when the new conversation does not open', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+    await respond([], [source('available')]);
+    type('¿Quién es Mirela?');
+    send();
+
+    http
+      .expectOne({ method: 'POST', url: threadsUrl })
+      .flush({ ...thread('t9', null, '2026-12-14T10:00:00Z'), turns: [] });
+    await settle();
+
+    const drafts = TestBed.inject(ChatDrafts);
+    expect(drafts.takeHandedOver(campaignId, 't9')).toBeUndefined();
+    expect(drafts.read(campaignId, 't9')).toBe('');
+    expect(drafts.read(campaignId, undefined)).toBe('¿Quién es Mirela?');
+  });
+
   it('reuses an empty thread left by a question that was not accepted', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await respond([thread('t2', null, '2026-12-12T10:00:00Z')], [source('available')]);

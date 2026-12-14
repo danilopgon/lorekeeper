@@ -345,6 +345,7 @@ describe('ChatThreadComponent', () => {
     await settle();
     expect(text()).toContain('Respondiendo…');
     expect(text()).not.toContain('Reintentar');
+    expect(document.activeElement?.id).toBe(`question-${failed.id}`);
 
     body.send('turn-failed', {
       campaignId,
