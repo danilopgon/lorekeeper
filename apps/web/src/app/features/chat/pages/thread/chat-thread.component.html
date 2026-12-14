@@ -79,15 +79,35 @@
     <p class="mt-4 font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
   }
 
-  @if (thread.turns.length === 0) {
+  @if (turns().length === 0) {
     <p class="mt-8 text-ink-secondary">Esta conversación aún no tiene preguntas.</p>
   } @else {
     <ol class="m-0 mt-4 list-none p-0" aria-label="Preguntas y respuestas">
-      @for (turn of thread.turns; track turn.id) {
-        <li><app-chat-turn [turn]="turn" /></li>
+      @for (turn of turns(); track turn.id) {
+        <li>
+          <app-chat-turn
+            [turn]="turn"
+            [retryable]="turn.id === retryableId()"
+            (retried)="retry(turn.id)"
+          />
+        </li>
       }
     </ol>
   }
+
+  <p class="sr-only" role="status">{{ announcement() }}</p>
+
+  <div class="mt-8 bg-surface-sunken p-5 sm:p-6">
+    <app-chat-composer
+      [campaignId]="campaignId()"
+      [threadId]="threadId()"
+      label="Nueva pregunta"
+      [busy]="busyAnswering()"
+      [error]="askError()?.message ?? null"
+      [invalid]="askError()?.field ?? false"
+      (asked)="ask($event)"
+    />
+  </div>
 } @else {
   @switch (loadError()) {
     @case ('missing') {

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, inject, input } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output } from '@angular/core';
 import { ChatCitationDto, ChatTurnDto } from '../../../../shared/api/generated/chat';
 import { fragmentLocator } from '../../../sources/models/fragment-locator';
 import { knowledgeStatusLabel, sessionLabel } from '../../../sources/models/source-status';
@@ -17,6 +17,9 @@ import { turnErrorMessage } from '../../models/turn-error';
 })
 export class ChatTurnComponent {
   readonly turn = input.required<ChatTurnDto>();
+  /** The turn failed and is the thread's last one, so it can be asked again. */
+  readonly retryable = input(false);
+  readonly retried = output();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 

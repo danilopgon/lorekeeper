@@ -32,6 +32,16 @@
   }
 }
 
+<div class="mt-6 bg-surface-sunken p-5 sm:p-6">
+  <app-chat-composer
+    [campaignId]="campaignId()"
+    label="Nueva conversación"
+    [busy]="starting()"
+    [error]="startError()"
+    (asked)="start($event)"
+  />
+</div>
+
 @if (threads.error()) {
   <div class="mt-8" role="alert">
     <p class="font-semibold text-pimenton-deep">No se pudieron cargar las conversaciones.</p>

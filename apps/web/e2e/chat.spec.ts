@@ -37,6 +37,47 @@ test('lists a conversation, reads its failed turn, renames it and deletes it', a
   await expect(page.getByText('Aún no hay conversaciones en esta campaña.')).toBeVisible();
 });
 
+test('asks from a new conversation, retries the failed answer and keeps a draft', async ({
+  page,
+  request,
+}, testInfo) => {
+  const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
+
+  await page.goto(`/campaigns/${campaignId}/chat`);
+  await page.getByLabel('Nueva conversación').fill('¿Quién es Mirela?');
+  await page.getByLabel('Nueva conversación').press('Enter');
+
+  // E2E has no AI provider, so the question cannot be embedded and the turn fails (`06`).
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/chat/[0-9a-f-]+$`));
+  const turn = page.getByRole('article', { name: '¿Quién es Mirela?' });
+  await expect(turn.getByText('El servicio de IA no está disponible ahora mismo.')).toBeVisible();
+  await expect(page.getByLabel('Nueva pregunta')).toHaveValue('');
+  await expectAccessibleState(page, testInfo, 'chat thread after a failed question');
+
+  const retried = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/retry'),
+  );
+  await turn.getByRole('button', { name: 'Reintentar' }).click();
+  expect((await retried).status()).toBe(200);
+  await expect(turn.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+  await expect(turn.getByText('El servicio de IA no está disponible ahora mismo.')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
+
+  const threadUrl = page.url();
+  await page.getByLabel('Nueva pregunta').fill('¿Y su hermano?');
+  await page.getByRole('link', { name: 'Fuentes' }).click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/sources$`));
+  await page.getByRole('link', { name: 'Chat' }).click();
+  await expect(page.getByLabel('Nueva conversación')).toHaveValue('');
+  await page.getByRole('link', { name: '¿Quién es Mirela?' }).click();
+  await expect(page).toHaveURL(threadUrl);
+  await expect(page.getByLabel('Nueva pregunta')).toHaveValue('¿Y su hermano?');
+
+  await page.reload();
+  await expect(turn).toBeVisible();
+  await expect(page.getByLabel('Nueva pregunta')).toHaveValue('');
+});
+
 test('says when a conversation does not exist', async ({ page, request }, testInfo) => {
   const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
 
