@@ -20,8 +20,8 @@ namespace Integration.Modules.Sources;
 /// <summary>Telemetry carries ids, counts and codes, never note content, titles or file names (`07`).</summary>
 public sealed class IngestionTelemetryTests : IAsyncLifetime
 {
-    private readonly List<Activity> _spans = [];
-    private readonly List<LogRecord> _logs = [];
+    private readonly LockedCollection<Activity> _spans = new();
+    private readonly LockedCollection<LogRecord> _logs = new();
     private SourcesApi _api = null!;
 
     public async Task InitializeAsync() =>
@@ -44,14 +44,14 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         await _api.WaitForSourceAsync(campaignId, sourceId, source => source["availability"]!.GetValue<string>() == "available");
         ForceFlush();
 
-        var job = Snapshot(_spans).Single(span =>
+        var job = _spans.Snapshot().Single(span =>
             span.Source.Name == IngestionTelemetry.Name && Equals(span.GetTagItem("lorekeeper.source.id")?.ToString(), sourceId));
         job.GetTagItem("lorekeeper.campaign.id")!.ToString().Should().Be(campaignId);
         job.GetTagItem("lorekeeper.job.outcome").Should().Be("published");
         job.GetTagItem("lorekeeper.job.attempt").Should().Be(1);
         // Test classes run in parallel and the tracer listens process-wide: keep this test's database only.
         var port = new NpgsqlConnectionStringBuilder(_api.Services.GetRequiredService<IConfiguration>().GetConnectionString("Campaigns")).Port;
-        var database = Snapshot(_spans)
+        var database = _spans.Snapshot()
             .Where(span => span.Source.Name == "Npgsql" && Equals(span.GetTagItem("server.port"), port))
             .ToList();
         database.Should().Contain(span => span.ParentSpanId == job.SpanId, "the job's database calls are traced inside it");
@@ -84,7 +84,7 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
         ForceFlush();
 
-        Snapshot(_spans)
+        _spans.Snapshot()
             .Where(span => span.Source.Name == IngestionTelemetry.Name && Equals(span.GetTagItem("lorekeeper.source.id")?.ToString(), sourceId))
             .Should().ContainSingle("the imported file was processed as one job");
         TelemetryMustNotContain(marker);
@@ -92,7 +92,7 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
 
     private void TelemetryMustNotContain(string marker)
     {
-        var telemetry = Snapshot(_spans).SelectMany(Strings).Concat(Snapshot(_logs).SelectMany(Strings)).ToList();
+        var telemetry = _spans.Snapshot().SelectMany(Strings).Concat(_logs.Snapshot().SelectMany(Strings)).ToList();
         telemetry.Should().NotBeEmpty();
         telemetry.Should().NotContain(value => value.Contains(marker, StringComparison.Ordinal), "telemetry must not carry file names, titles or text");
     }
@@ -103,12 +103,78 @@ public sealed class IngestionTelemetryTests : IAsyncLifetime
         _api.Services.GetService<LoggerProvider>()?.ForceFlush();
     }
 
-    private static List<T> Snapshot<T>(List<T> items)
+    /// <summary>
+    /// The exporters add from other threads while a test reads: the tracer listens process-wide, so spans of test
+    /// classes running in parallel keep arriving. Every access takes the same lock, so a snapshot never races an add.
+    /// </summary>
+    private sealed class LockedCollection<T> : ICollection<T>
     {
-        lock (items)
+        private readonly List<T> _items = [];
+
+        public int Count
         {
-            return [.. items];
+            get
+            {
+                lock (_items)
+                {
+                    return _items.Count;
+                }
+            }
         }
+
+        public bool IsReadOnly => false;
+
+        public List<T> Snapshot()
+        {
+            lock (_items)
+            {
+                return [.. _items];
+            }
+        }
+
+        public void Add(T item)
+        {
+            lock (_items)
+            {
+                _items.Add(item);
+            }
+        }
+
+        public void Clear()
+        {
+            lock (_items)
+            {
+                _items.Clear();
+            }
+        }
+
+        public bool Contains(T item)
+        {
+            lock (_items)
+            {
+                return _items.Contains(item);
+            }
+        }
+
+        public void CopyTo(T[] array, int arrayIndex)
+        {
+            lock (_items)
+            {
+                _items.CopyTo(array, arrayIndex);
+            }
+        }
+
+        public bool Remove(T item)
+        {
+            lock (_items)
+            {
+                return _items.Remove(item);
+            }
+        }
+
+        public IEnumerator<T> GetEnumerator() => Snapshot().GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static IEnumerable<string> Strings(Activity span) =>
