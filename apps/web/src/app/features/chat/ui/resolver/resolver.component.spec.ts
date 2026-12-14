@@ -40,6 +40,10 @@ describe('ResolverComponent', () => {
     expect(conflicts).toEqual(['[2] Notas de Orsino', '[1] Sesión 4']);
     expect(titleInput().value).toBe('Resolución: ¿Quién mató a Orsino?');
     expect(document.activeElement).toBe(textArea());
+    expect(resolveButton()?.getAttribute('aria-expanded')).toBe('true');
+    expect(resolveButton()?.getAttribute('aria-controls')).toBe(
+      root().querySelector('section')?.id,
+    );
 
     (root().querySelectorAll('li button')[0] as HTMLButtonElement).click();
     expect(requested).toEqual([2]);
@@ -59,6 +63,10 @@ describe('ResolverComponent', () => {
       knowledgeStatus: 'canon',
     });
     expect(submitButton().getAttribute('aria-disabled')).toBe('true');
+    submit();
+    http.expectNone(pastesUrl);
+    cancelButton().click();
+    expect(root().querySelector('form')).not.toBeNull();
     request.flush(source({ sessionNumber: null }));
     await settle();
 
@@ -109,6 +117,34 @@ describe('ResolverComponent', () => {
     expect(document.activeElement).toBe(titleInput());
   });
 
+  it('shows a content error beside the canonical version', async () => {
+    await start();
+    await type(textArea(), 'Kael mató a Orsino.');
+
+    submit();
+    http
+      .expectOne(pastesUrl)
+      .flush({ code: 'source_too_large' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(textArea().getAttribute('aria-invalid')).toBe('true');
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows an error for a field the form does not have as an alert', async () => {
+    await start();
+    await type(textArea(), 'Kael mató a Orsino.');
+
+    submit();
+    http
+      .expectOne(pastesUrl)
+      .flush({ code: 'source_session_number_invalid' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+
+    expect(root().querySelector('[role="alert"]')).not.toBeNull();
+    expect(titleInput().getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('shows any other failure as a recoverable message with the form still open', async () => {
     await start();
     await type(textArea(), 'Kael mató a Orsino.');
@@ -124,15 +160,12 @@ describe('ResolverComponent', () => {
   it('closes on Cancelar and returns focus to Resolver', async () => {
     await start();
 
-    (
-      [...root().querySelectorAll('button')].find(
-        (button) => button.textContent?.trim() === 'Cancelar',
-      ) as HTMLButtonElement
-    ).click();
+    cancelButton().click();
     await settle();
 
     expect(root().querySelector('form')).toBeNull();
     expect(document.activeElement).toBe(resolveButton());
+    expect(resolveButton()?.getAttribute('aria-expanded')).toBe('false');
   });
 
   async function start(): Promise<void> {
@@ -173,6 +206,12 @@ describe('ResolverComponent', () => {
 
   function textArea(): HTMLTextAreaElement {
     return root().querySelector('textarea[name="text"]')!;
+  }
+
+  function cancelButton(): HTMLButtonElement {
+    return [...root().querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Cancelar',
+    )!;
   }
 
   function submitButton(): HTMLButtonElement {

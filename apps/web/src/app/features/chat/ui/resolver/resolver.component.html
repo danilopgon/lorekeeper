@@ -1,16 +1,14 @@
 <div class="mt-4">
-  @if (!open()) {
-    <button
-      type="button"
-      class="action-link py-2"
-      data-action="resolve"
-      [attr.aria-controls]="formId()"
-      aria-expanded="false"
-      (click)="start()"
-    >
-      Resolver
-    </button>
-  }
+  <button
+    type="button"
+    class="action-link py-2"
+    data-action="resolve"
+    [attr.aria-controls]="open() ? formId() : null"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()"
+  >
+    Resolver
+  </button>
 
   @if (open()) {
     <section
@@ -46,7 +44,7 @@
             [id]="formId() + '-title'"
             name="title"
             type="text"
-            maxlength="120"
+            [attr.maxlength]="maxTitleLength"
             class="field-input w-full"
             [(ngModel)]="title"
             [attr.aria-invalid]="fieldErrors().title ? 'true' : null"
@@ -86,7 +84,14 @@
           >
             {{ saving() ? 'Guardando…' : 'Guardar' }}
           </button>
-          <button type="button" class="action-link py-2" (click)="cancel()">Cancelar</button>
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-disabled]="saving() ? 'true' : null"
+            (click)="cancel()"
+          >
+            Cancelar
+          </button>
         </div>
       </form>
     </section>

@@ -4,12 +4,12 @@ export const maxSourceTitleLength = 120;
 const prefix = 'Resolución: ';
 
 /**
- * The title Resolver proposes for a canon resolution (`12`): «Resolución: » plus the question. When that is too long it
+ * The title Resolver proposes for a canon resolution (`12`): «Resolución: » plus the question on one line. When that is too long it
  * is cut at the last space that leaves room for «…», or at a character boundary when there is none, never inside a
  * surrogate pair.
  */
 export function resolutionTitle(question: string): string {
-  const full = prefix + question.trim();
+  const full = prefix + question.trim().replace(/\s+/g, ' ');
   if (full.length <= maxSourceTitleLength) {
     return full;
   }

@@ -237,6 +237,7 @@ test('resolves a contradiction with a canon source', async ({ page, request }, t
     'fuente canon «Resolución: ¿Quién mató a Orsino?»',
   );
   await expect(page.getByRole('button', { name: 'Resolver', exact: true })).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'chat resolver saved');
   await page.getByRole('link', { name: 'Ver en Fuentes' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/sources$`));

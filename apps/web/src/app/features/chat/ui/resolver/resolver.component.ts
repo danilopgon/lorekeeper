@@ -20,7 +20,7 @@ import {
 } from '../../../sources/api/source-api-error';
 import { SourceCommands } from '../../../sources/api/source-commands.service';
 import { sessionLabel } from '../../../sources/models/source-status';
-import { resolutionTitle } from '../../models/resolution-title';
+import { maxSourceTitleLength, resolutionTitle } from '../../models/resolution-title';
 
 interface FieldErrors {
   title?: string;
@@ -54,6 +54,7 @@ export class ResolverComponent {
   protected title = '';
   protected text = '';
 
+  protected readonly maxTitleLength = maxSourceTitleLength;
   protected readonly formId = computed(() => `resolver-${this.turn().id}`);
   protected readonly conflicts = computed(() => {
     const numbers = this.turn().contradiction.map(Number);
@@ -73,7 +74,15 @@ export class ResolverComponent {
     return `${named} Las nuevas respuestas la seguirán cuando termine de procesarse.`;
   });
 
-  protected start(): void {
+  protected toggle(): void {
+    if (this.open()) {
+      this.cancel();
+    } else {
+      this.start();
+    }
+  }
+
+  private start(): void {
     this.title = resolutionTitle(this.turn().question);
     this.text = '';
     this.fieldErrors.set({});
@@ -84,6 +93,9 @@ export class ResolverComponent {
   }
 
   protected cancel(): void {
+    if (this.saving()) {
+      return;
+    }
     this.open.set(false);
     this.focusAfterRender('[data-action="resolve"]');
   }
