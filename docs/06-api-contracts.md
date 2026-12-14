@@ -463,7 +463,7 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 
 ### DTOs
 
-`StateCitationDto`: `sourceId`, `sourceTitle`, `sessionNumber`, `knowledgeStatus`, `headingPath`, `startLine`, `endLine`, `text`, and `sourceState`: `available`, `updated` or `removed`, resolved like a Chat citation (`03`).
+`StateCitationDto`: `sourceId`, `sourceTitle`, `headingPath`, `startLine`, `endLine`, `text`, and `sourceState`: `available`, `updated` or `removed`, resolved like a Chat citation (`03`).
 
 `StateFactDto`:
 
@@ -497,6 +497,8 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
   "value": "Puerto Gris",
   "matchedEntity": { "id": "opaque-id", "name": "Mirela Vos" },
   "previousValue": "Posada del Cuervo",
+  "sessionNumber": 5,
+  "knowledgeStatus": "occurred",
   "citation": { "…": "StateCitationDto" },
   "createdAt": "…"
 }
@@ -512,8 +514,8 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 - `DELETE /state/entities/{entityId}`: `204`, with its facts.
 - `PATCH /state/facts/{factId}` with any of `key`, `value`: `200` with `StateFactDto`, now `edited`. Errors (`400`): `state_fact_key_invalid`, `state_fact_value_invalid`.
 - `DELETE /state/facts/{factId}`: `204`.
-- `POST /state/facts/{factId}/keep`: stores the published version as kept, which clears `review` (`03`); `200` with `StateFactDto`. Error: `409 state_fact_not_flagged`.
-- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`), `ai_*` as in Chat (`503`).
+- `POST /state/facts/{factId}/keep`: stores the published version as kept, or for a removed source marks the removal as kept, which clears `review` (`03`); `200` with `StateFactDto` and `review: null`. Error: `409 state_fact_not_flagged`.
+- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`); `503` with `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response` or `ai_response_truncated` (`05`), the status ADR-012 gives every unavailable error.
 
 ### Proposals
 
@@ -529,11 +531,11 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 `StateSourceDto`:
 
 ```json
-{ "sourceId": "opaque-id", "proposable": "yes", "automatic": true, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1680, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
 ```
 
 - `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `not_published` or `no` (another status).
-- `automatic`: whether the published version qualifies for an automatic run (at most 50 KB, `03`); when `false`, Sources shows the action with the approximate cost (`05`).
+- `automatic`: whether the published version got or would get an automatic run (published after State was enabled and at most 50 KB, `03`). `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
 - `run`: the published version's run, or `null` when none exists. `errorCode` is set only when `failed`: `state_proposals_unavailable` (the provider stayed unavailable after the retries, including an exhausted allowance) or `state_proposals_failed` (rejected request, invalid reply or unexpected failure; not retried automatically).
 - `pending`: the source's pending, non-stale proposals.
 
