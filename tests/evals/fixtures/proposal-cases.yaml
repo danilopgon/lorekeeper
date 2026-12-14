@@ -126,4 +126,5 @@
     La capitana Ysolde perdió su barco, el Garza Negra, contra los piratas de la Bahía Roja.
   expected:
     - { entity: garza negra, keys: [estado, poseedor, propietario], value: [piratas, perdid, captur], cites: Garza Negra }
+  forbidden: [muert, fallec]
   max_proposals: 3

@@ -541,7 +541,7 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 
 ### `GET /state/events`
 
-A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources.
+A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources. Review flags and stale proposals are derived from sources (`03`), so the Estado page also subscribes to `GET /sources/events` and reloads on `source-changed` and `source-removed`.
 
 ## External integrations
 

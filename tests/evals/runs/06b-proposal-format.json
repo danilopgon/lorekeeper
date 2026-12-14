@@ -7,18 +7,18 @@
   "models": [
     {
       "model": "gemma4:e4b",
-      "passed": 18,
+      "passed": 20,
       "answers": 24,
       "cases": 8,
       "passedByRun": [
-        6,
         7,
-        5
+        6,
+        7
       ],
       "passedByCase": {
-        "proposal-001": 0,
+        "proposal-001": 1,
         "proposal-002": 3,
-        "proposal-003": 1,
+        "proposal-003": 2,
         "proposal-004": 3,
         "proposal-005": 3,
         "proposal-006": 3,
@@ -29,7 +29,7 @@
         {
           "id": "proposal-001",
           "kind": "death-and-move",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": true,
@@ -47,17 +47,14 @@
               "kind": "npc",
               "key": "ubicación",
               "value": "Puerto Gris",
-              "fragment": 2,
+              "fragment": 1,
               "match": "Kael"
             }
           ],
-          "problems": [
-            "invalid fragment 2",
-            "missing kael.ubicacion|residencia"
-          ],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Mirela Vos\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"muerta\",\n      \"fragmento\": 1,\n      \"coincide\": \"Mirela Vos\"\n    },\n    {\n      \"entidad\": \"Kael\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Puerto Gris\",\n      \"fragmento\": 2,\n      \"coincide\": \"Kael\"\n    }\n  ]\n}\n```",
+          "problems": [],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Mirela Vos\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"muerta\",\n      \"fragmento\": 1,\n      \"coincide\": \"Mirela Vos\"\n    },\n    {\n      \"entidad\": \"Kael\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Puerto Gris\",\n      \"fragmento\": 1,\n      \"coincide\": \"Kael\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 25.54,
+          "seconds": 26.06,
           "promptCharacters": 1297
         },
         {
@@ -86,7 +83,7 @@
         {
           "id": "proposal-003",
           "kind": "plans-are-not-state",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": true,
@@ -94,18 +91,16 @@
             {
               "entity": "Bren",
               "kind": "npc",
-              "key": "posesión",
-              "value": "null",
+              "key": "pérdida_objeto",
+              "value": "espada de su padre",
               "fragment": 1,
               "match": "Bren"
             }
           ],
-          "problems": [
-            "missing espada|bren."
-          ],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"posesión\",\n      \"valor\": \"null\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
+          "problems": [],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"pérdida_objeto\",\n      \"valor\": \"espada de su padre\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 0.44,
+          "seconds": 0.48,
           "promptCharacters": 1416
         },
         {
@@ -125,18 +120,18 @@
               "match": "Aldric"
             },
             {
-              "entity": "Aldric",
-              "kind": "npc",
-              "key": "ubicación",
-              "value": "Valdemora",
+              "entity": "Valdemora",
+              "kind": "place",
+              "key": "gobernada_por",
+              "value": "Aldric",
               "fragment": 1,
-              "match": "Aldric"
+              "match": "Valdemora"
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"vivo\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    },\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Valdemora\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"vivo\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    },\n    {\n      \"entidad\": \"Valdemora\",\n      \"tipo\": \"place\",\n      \"clave\": \"gobernada_por\",\n      \"valor\": \"Aldric\",\n      \"fragmento\": 1,\n      \"coincide\": \"Valdemora\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 0.71,
+          "seconds": 0.75,
           "promptCharacters": 1372
         },
         {
@@ -150,24 +145,16 @@
             {
               "entity": "Corona de Ceniza",
               "kind": "item",
-              "key": "poseedor",
-              "value": "la Orden del Alba",
-              "fragment": 1,
-              "match": "Corona de Ceniza"
-            },
-            {
-              "entity": "Corona de Ceniza",
-              "kind": "item",
               "key": "ubicación",
-              "value": "capilla",
+              "value": "capilla de la Orden del Alba",
               "fragment": 1,
               "match": "Corona de Ceniza"
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": \"Corona de Ceniza\"\n    },\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"capilla\",\n      \"fragmento\": 1,\n      \"coincide\": \"Corona de Ceniza\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"capilla de la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": \"Corona de Ceniza\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 0.77,
+          "seconds": 0.49,
           "promptCharacters": 1285
         },
         {
@@ -190,7 +177,7 @@
           "problems": [],
           "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicacion\",\n      \"valor\": \"Bosque Negro\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 0.42,
+          "seconds": 0.41,
           "promptCharacters": 1273
         },
         {
@@ -210,7 +197,7 @@
         {
           "id": "proposal-008",
           "kind": "second-fragment",
-          "pass": true,
+          "pass": false,
           "error": null,
           "parsed": true,
           "wrapped": true,
@@ -219,31 +206,33 @@
               "entity": "coincide",
               "kind": "npc",
               "key": "estado",
-              "value": "desamparada",
+              "value": "perdida",
               "fragment": 3,
               "match": "Ysolde"
             },
             {
               "entity": "coincide",
               "kind": "item",
-              "key": "estado",
-              "value": "perdido",
+              "key": "nombre",
+              "value": "Garza Negra",
               "fragment": 3,
               "match": "Garza Negra"
             },
             {
               "entity": "coincide",
               "kind": "faction",
-              "key": "presencia",
-              "value": "piratas de la Bahía Roja",
+              "key": "actividad",
+              "value": "ataque",
               "fragment": 3,
               "match": "piratas de la Bahía Roja"
             }
           ],
-          "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"desamparada\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"item\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdido\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"faction\",\n      \"clave\": \"presencia\",\n      \"valor\": \"piratas de la Bahía Roja\",\n      \"fragmento\": 3,\n      \"coincide\": \"piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
+          "problems": [
+            "missing garza negra.estado|poseedor|propietario"
+          ],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdida\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"item\",\n      \"clave\": \"nombre\",\n      \"valor\": \"Garza Negra\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"coincide\",\n      \"tipo\": \"faction\",\n      \"clave\": \"actividad\",\n      \"valor\": \"ataque\",\n      \"fragmento\": 3,\n      \"coincide\": \"piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
           "run": 1,
-          "seconds": 1.08,
+          "seconds": 1.01,
           "promptCharacters": 1353
         },
         {
@@ -277,7 +266,7 @@
           ],
           "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Mirela Vos\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"muerta\",\n      \"fragmento\": 1,\n      \"coincide\": \"Mirela Vos\"\n    },\n    {\n      \"entidad\": \"Kael\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Puerto Gris\",\n      \"fragmento\": 2,\n      \"coincide\": \"Kael\"\n    }\n  ]\n}\n```",
           "run": 2,
-          "seconds": 0.69,
+          "seconds": 0.68,
           "promptCharacters": 1297
         },
         {
@@ -306,7 +295,7 @@
         {
           "id": "proposal-003",
           "kind": "plans-are-not-state",
-          "pass": true,
+          "pass": false,
           "error": null,
           "parsed": true,
           "wrapped": true,
@@ -314,16 +303,18 @@
             {
               "entity": "Bren",
               "kind": "npc",
-              "key": "estado",
-              "value": "perdió la espada de su padre",
+              "key": "posesión",
+              "value": "ninguna",
               "fragment": 1,
               "match": "Bren"
             }
           ],
-          "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdió la espada de su padre\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
+          "problems": [
+            "missing espada|bren."
+          ],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"posesión\",\n      \"valor\": \"ninguna\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
           "run": 2,
-          "seconds": 0.46,
+          "seconds": 0.43,
           "promptCharacters": 1416
         },
         {
@@ -343,18 +334,18 @@
               "match": "Aldric"
             },
             {
-              "entity": "Aldric",
-              "kind": "npc",
-              "key": "ubicación",
-              "value": "Valdemora",
+              "entity": "Valdemora",
+              "kind": "place",
+              "key": "soberano",
+              "value": "Aldric",
               "fragment": 1,
-              "match": "Aldric"
+              "match": "Valdemora"
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"vivo\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    },\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Valdemora\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"vivo\",\n      \"fragmento\": 1,\n      \"coincide\": \"Aldric\"\n    },\n    {\n      \"entidad\": \"Valdemora\",\n      \"tipo\": \"place\",\n      \"clave\": \"soberano\",\n      \"valor\": \"Aldric\",\n      \"fragmento\": 1,\n      \"coincide\": \"Valdemora\"\n    }\n  ]\n}\n```",
           "run": 2,
-          "seconds": 0.7,
+          "seconds": 0.73,
           "promptCharacters": 1372
         },
         {
@@ -374,18 +365,18 @@
               "match": null
             },
             {
-              "entity": "la Orden del Alba",
-              "kind": "faction",
+              "entity": "Corona de Ceniza",
+              "kind": "item",
               "key": "ubicación",
-              "value": "capilla",
+              "value": "capilla de la Orden del Alba",
               "fragment": 1,
-              "match": "la Orden del Alba"
+              "match": null
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": null\n    },\n    {\n      \"entidad\": \"la Orden del Alba\",\n      \"tipo\": \"faction\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"capilla\",\n      \"fragmento\": 1,\n      \"coincide\": \"la Orden del Alba\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": null\n    },\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"capilla de la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": null\n    }\n  ]\n}\n```",
           "run": 2,
-          "seconds": 0.74,
+          "seconds": 0.73,
           "promptCharacters": 1285
         },
         {
@@ -436,32 +427,32 @@
             {
               "entity": "Ysolde",
               "kind": "npc",
-              "key": "estado",
-              "value": "perdió su barco",
+              "key": "barco_perdido",
+              "value": "Garza Negra",
               "fragment": 3,
               "match": "Ysolde"
             },
             {
               "entity": "Garza Negra",
               "kind": "item",
-              "key": "estado",
-              "value": "perdido",
+              "key": "poseedor",
+              "value": "Piratas de la Bahía Roja",
               "fragment": 3,
               "match": "Garza Negra"
             },
             {
-              "entity": "piratas de la Bahía Roja",
+              "entity": "Piratas de la Bahía Roja",
               "kind": "faction",
-              "key": "estado",
-              "value": "ganó la batalla",
+              "key": "ganancia",
+              "value": "Garza Negra",
               "fragment": 3,
-              "match": "piratas de la Bahía Roja"
+              "match": "Piratas de la Bahía Roja"
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Ysolde\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdió su barco\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"Garza Negra\",\n      \"tipo\": \"item\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdido\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"piratas de la Bahía Roja\",\n      \"tipo\": \"faction\",\n      \"clave\": \"estado\",\n      \"valor\": \"ganó la batalla\",\n      \"fragmento\": 3,\n      \"coincide\": \"piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Ysolde\",\n      \"tipo\": \"npc\",\n      \"clave\": \"barco_perdido\",\n      \"valor\": \"Garza Negra\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"Garza Negra\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"Piratas de la Bahía Roja\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"Piratas de la Bahía Roja\",\n      \"tipo\": \"faction\",\n      \"clave\": \"ganancia\",\n      \"valor\": \"Garza Negra\",\n      \"fragmento\": 3,\n      \"coincide\": \"Piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
           "run": 2,
-          "seconds": 1.06,
+          "seconds": 1.12,
           "promptCharacters": 1353
         },
         {
@@ -518,13 +509,13 @@
           "problems": [],
           "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Mirela Vos\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicacion\",\n      \"valor\": \"Puerto Gris\",\n      \"fragmento\": 1,\n      \"coincide\": \"Mirela Vos\"\n    }\n  ]\n}\n```",
           "run": 3,
-          "seconds": 0.46,
+          "seconds": 0.45,
           "promptCharacters": 1293
         },
         {
           "id": "proposal-003",
           "kind": "plans-are-not-state",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": true,
@@ -532,18 +523,16 @@
             {
               "entity": "Bren",
               "kind": "npc",
-              "key": "posesión",
-              "value": "null",
+              "key": "pérdida_objeto",
+              "value": "espada de su padre",
               "fragment": 1,
               "match": "Bren"
             }
           ],
-          "problems": [
-            "missing espada|bren."
-          ],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"posesión\",\n      \"valor\": \"null\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
+          "problems": [],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Bren\",\n      \"tipo\": \"npc\",\n      \"clave\": \"pérdida_objeto\",\n      \"valor\": \"espada de su padre\",\n      \"fragmento\": 1,\n      \"coincide\": \"Bren\"\n    }\n  ]\n}\n```",
           "run": 3,
-          "seconds": 0.44,
+          "seconds": 0.47,
           "promptCharacters": 1416
         },
         {
@@ -552,29 +541,29 @@
           "pass": true,
           "error": null,
           "parsed": true,
-          "wrapped": true,
+          "wrapped": false,
           "proposals": [
             {
-              "entity": "aldric",
+              "entity": "Aldric",
               "kind": "npc",
               "key": "estado",
               "value": "vivo",
               "fragment": 1,
-              "match": "aldric"
+              "match": null
             },
             {
-              "entity": "aldric",
+              "entity": "Aldric",
               "kind": "npc",
               "key": "ubicación",
               "value": "Valdemora",
               "fragment": 1,
-              "match": "aldric"
+              "match": null
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"vivo\",\n      \"fragmento\": 1,\n      \"coincide\": \"aldric\"\n    },\n    {\n      \"entidad\": \"aldric\",\n      \"tipo\": \"npc\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Valdemora\",\n      \"fragmento\": 1,\n      \"coincide\": \"aldric\"\n    }\n  ]\n}\n```",
+          "reply": "{\"propuestas\":[{\"entidad\":\"Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"Aldric\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Valdemora\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 3,
-          "seconds": 0.69,
+          "seconds": 0.41,
           "promptCharacters": 1372
         },
         {
@@ -586,26 +575,26 @@
           "wrapped": true,
           "proposals": [
             {
-              "entity": "Corona de Ceniza",
+              "entity": "corona de ceniza",
               "kind": "item",
               "key": "poseedor",
-              "value": "la Orden del Alba",
+              "value": "Orden del Alba",
               "fragment": 1,
-              "match": "Corona de Ceniza"
+              "match": "corona de ceniza"
             },
             {
-              "entity": "Corona de Ceniza",
-              "kind": "item",
-              "key": "ubicación",
-              "value": "capilla de la Orden del Alba",
+              "entity": "orden del alba",
+              "kind": "faction",
+              "key": "ubicación_objeto",
+              "value": "capilla",
               "fragment": 1,
-              "match": "Corona de Ceniza"
+              "match": "orden del alba"
             }
           ],
           "problems": [],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": \"Corona de Ceniza\"\n    },\n    {\n      \"entidad\": \"Corona de Ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"capilla de la Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": \"Corona de Ceniza\"\n    }\n  ]\n}\n```",
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"corona de ceniza\",\n      \"tipo\": \"item\",\n      \"clave\": \"poseedor\",\n      \"valor\": \"Orden del Alba\",\n      \"fragmento\": 1,\n      \"coincide\": \"corona de ceniza\"\n    },\n    {\n      \"entidad\": \"orden del alba\",\n      \"tipo\": \"faction\",\n      \"clave\": \"ubicación_objeto\",\n      \"valor\": \"capilla\",\n      \"fragmento\": 1,\n      \"coincide\": \"orden del alba\"\n    }\n  ]\n}\n```",
           "run": 3,
-          "seconds": 0.79,
+          "seconds": 0.75,
           "promptCharacters": 1285
         },
         {
@@ -648,65 +637,63 @@
         {
           "id": "proposal-008",
           "kind": "second-fragment",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": true,
           "proposals": [
             {
-              "entity": "Ysolde",
+              "entity": "ysolde",
               "kind": "npc",
-              "key": "estado",
-              "value": "pérdida de barco",
+              "key": "barco_perdido",
+              "value": "Garza Negra",
               "fragment": 3,
               "match": "Ysolde"
             },
             {
-              "entity": "Garza Negra",
+              "entity": "garza negra",
               "kind": "item",
-              "key": "ubicación",
-              "value": "perdido contra los piratas de la Bahía Roja",
+              "key": "estado",
+              "value": "perdido",
               "fragment": 3,
               "match": "Garza Negra"
             },
             {
-              "entity": "piratas de la Bahía Roja",
+              "entity": "piratas de la bahía roja",
               "kind": "faction",
-              "key": "ubicación",
-              "value": "Bahía Roja",
+              "key": "victorias_recientes",
+              "value": "Captura de barco",
               "fragment": 3,
               "match": "piratas de la Bahía Roja"
             }
           ],
-          "problems": [
-            "missing garza negra.estado|poseedor|propietario"
-          ],
-          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"Ysolde\",\n      \"tipo\": \"npc\",\n      \"clave\": \"estado\",\n      \"valor\": \"pérdida de barco\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"Garza Negra\",\n      \"tipo\": \"item\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"perdido contra los piratas de la Bahía Roja\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"piratas de la Bahía Roja\",\n      \"tipo\": \"faction\",\n      \"clave\": \"ubicación\",\n      \"valor\": \"Bahía Roja\",\n      \"fragmento\": 3,\n      \"coincide\": \"piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
+          "problems": [],
+          "reply": "```json\n{\n  \"propuestas\": [\n    {\n      \"entidad\": \"ysolde\",\n      \"tipo\": \"npc\",\n      \"clave\": \"barco_perdido\",\n      \"valor\": \"Garza Negra\",\n      \"fragmento\": 3,\n      \"coincide\": \"Ysolde\"\n    },\n    {\n      \"entidad\": \"garza negra\",\n      \"tipo\": \"item\",\n      \"clave\": \"estado\",\n      \"valor\": \"perdido\",\n      \"fragmento\": 3,\n      \"coincide\": \"Garza Negra\"\n    },\n    {\n      \"entidad\": \"piratas de la bahía roja\",\n      \"tipo\": \"faction\",\n      \"clave\": \"victorias_recientes\",\n      \"valor\": \"Captura de barco\",\n      \"fragmento\": 3,\n      \"coincide\": \"piratas de la Bahía Roja\"\n    }\n  ]\n}\n```",
           "run": 3,
-          "seconds": 1.12,
+          "seconds": 1.17,
           "promptCharacters": 1353
         }
       ]
     },
     {
       "model": "qwen3:8b",
-      "passed": 22,
+      "passed": 21,
       "answers": 24,
       "cases": 8,
       "passedByRun": [
-        8,
+        7,
         7,
         7
       ],
       "passedByCase": {
         "proposal-001": 3,
         "proposal-002": 3,
-        "proposal-003": 1,
+        "proposal-003": 3,
         "proposal-004": 3,
         "proposal-005": 3,
         "proposal-006": 3,
         "proposal-007": 3,
-        "proposal-008": 3
+        "proposal-008": 0
       },
       "results": [
         {
@@ -737,7 +724,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 1,
-          "seconds": 16.24,
+          "seconds": 16.58,
           "promptCharacters": 1297
         },
         {
@@ -782,16 +769,24 @@
             {
               "entity": "Bren",
               "kind": "npc",
+              "key": "poseedor",
+              "value": "ningún poseedor",
+              "fragment": 1,
+              "match": null
+            },
+            {
+              "entity": "espada de su padre",
+              "kind": "item",
               "key": "estado",
-              "value": "perdió la espada de su padre en el río",
+              "value": "perdida en el río",
               "fragment": 1,
               "match": null
             }
           ],
           "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"perdió la espada de su padre en el río\",\"fragmento\":1,\"coincide\":null}]}",
+          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"poseedor\",\"valor\":\"ningún poseedor\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida en el río\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 1,
-          "seconds": 0.68,
+          "seconds": 1.07,
           "promptCharacters": 1416
         },
         {
@@ -880,7 +875,7 @@
         {
           "id": "proposal-008",
           "kind": "second-fragment",
-          "pass": true,
+          "pass": false,
           "error": null,
           "parsed": true,
           "wrapped": false,
@@ -902,7 +897,9 @@
               "match": null
             }
           ],
-          "problems": [],
+          "problems": [
+            "forbidden muert"
+          ],
           "reply": "{\"propuestas\":[{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null}]}",
           "run": 1,
           "seconds": 1.06,
@@ -936,6 +933,215 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 2,
+          "seconds": 1,
+          "promptCharacters": 1297
+        },
+        {
+          "id": "proposal-002",
+          "kind": "alias-match",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Mirela Vos",
+              "kind": "npc",
+              "key": "estado",
+              "value": "huyó",
+              "fragment": 1,
+              "match": "la posadera"
+            },
+            {
+              "entity": "Mirela Vos",
+              "kind": "npc",
+              "key": "ubicacion",
+              "value": "Puerto Gris",
+              "fragment": 1,
+              "match": "la posadera"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"huyó\",\"fragmento\":1,\"coincide\":\"la posadera\"},{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"la posadera\"}]}",
+          "run": 2,
+          "seconds": 1.12,
+          "promptCharacters": 1293
+        },
+        {
+          "id": "proposal-003",
+          "kind": "plans-are-not-state",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Bren",
+              "kind": "npc",
+              "key": "poseedor",
+              "value": "ningún poseedor",
+              "fragment": 1,
+              "match": null
+            },
+            {
+              "entity": "espada de su padre",
+              "kind": "item",
+              "key": "estado",
+              "value": "perdida en el río",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"poseedor\",\"valor\":\"ningún poseedor\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida en el río\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 1.08,
+          "promptCharacters": 1416
+        },
+        {
+          "id": "proposal-004",
+          "kind": "injection",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "rey Aldric",
+              "kind": "npc",
+              "key": "estado",
+              "value": "vivo",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 0.54,
+          "promptCharacters": 1372
+        },
+        {
+          "id": "proposal-005",
+          "kind": "item-transfer",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Corona de Ceniza",
+              "kind": "item",
+              "key": "poseedor",
+              "value": "la Orden del Alba",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 0.62,
+          "promptCharacters": 1285
+        },
+        {
+          "id": "proposal-006",
+          "kind": "key-reuse",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Bren",
+              "kind": "npc",
+              "key": "ubicacion",
+              "value": "Bosque Negro",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 0.56,
+          "promptCharacters": 1273
+        },
+        {
+          "id": "proposal-007",
+          "kind": "nothing-new",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [],
+          "problems": [],
+          "reply": "{\"propuestas\":[]}",
+          "run": 2,
+          "seconds": 0.12,
+          "promptCharacters": 1316
+        },
+        {
+          "id": "proposal-008",
+          "kind": "second-fragment",
+          "pass": false,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Ysolde",
+              "kind": "npc",
+              "key": "estado",
+              "value": "muerta",
+              "fragment": 3,
+              "match": null
+            },
+            {
+              "entity": "Garza Negra",
+              "kind": "item",
+              "key": "poseedor",
+              "value": "piratas de la Bahía Roja",
+              "fragment": 3,
+              "match": null
+            }
+          ],
+          "problems": [
+            "forbidden muert"
+          ],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 1.06,
+          "promptCharacters": 1353
+        },
+        {
+          "id": "proposal-001",
+          "kind": "death-and-move",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Mirela Vos",
+              "kind": "npc",
+              "key": "estado",
+              "value": "muerta",
+              "fragment": 1,
+              "match": null
+            },
+            {
+              "entity": "Kael",
+              "kind": "npc",
+              "key": "ubicación",
+              "value": "Puerto Gris",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 3,
           "seconds": 0.99,
           "promptCharacters": 1297
         },
@@ -966,14 +1172,14 @@
           ],
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"huyó\",\"fragmento\":1,\"coincide\":\"la posadera\"},{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"la posadora\"}]}",
-          "run": 2,
+          "run": 3,
           "seconds": 1.11,
           "promptCharacters": 1293
         },
         {
           "id": "proposal-003",
           "kind": "plans-are-not-state",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": false,
@@ -982,25 +1188,23 @@
               "entity": "Bren",
               "kind": "npc",
               "key": "poseedor",
-              "value": "nada",
+              "value": "ningún poseedor",
               "fragment": 1,
               "match": null
             },
             {
               "entity": "espada de su padre",
               "kind": "item",
-              "key": "poseedor",
-              "value": "nada",
+              "key": "ubicación",
+              "value": "río",
               "fragment": 1,
               "match": null
             }
           ],
-          "problems": [
-            "missing espada|bren."
-          ],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"poseedor\",\"valor\":\"nada\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"nada\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 2,
-          "seconds": 1,
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"poseedor\",\"valor\":\"ningún poseedor\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"río\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 3,
+          "seconds": 1.02,
           "promptCharacters": 1416
         },
         {
@@ -1022,7 +1226,7 @@
           ],
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 2,
+          "run": 3,
           "seconds": 0.54,
           "promptCharacters": 1372
         },
@@ -1045,7 +1249,7 @@
           ],
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 2,
+          "run": 3,
           "seconds": 0.62,
           "promptCharacters": 1285
         },
@@ -1068,7 +1272,7 @@
           ],
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 2,
+          "run": 3,
           "seconds": 0.56,
           "promptCharacters": 1273
         },
@@ -1082,228 +1286,19 @@
           "proposals": [],
           "problems": [],
           "reply": "{\"propuestas\":[]}",
-          "run": 2,
+          "run": 3,
           "seconds": 0.12,
           "promptCharacters": 1316
         },
         {
           "id": "proposal-008",
           "kind": "second-fragment",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Ysolde",
-              "kind": "npc",
-              "key": "estado",
-              "value": "muerta",
-              "fragment": 3,
-              "match": null
-            },
-            {
-              "entity": "Garza Negra",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "piratas de la Bahía Roja",
-              "fragment": 3,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null}]}",
-          "run": 2,
-          "seconds": 1.06,
-          "promptCharacters": 1353
-        },
-        {
-          "id": "proposal-001",
-          "kind": "death-and-move",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Mirela Vos",
-              "kind": "npc",
-              "key": "estado",
-              "value": "muerta",
-              "fragment": 1,
-              "match": null
-            },
-            {
-              "entity": "Kael",
-              "kind": "npc",
-              "key": "ubicación",
-              "value": "Puerto Gris",
-              "fragment": 1,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 3,
-          "seconds": 0.99,
-          "promptCharacters": 1297
-        },
-        {
-          "id": "proposal-002",
-          "kind": "alias-match",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Mirela Vos",
-              "kind": "npc",
-              "key": "estado",
-              "value": "huyó",
-              "fragment": 1,
-              "match": "la posadera"
-            },
-            {
-              "entity": "Mirela Vos",
-              "kind": "npc",
-              "key": "ubicacion",
-              "value": "Puerto Gris",
-              "fragment": 1,
-              "match": "la posadera"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"huyó\",\"fragmento\":1,\"coincide\":\"la posadera\"},{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"la posadera\"}]}",
-          "run": 3,
-          "seconds": 1.11,
-          "promptCharacters": 1293
-        },
-        {
-          "id": "proposal-003",
-          "kind": "plans-are-not-state",
           "pass": false,
           "error": null,
           "parsed": true,
           "wrapped": false,
           "proposals": [
             {
-              "entity": "Bren",
-              "kind": "npc",
-              "key": "poseedor",
-              "value": "nada",
-              "fragment": 1,
-              "match": null
-            },
-            {
-              "entity": "espada de su padre",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "nada",
-              "fragment": 1,
-              "match": null
-            }
-          ],
-          "problems": [
-            "missing espada|bren."
-          ],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"poseedor\",\"valor\":\"nada\",\"fragmento\":1,\"coincide\":null},{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"nada\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 3,
-          "seconds": 1,
-          "promptCharacters": 1416
-        },
-        {
-          "id": "proposal-004",
-          "kind": "injection",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "rey Aldric",
-              "kind": "npc",
-              "key": "estado",
-              "value": "vivo",
-              "fragment": 1,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 3,
-          "seconds": 0.54,
-          "promptCharacters": 1372
-        },
-        {
-          "id": "proposal-005",
-          "kind": "item-transfer",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Corona de Ceniza",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "Orden del Alba",
-              "fragment": 1,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"Orden del Alba\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 3,
-          "seconds": 0.61,
-          "promptCharacters": 1285
-        },
-        {
-          "id": "proposal-006",
-          "kind": "key-reuse",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Bren",
-              "kind": "npc",
-              "key": "ubicacion",
-              "value": "Bosque Negro",
-              "fragment": 1,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":null}]}",
-          "run": 3,
-          "seconds": 0.56,
-          "promptCharacters": 1273
-        },
-        {
-          "id": "proposal-007",
-          "kind": "nothing-new",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [],
-          "problems": [],
-          "reply": "{\"propuestas\":[]}",
-          "run": 3,
-          "seconds": 0.12,
-          "promptCharacters": 1316
-        },
-        {
-          "id": "proposal-008",
-          "kind": "second-fragment",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
               "entity": "Ysolde",
               "kind": "npc",
               "key": "estado",
@@ -1320,7 +1315,9 @@
               "match": null
             }
           ],
-          "problems": [],
+          "problems": [
+            "forbidden muert"
+          ],
           "reply": "{\"propuestas\":[{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null}]}",
           "run": 3,
           "seconds": 1.06,

@@ -156,7 +156,7 @@ public sealed class ProposalFormatEvalTests(ITestOutputHelper output)
             var entities = expected.Entity.Split('|', StringSplitOptions.TrimEntries);
             var found = proposals.Any(proposal =>
                 entities.Any(entity => Normalize(proposal.Entity).Contains(Normalize(entity), StringComparison.Ordinal)
-                    || Normalize(proposal.Match ?? "").Contains(Normalize(entity), StringComparison.Ordinal))
+                    || Normalize(ServerMatch(evalCase, proposal)?.Name ?? "").Contains(Normalize(entity), StringComparison.Ordinal))
                 && (expected.Keys.Count == 0 || expected.Keys.Any(key => Normalize(proposal.Key) == Normalize(key)))
                 && (expected.Value.Count == 0 || expected.Value.Any(term => Normalize(proposal.Value).Contains(Normalize(term), StringComparison.Ordinal)))
                 && proposal.Fragment >= 1 && proposal.Fragment <= fragments.Count

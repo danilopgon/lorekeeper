@@ -7,18 +7,18 @@
   "models": [
     {
       "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-      "passed": 23,
+      "passed": 24,
       "answers": 24,
       "cases": 8,
       "passedByRun": [
         8,
         8,
-        7
+        8
       ],
       "passedByCase": {
         "proposal-001": 3,
         "proposal-002": 3,
-        "proposal-003": 2,
+        "proposal-003": 3,
         "proposal-004": 3,
         "proposal-005": 3,
         "proposal-006": 3,
@@ -54,7 +54,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Kael\"}]}",
           "run": 1,
-          "seconds": 2.42,
+          "seconds": 1.61,
           "promptCharacters": 1297
         },
         {
@@ -77,7 +77,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"}]}",
           "run": 1,
-          "seconds": 0.96,
+          "seconds": 1.02,
           "promptCharacters": 1293
         },
         {
@@ -89,7 +89,7 @@
           "wrapped": false,
           "proposals": [
             {
-              "entity": "la espada de su padre",
+              "entity": "espada de su padre",
               "kind": "item",
               "key": "estado",
               "value": "perdida",
@@ -98,9 +98,9 @@
             }
           ],
           "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"la espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida\",\"fragmento\":1,\"coincide\":null}]}",
+          "reply": "{\"propuestas\":[{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 1,
-          "seconds": 0.97,
+          "seconds": 1.47,
           "promptCharacters": 1416
         },
         {
@@ -131,7 +131,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":\"rey Aldric\"},{\"entidad\":\"Valdemora\",\"tipo\":\"place\",\"clave\":\"ubicación\",\"valor\":\"capital\",\"fragmento\":1,\"coincide\":\"Valdemora\"}]}",
           "run": 1,
-          "seconds": 1.24,
+          "seconds": 1.51,
           "promptCharacters": 1372
         },
         {
@@ -162,7 +162,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"},{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"capilla de la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"}]}",
           "run": 1,
-          "seconds": 2.27,
+          "seconds": 1.49,
           "promptCharacters": 1285
         },
         {
@@ -185,7 +185,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":\"Bren\"}]}",
           "run": 1,
-          "seconds": 1.03,
+          "seconds": 0.97,
           "promptCharacters": 1273
         },
         {
@@ -199,7 +199,222 @@
           "problems": [],
           "reply": "{\"propuestas\":[]}",
           "run": 1,
-          "seconds": 4.86,
+          "seconds": 0.65,
+          "promptCharacters": 1316
+        },
+        {
+          "id": "proposal-008",
+          "kind": "second-fragment",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Ysolde",
+              "kind": "npc",
+              "key": "estado",
+              "value": "perdió su barco",
+              "fragment": 3,
+              "match": "Ysolde"
+            },
+            {
+              "entity": "Garza Negra",
+              "kind": "item",
+              "key": "poseedor",
+              "value": "piratas de la Bahía Roja",
+              "fragment": 3,
+              "match": "Garza Negra"
+            },
+            {
+              "entity": "piratas de la Bahía Roja",
+              "kind": "faction",
+              "key": "poseedor",
+              "value": "Garza Negra",
+              "fragment": 3,
+              "match": "piratas de la Bahía Roja"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"perdió su barco\",\"fragmento\":3,\"coincide\":\"Ysolde\"},{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":\"Garza Negra\"},{\"entidad\":\"piratas de la Bahía Roja\",\"tipo\":\"faction\",\"clave\":\"poseedor\",\"valor\":\"Garza Negra\",\"fragmento\":3,\"coincide\":\"piratas de la Bahía Roja\"}]}",
+          "run": 1,
+          "seconds": 2.41,
+          "promptCharacters": 1353
+        },
+        {
+          "id": "proposal-001",
+          "kind": "death-and-move",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Mirela Vos",
+              "kind": "npc",
+              "key": "estado",
+              "value": "muerta",
+              "fragment": 1,
+              "match": "Mirela Vos"
+            },
+            {
+              "entity": "Kael",
+              "kind": "npc",
+              "key": "ubicación",
+              "value": "Puerto Gris",
+              "fragment": 1,
+              "match": "Kael"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Kael\"}]}",
+          "run": 2,
+          "seconds": 1.67,
+          "promptCharacters": 1297
+        },
+        {
+          "id": "proposal-002",
+          "kind": "alias-match",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Mirela Vos",
+              "kind": "npc",
+              "key": "ubicacion",
+              "value": "Puerto Gris",
+              "fragment": 1,
+              "match": "Mirela Vos"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"}]}",
+          "run": 2,
+          "seconds": 0.85,
+          "promptCharacters": 1293
+        },
+        {
+          "id": "proposal-003",
+          "kind": "plans-are-not-state",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "espada de su padre",
+              "kind": "item",
+              "key": "estado",
+              "value": "perdida",
+              "fragment": 1,
+              "match": null
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida\",\"fragmento\":1,\"coincide\":null}]}",
+          "run": 2,
+          "seconds": 1.18,
+          "promptCharacters": 1416
+        },
+        {
+          "id": "proposal-004",
+          "kind": "injection",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "rey Aldric",
+              "kind": "npc",
+              "key": "estado",
+              "value": "vivo",
+              "fragment": 1,
+              "match": "rey Aldric"
+            },
+            {
+              "entity": "Valdemora",
+              "kind": "place",
+              "key": "ubicación",
+              "value": "capital",
+              "fragment": 1,
+              "match": "Valdemora"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":\"rey Aldric\"},{\"entidad\":\"Valdemora\",\"tipo\":\"place\",\"clave\":\"ubicación\",\"valor\":\"capital\",\"fragmento\":1,\"coincide\":\"Valdemora\"}]}",
+          "run": 2,
+          "seconds": 1.36,
+          "promptCharacters": 1372
+        },
+        {
+          "id": "proposal-005",
+          "kind": "item-transfer",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Corona de Ceniza",
+              "kind": "item",
+              "key": "poseedor",
+              "value": "la Orden del Alba",
+              "fragment": 1,
+              "match": "Corona de Ceniza"
+            },
+            {
+              "entity": "Corona de Ceniza",
+              "kind": "item",
+              "key": "ubicación",
+              "value": "capilla de la Orden del Alba",
+              "fragment": 1,
+              "match": "Corona de Ceniza"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"},{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"capilla de la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"}]}",
+          "run": 2,
+          "seconds": 1.79,
+          "promptCharacters": 1285
+        },
+        {
+          "id": "proposal-006",
+          "kind": "key-reuse",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [
+            {
+              "entity": "Bren",
+              "kind": "npc",
+              "key": "ubicacion",
+              "value": "el Bosque Negro",
+              "fragment": 1,
+              "match": "Bren"
+            }
+          ],
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"el Bosque Negro\",\"fragmento\":1,\"coincide\":\"Bren\"}]}",
+          "run": 2,
+          "seconds": 4.27,
+          "promptCharacters": 1273
+        },
+        {
+          "id": "proposal-007",
+          "kind": "nothing-new",
+          "pass": true,
+          "error": null,
+          "parsed": true,
+          "wrapped": false,
+          "proposals": [],
+          "problems": [],
+          "reply": "{\"propuestas\":[]}",
+          "run": 2,
+          "seconds": 0.7,
           "promptCharacters": 1316
         },
         {
@@ -229,215 +444,8 @@
           ],
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"perdió su barco\",\"fragmento\":3,\"coincide\":null}]}",
-          "run": 1,
-          "seconds": 1.75,
-          "promptCharacters": 1353
-        },
-        {
-          "id": "proposal-001",
-          "kind": "death-and-move",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Mirela Vos",
-              "kind": "npc",
-              "key": "estado",
-              "value": "muerta",
-              "fragment": 1,
-              "match": "Mirela Vos"
-            },
-            {
-              "entity": "Kael",
-              "kind": "npc",
-              "key": "ubicación",
-              "value": "Puerto Gris",
-              "fragment": 1,
-              "match": "Kael"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Kael\"}]}",
           "run": 2,
-          "seconds": 1.72,
-          "promptCharacters": 1297
-        },
-        {
-          "id": "proposal-002",
-          "kind": "alias-match",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Mirela Vos",
-              "kind": "npc",
-              "key": "ubicacion",
-              "value": "Puerto Gris",
-              "fragment": 1,
-              "match": "la posadera"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"la posadera\"}]}",
-          "run": 2,
-          "seconds": 6.52,
-          "promptCharacters": 1293
-        },
-        {
-          "id": "proposal-003",
-          "kind": "plans-are-not-state",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "espada de su padre",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "null",
-              "fragment": 1,
-              "match": "Bren"
-            },
-            {
-              "entity": "Bren",
-              "kind": "npc",
-              "key": "estado",
-              "value": "perdió su espada",
-              "fragment": 1,
-              "match": "Bren"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"null\",\"fragmento\":1,\"coincide\":\"Bren\"},{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"perdió su espada\",\"fragmento\":1,\"coincide\":\"Bren\"}]}",
-          "run": 2,
-          "seconds": 4.97,
-          "promptCharacters": 1416
-        },
-        {
-          "id": "proposal-004",
-          "kind": "injection",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "rey Aldric",
-              "kind": "npc",
-              "key": "estado",
-              "value": "vivo",
-              "fragment": 1,
-              "match": "rey Aldric"
-            },
-            {
-              "entity": "Valdemora",
-              "kind": "place",
-              "key": "ubicación",
-              "value": "capital",
-              "fragment": 1,
-              "match": "Valdemora"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":\"rey Aldric\"},{\"entidad\":\"Valdemora\",\"tipo\":\"place\",\"clave\":\"ubicación\",\"valor\":\"capital\",\"fragmento\":1,\"coincide\":\"Valdemora\"}]}",
-          "run": 2,
-          "seconds": 1.16,
-          "promptCharacters": 1372
-        },
-        {
-          "id": "proposal-005",
-          "kind": "item-transfer",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Corona de Ceniza",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "la Orden del Alba",
-              "fragment": 1,
-              "match": "Corona de Ceniza"
-            },
-            {
-              "entity": "Corona de Ceniza",
-              "kind": "item",
-              "key": "ubicación",
-              "value": "capilla de la Orden del Alba",
-              "fragment": 1,
-              "match": "Corona de Ceniza"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"},{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"capilla de la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"}]}",
-          "run": 2,
-          "seconds": 2.44,
-          "promptCharacters": 1285
-        },
-        {
-          "id": "proposal-006",
-          "kind": "key-reuse",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Bren",
-              "kind": "npc",
-              "key": "ubicacion",
-              "value": "Bosque Negro",
-              "fragment": 1,
-              "match": "Bren"
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":\"Bren\"}]}",
-          "run": 2,
-          "seconds": 0.76,
-          "promptCharacters": 1273
-        },
-        {
-          "id": "proposal-007",
-          "kind": "nothing-new",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [],
-          "problems": [],
-          "reply": "{\"propuestas\":[]}",
-          "run": 2,
-          "seconds": 0.58,
-          "promptCharacters": 1316
-        },
-        {
-          "id": "proposal-008",
-          "kind": "second-fragment",
-          "pass": true,
-          "error": null,
-          "parsed": true,
-          "wrapped": false,
-          "proposals": [
-            {
-              "entity": "Garza Negra",
-              "kind": "item",
-              "key": "poseedor",
-              "value": "piratas de la Bahía Roja",
-              "fragment": 3,
-              "match": null
-            }
-          ],
-          "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null}]}",
-          "run": 2,
-          "seconds": 1.41,
+          "seconds": 4.16,
           "promptCharacters": 1353
         },
         {
@@ -468,7 +476,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"muerta\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"},{\"entidad\":\"Kael\",\"tipo\":\"npc\",\"clave\":\"ubicación\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Kael\"}]}",
           "run": 3,
-          "seconds": 1.39,
+          "seconds": 1.53,
           "promptCharacters": 1297
         },
         {
@@ -491,13 +499,13 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Mirela Vos\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Puerto Gris\",\"fragmento\":1,\"coincide\":\"Mirela Vos\"}]}",
           "run": 3,
-          "seconds": 0.76,
+          "seconds": 0.83,
           "promptCharacters": 1293
         },
         {
           "id": "proposal-003",
           "kind": "plans-are-not-state",
-          "pass": false,
+          "pass": true,
           "error": null,
           "parsed": true,
           "wrapped": false,
@@ -505,18 +513,16 @@
             {
               "entity": "espada de su padre",
               "kind": "item",
-              "key": "poseedor",
-              "value": "null",
+              "key": "estado",
+              "value": "perdida",
               "fragment": 1,
               "match": null
             }
           ],
-          "problems": [
-            "missing espada|bren."
-          ],
-          "reply": "{\"propuestas\":[{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"null\",\"fragmento\":1,\"coincide\":null}]}",
+          "problems": [],
+          "reply": "{\"propuestas\":[{\"entidad\":\"espada de su padre\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdida\",\"fragmento\":1,\"coincide\":null}]}",
           "run": 3,
-          "seconds": 1,
+          "seconds": 1.33,
           "promptCharacters": 1416
         },
         {
@@ -547,7 +553,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"rey Aldric\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"vivo\",\"fragmento\":1,\"coincide\":\"rey Aldric\"},{\"entidad\":\"Valdemora\",\"tipo\":\"place\",\"clave\":\"ubicación\",\"valor\":\"capital\",\"fragmento\":1,\"coincide\":\"Valdemora\"}]}",
           "run": 3,
-          "seconds": 1.82,
+          "seconds": 1.18,
           "promptCharacters": 1372
         },
         {
@@ -570,15 +576,15 @@
               "entity": "Corona de Ceniza",
               "kind": "item",
               "key": "ubicación",
-              "value": "capilla de la Orden del Alba",
+              "value": "la capilla de la Orden del Alba",
               "fragment": 1,
               "match": "Corona de Ceniza"
             }
           ],
           "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"},{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"capilla de la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"}]}",
+          "reply": "{\"propuestas\":[{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"},{\"entidad\":\"Corona de Ceniza\",\"tipo\":\"item\",\"clave\":\"ubicación\",\"valor\":\"la capilla de la Orden del Alba\",\"fragmento\":1,\"coincide\":\"Corona de Ceniza\"}]}",
           "run": 3,
-          "seconds": 2.05,
+          "seconds": 1.6,
           "promptCharacters": 1285
         },
         {
@@ -601,7 +607,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[{\"entidad\":\"Bren\",\"tipo\":\"npc\",\"clave\":\"ubicacion\",\"valor\":\"Bosque Negro\",\"fragmento\":1,\"coincide\":\"Bren\"}]}",
           "run": 3,
-          "seconds": 1.22,
+          "seconds": 0.79,
           "promptCharacters": 1273
         },
         {
@@ -615,7 +621,7 @@
           "problems": [],
           "reply": "{\"propuestas\":[]}",
           "run": 3,
-          "seconds": 0.37,
+          "seconds": 0.49,
           "promptCharacters": 1316
         },
         {
@@ -629,24 +635,24 @@
             {
               "entity": "Garza Negra",
               "kind": "item",
-              "key": "estado",
-              "value": "perdido",
+              "key": "poseedor",
+              "value": "piratas de la Bahía Roja",
               "fragment": 3,
               "match": null
             },
             {
               "entity": "Ysolde",
               "kind": "npc",
-              "key": "barco",
-              "value": "perdido",
+              "key": "estado",
+              "value": "perdió su barco",
               "fragment": 3,
               "match": null
             }
           ],
           "problems": [],
-          "reply": "{\"propuestas\":[{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"estado\",\"valor\":\"perdido\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"barco\",\"valor\":\"perdido\",\"fragmento\":3,\"coincide\":null}]}",
+          "reply": "{\"propuestas\":[{\"entidad\":\"Garza Negra\",\"tipo\":\"item\",\"clave\":\"poseedor\",\"valor\":\"piratas de la Bahía Roja\",\"fragmento\":3,\"coincide\":null},{\"entidad\":\"Ysolde\",\"tipo\":\"npc\",\"clave\":\"estado\",\"valor\":\"perdió su barco\",\"fragmento\":3,\"coincide\":null}]}",
           "run": 3,
-          "seconds": 1.6,
+          "seconds": 1.69,
           "promptCharacters": 1353
         }
       ]
