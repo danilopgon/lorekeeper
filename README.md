@@ -14,7 +14,7 @@ A Lazy Lands experiment that turns campaign notes into searchable lore and answe
 
 ## Status
 
-Block 04A (Sources) in progress toward the MVP defined in `PRODUCT.md`. Block status lives in [`docs/10-roadmap.md`](docs/10-roadmap.md).
+Blocks through 06 (Chat) done toward the MVP defined in `PRODUCT.md`; 06B (campaign state) is next. Block status lives in [`docs/10-roadmap.md`](docs/10-roadmap.md).
 
 ## Local commands
 
