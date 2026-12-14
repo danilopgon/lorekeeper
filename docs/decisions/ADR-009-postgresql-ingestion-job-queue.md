@@ -59,6 +59,7 @@ Use **Option E**: a job table in PostgreSQL, processed by a hosted `BackgroundSe
 - No new runtime dependency or schema owned by a library.
 - One transaction covers version, job and later publication.
 - 05B reuses the same queue for embedding work.
+- 06B applies the same mechanism, in its own table, to state proposal runs owned by the State module (decided by the maintainer on 2026-12-14, #90), so Sources jobs never write another module's tables.
 
 ### Negative / accepted trade-offs
 

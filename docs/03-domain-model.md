@@ -213,7 +213,7 @@ Resolution only reads the citation's own campaign.
 
 ## Campaign state (block 06B)
 
-Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded there. The State module owns these tables; it reads Sources only through Sources queries, as Chat does.
+Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded there. The State module owns these tables and its proposal runs; it reads Sources only through Sources queries, as Chat does, and Sources knows nothing of State. Whatever depends on a source's current state (review flags, stale proposals) is derived when State reads it, never written by Sources.
 
 ### StateEntity
 
@@ -241,11 +241,12 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `knowledgeStatus` | `occurred` or `canon`: the source's status when the fact was accepted. |
 | `citation` | A snapshot of the cited chunk, as `ChatCitation` keeps one: `sourceId`, `sourceVersionId`, `chunkId`, `sourceTitle`, `headingPath`, `startLine`, `endLine`, `text`. No foreign key to the version or chunk, because superseded versions are deleted. |
 | `edited` | `true` once the GM changed its key or value, before or after acceptance; the citation stays (US-08). |
-| `review` | `null`, `source_updated` or `source_removed` (US-08.7). |
+| `keptVersionId` | The source version the GM confirmed with Mantener, or `null`. |
 | `acceptedAt`, `updatedAt` | Server UTC times. |
 
 - **Current value.** Among the facts of one entity with the same key, the current one has the highest session number; within one session canon beats occurred, then the later `acceptedAt` wins. The others are history: kept, shown as superseded and never deleted by supersession (US-08.6).
-- **Review.** Publishing another version of a cited source sets `review` to `source_updated` on every fact citing it, and removing the source sets `source_removed`, in the same transaction as the publication or the removal. Nothing else about the fact changes. Mantener clears `review`. Re-citar (only for `source_updated`) asks the chat model which fragment of the current version states the fact (`05`, State proposals); when one does, the citation moves to it and `review` clears; otherwise the fact stays flagged and the response says so. Borrar deletes the fact.
+- **Review** is derived, with the comparison citation resolution uses (`03`, ChatCitation): a fact needs review as `source_removed` when its cited source is removed, and as `source_updated` when the source's published version is neither `citation.sourceVersionId` nor `keptVersionId` (US-08.7). Nothing about the fact changes by itself. Mantener stores the current published version as `keptVersionId`, which clears the flag until the source changes again. Re-citar (only for `source_updated`) asks the chat model which fragment of the current version states the fact (`05`, State proposals); when one does, the citation moves to it and the flag clears; otherwise the fact stays flagged and the response says so. Borrar deletes the fact.
+- **Session snapshot.** A fact keeps the session number it was accepted with. If the GM later corrects the source's session number, the fact keeps the old one and supersession follows it; the GM corrects such a fact by deleting it and proposing again. This is a known limitation, not a review state.
 
 ### StateProposal
 
@@ -257,19 +258,26 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `matchedEntityId` | The entity whose match form equals the proposal's entity name or the model's `coincide`, or `null` (`05`). |
 | `citation` | A chunk snapshot, as in `StateFact`. |
 | `sessionNumber`, `knowledgeStatus` | The source's values when proposed. |
-| `state` | `pending`, `accepted`, `rejected` or `discarded`. |
+| `state` | `pending`, `accepted` or `rejected`. |
 | `createdAt`, `decidedAt` | Server UTC times. |
 
 - **Accepting** creates the fact, and the entity when the GM chooses a new one; the GM may edit key, value, entity choice and kind first. When the proposal is merged into an existing entity under a different name, that name becomes an alias of it (US-08.4). The fact takes the proposal's citation, session and status.
 - **Rejecting** keeps the proposal as `rejected`, so it is never proposed again.
-- **Not proposed again:** a proposal whose entity (by match form), key and value equal an accepted fact of that entity or a rejected proposal in the campaign is dropped when the job runs (US-08).
-- **Discarded:** publishing another version of the source, removing it, or changing its status away from occurred or canon or clearing its session number discards its pending proposals.
-- **Proposal job.** A job of kind `propose` on the ingestion job table (ADR-009, as `embed` is), one per version. It is queued in the publication transaction of a version whose source is occurred or canon and has a session number, and by the on-demand action of US-08 on the published version. Running the action again requeues the same job; a `pending` proposal from an earlier run of that version is not duplicated. A source without a session number, or with another status, is never queued.
+- **Not proposed again:** a proposal whose entity (by match form), key and value equal an accepted fact of that entity or a rejected proposal in the campaign is dropped when a run makes it (US-08).
+- **Stale** (derived): a pending proposal is stale when its version is no longer the source's published version, the source is removed, or the source is no longer occurred or canon with a session number. Stale proposals are not listed and cannot be accepted; a run of a newer version deletes the source's stale ones (US-08: pending proposals of the previous version are discarded).
+
+### StateProposalRun
+
+One run per source version, owned by State and processed with the ADR-009 mechanism in its own table (decided by the maintainer on 2026-12-14): state `queued` → `processing` → `succeeded` or `failed`, attempts, next attempt time, lease and a public error code (`06`).
+
+- **Automatic runs.** When a version is published, Sources raises its in-process source-changed notification (ADR-010) as today. State then asks Sources for the source and, if it is occurred or canon, has a session number and its published text is at most 50 KB (51,200 bytes as UTF-8), creates a run for that version. At startup State reconciles: it asks Sources for the published versions that qualify and creates the missing runs, so a notification lost in a restart is caught up. Larger sources only propose on demand (maintainer, 2026-12-14), because one 1 MiB source can spend more than the daily free allowance that Chat shares (`05`).
+- **On-demand runs** (US-08): the GM's action creates the run for the published version, or requeues it when it already exists, at any size. A `pending` proposal from an earlier run of that version is not duplicated.
+- A source without a session number, or with another status, never gets a run.
 
 ### Invariants
 
 - Entities, facts and proposals carry one `campaignId` and refer only to rows of that campaign; composite foreign keys enforce it, as in Sources.
-- Only the GM's requests create or change entities and facts. A job only creates proposals.
+- Only the GM's requests create or change entities and facts. A run only creates proposals.
 
 ## Accepted campaign boundary
 

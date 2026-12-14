@@ -482,7 +482,7 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 }
 ```
 
-`current` is `false` for a fact superseded by a later one with the same key (`03`).
+`current` is `false` for a fact superseded by a later one with the same key. `review` is `null`, `source_updated` or `source_removed`, derived when read (`03`).
 
 `StateEntityDto`: `id`, `kind`, `name`, `aliases`, `facts` (`StateFactDto[]`, current facts first by key, then superseded ones by session descending), `createdAt`, `updatedAt`.
 
@@ -512,20 +512,34 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 - `DELETE /state/entities/{entityId}`: `204`, with its facts.
 - `PATCH /state/facts/{factId}` with any of `key`, `value`: `200` with `StateFactDto`, now `edited`. Errors (`400`): `state_fact_key_invalid`, `state_fact_value_invalid`.
 - `DELETE /state/facts/{factId}`: `204`.
-- `POST /state/facts/{factId}/keep`: clears `review`; `200` with `StateFactDto`.
+- `POST /state/facts/{factId}/keep`: stores the published version as kept, which clears `review` (`03`); `200` with `StateFactDto`. Error: `409 state_fact_not_flagged`.
 - `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`), `ai_*` as in Chat (`503`).
 
 ### Proposals
 
 - `GET /state/proposals`: `200` with `{ "proposals": [StateProposalDto] }`, the pending ones, ordered by session, then source, then fragment.
-- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's. Errors: `409 state_proposal_decided` (not pending), `400` field codes as above, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
-- `POST /state/proposals/{proposalId}/reject`: `204`. Error: `409 state_proposal_decided`.
+- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
+- `POST /state/proposals/{proposalId}/reject`: `204`. Errors: `409 state_proposal_decided`, `409 state_proposal_stale`.
 
-### Proposing from a source
+### Proposal runs by source
 
-`POST /api/campaigns/{campaignId}/sources/{sourceId}/proposals`: queues the `propose` job of the published version (US-08); `202` with `SourceDto`. Errors: `404 source_not_found`; `409 source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 source_proposing` while its job is queued or processing.
+- `GET /state/sources`: `200` with `{ "sources": [StateSourceDto] }`, one per non-removed source of the campaign. The Sources page joins it to its list by `sourceId`.
+- `POST /state/sources/{sourceId}/runs`: the on-demand action (US-08); creates or requeues the run of the published version, at any size. `202` with `StateSourceDto`. Errors: `400 source_id_invalid`; `404 source_not_found` (also a removed source); `409 state_source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 state_run_in_progress` while its run is queued or processing.
 
-`SourceDto` gains `proposals`: `null` when the source cannot propose, otherwise `{ "state": "queued" | "processing" | "succeeded" | "failed" | "idle", "errorCode": …, "pending": 3 }`, where `idle` means no job has run for the published version and `pending` counts its pending proposals. `errorCode` uses the embedding job's codes with the `source_proposals_` prefix: `source_proposals_unavailable`, `source_proposals_failed`. Changes reach the browser through the existing `source-changed` events (ADR-010); the State page reloads its lists when one arrives.
+`StateSourceDto`:
+
+```json
+{ "sourceId": "opaque-id", "proposable": "yes", "automatic": true, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+```
+
+- `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `not_published` or `no` (another status).
+- `automatic`: whether the published version qualifies for an automatic run (at most 50 KB, `03`); when `false`, Sources shows the action with the approximate cost (`05`).
+- `run`: the published version's run, or `null` when none exists. `errorCode` is set only when `failed`: `state_proposals_unavailable` (the provider stayed unavailable after the retries, including an exhausted allowance) or `state_proposals_failed` (rejected request, invalid reply or unexpected failure; not retried automatically).
+- `pending`: the source's pending, non-stale proposals.
+
+### `GET /state/events`
+
+A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources.
 
 ## External integrations
 
