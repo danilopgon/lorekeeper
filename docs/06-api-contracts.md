@@ -457,6 +457,76 @@ Retries the last turn when it failed. Same response and events as asking. Errors
 - `citation` is the kept snapshot, unchanged whatever happened to the source.
 - Errors: `400 chat_citation_id_invalid`; `404 chat_citation_not_found`, also for a citation of another campaign or of a failed turn, which shows no citations.
 
+## State (block 06B)
+
+Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/state` and check the campaign first (`400 campaign_id_invalid`, `404 campaign_not_found`); then a malformed id is `400 state_entity_id_invalid`, `state_fact_id_invalid` or `state_proposal_id_invalid`, and one of another campaign is `404 state_entity_not_found`, `state_fact_not_found` or `state_proposal_not_found`. Rules live in `03`.
+
+### DTOs
+
+`StateCitationDto`: `sourceId`, `sourceTitle`, `sessionNumber`, `knowledgeStatus`, `headingPath`, `startLine`, `endLine`, `text`, and `sourceState`: `available`, `updated` or `removed`, resolved like a Chat citation (`03`).
+
+`StateFactDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "key": "ubicación",
+  "value": "Puerto Gris",
+  "sessionNumber": 5,
+  "knowledgeStatus": "occurred",
+  "current": true,
+  "edited": false,
+  "review": null,
+  "citation": { "…": "StateCitationDto" },
+  "acceptedAt": "…"
+}
+```
+
+`current` is `false` for a fact superseded by a later one with the same key (`03`).
+
+`StateEntityDto`: `id`, `kind`, `name`, `aliases`, `facts` (`StateFactDto[]`, current facts first by key, then superseded ones by session descending), `createdAt`, `updatedAt`.
+
+`StateProposalDto`:
+
+```json
+{
+  "id": "opaque-id",
+  "entityName": "La posadera",
+  "kind": "npc",
+  "key": "ubicación",
+  "value": "Puerto Gris",
+  "matchedEntity": { "id": "opaque-id", "name": "Mirela Vos" },
+  "previousValue": "Posada del Cuervo",
+  "citation": { "…": "StateCitationDto" },
+  "createdAt": "…"
+}
+```
+
+`matchedEntity` is `null` when no entity matches; `previousValue` is the matched entity's current value for that key, or `null`.
+
+### Entities and facts
+
+- `GET /state/entities`: `200` with `{ "entities": [StateEntityDto] }`, ordered by kind, then name.
+- `GET /state/entities/{entityId}`: `200` with `StateEntityDto`.
+- `PATCH /state/entities/{entityId}` with any of `name`, `aliases`, `kind`: `200` with `StateEntityDto`. Errors (`400`): `state_entity_name_invalid`, `state_entity_alias_invalid`, `state_entity_kind_invalid`; `409 state_entity_name_conflict` when a name or alias would equal another entity's in match form.
+- `DELETE /state/entities/{entityId}`: `204`, with its facts.
+- `PATCH /state/facts/{factId}` with any of `key`, `value`: `200` with `StateFactDto`, now `edited`. Errors (`400`): `state_fact_key_invalid`, `state_fact_value_invalid`.
+- `DELETE /state/facts/{factId}`: `204`.
+- `POST /state/facts/{factId}/keep`: clears `review`; `200` with `StateFactDto`.
+- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`), `ai_*` as in Chat (`503`).
+
+### Proposals
+
+- `GET /state/proposals`: `200` with `{ "proposals": [StateProposalDto] }`, the pending ones, ordered by session, then source, then fragment.
+- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's. Errors: `409 state_proposal_decided` (not pending), `400` field codes as above, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
+- `POST /state/proposals/{proposalId}/reject`: `204`. Error: `409 state_proposal_decided`.
+
+### Proposing from a source
+
+`POST /api/campaigns/{campaignId}/sources/{sourceId}/proposals`: queues the `propose` job of the published version (US-08); `202` with `SourceDto`. Errors: `404 source_not_found`; `409 source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 source_proposing` while its job is queued or processing.
+
+`SourceDto` gains `proposals`: `null` when the source cannot propose, otherwise `{ "state": "queued" | "processing" | "succeeded" | "failed" | "idle", "errorCode": …, "pending": 3 }`, where `idle` means no job has run for the published version and `pending` counts its pending proposals. `errorCode` uses the embedding job's codes with the `source_proposals_` prefix: `source_proposals_unavailable`, `source_proposals_failed`. Changes reach the browser through the existing `source-changed` events (ADR-010); the State page reloads its lists when one arrives.
+
 ## External integrations
 
 Document provider contract, timeout, retry, mapping and fallback. Provider responses are not domain models. Block 04A calls no external provider. The AI provider policy for block 03 is in `05`.

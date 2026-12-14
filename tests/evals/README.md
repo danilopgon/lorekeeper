@@ -7,6 +7,7 @@ fixtures/
 ├── corpus/<campaign>/   # notes imported as sources of one campaign each
 ├── cases.yaml           # questions with the sources and facts they need
 ├── answer-cases.yaml    # block 06 answer-format cases: expected and forbidden terms
+├── proposal-cases.yaml  # block 06B state-proposal cases: expected facts, citations, matches, forbidden values
 └── embeddings/bge-m3.json  # frozen bge-m3 vectors of every chunk and question
 baselines/
 ├── lexical.json         # recorded lexical retrieval scores
@@ -35,3 +36,5 @@ runs/
   - **Run:** on demand, never in CI. `LOREKEEPER_OLLAMA_ENDPOINT=http://localhost:11434/v1 LOREKEEPER_EVAL_CHAT_MODELS=qwen3:8b,gemma4:e4b dotnet test services/api/tests/Integration --filter AnswerFormatEvalTests`. `LOREKEEPER_EVAL_RUNS` (1–10, default 1; any other value skips the eval) repeats every case; the run records passes per run and per case. Without the models variable, or without the provider's endpoint or secrets, it is skipped.
   - **Contract:** with the same variables, `--filter LiveChatContractTests` checks that each model streams and completes and that a reply cut at the output limit, streamed or not, is reported as truncated. The eval completes whole replies while Chat streams them, so run it before choosing a model.
   - **Workers AI:** `LOREKEEPER_EVAL_PROVIDER=workers-ai LOREKEEPER_EVAL_CHAT_MODELS=@cf/meta/llama-3.1-8b-instruct-fast dotnet test services/api/tests/Integration --filter AnswerFormatEvalTests` reads the account and token from the user secrets (`docs/09-delivery.md`) and writes `runs/06-answer-format-workers-ai.json`. Fixtures are synthetic, as the token allows (`07`).
+
+- `ProposalFormatEvalTests` (06B) gives each candidate one synthetic source from `proposal-cases.yaml`, chunked as Markdown and numbered, with the campaign's known entities and keys, and scores the JSON proposals: expected entity, key, value and cited fragment, the server's entity match, forbidden values (injections and unplayed plans), invalid fragments and a proposal cap (`docs/05-ai-system.md`, State proposals). It runs on demand with the same variables, `--filter ProposalFormatEvalTests`, and writes `runs/06b-proposal-format.json` or `runs/06b-proposal-format-workers-ai.json`.
