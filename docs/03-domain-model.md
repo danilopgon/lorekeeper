@@ -175,6 +175,7 @@ Deleting a thread deletes its turns and citations. Nothing else refers to them.
 | `state` | `streaming`, `completed` or `failed`. |
 | `answer` | The answer text with markers renumbered to citation numbers (`05`, Grounded answers). While streaming, it holds the text so far. In a failed turn it is kept for diagnosis but never shown as an answer. |
 | `grounding` | Set when completed: `cited` (at least one valid citation and no limitation) or `limitation` (its first sentence is exactly the limitation phrase, or no valid citation is left, `05`). |
+| `contradiction` | Set when completed: the citation numbers of the sentences that mark a contradiction (`05`, Grounded answers), in order of first appearance. Empty while streaming, when failed, for a limitation and when the answer marks none. Chat offers Resolver on a completed turn whose list is not empty (US-05.1). |
 | `errorCode` | Set only when failed: one of the `ai_*` codes (`05`) or `chat_turn_interrupted`. |
 | `model` | The chat model that answered. |
 | `createdAt`, `completedAt` | Server UTC times. `completedAt` is set when the turn completes or fails. |
