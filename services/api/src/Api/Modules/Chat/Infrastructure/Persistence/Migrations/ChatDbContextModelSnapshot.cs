@@ -160,6 +160,13 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
+                    b.PrimitiveCollection<int[]>("Contradiction")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("contradiction")
+                        .HasDefaultValueSql("'{}'::integer[]");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -208,6 +215,8 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
 
                     b.ToTable("chat_turns", null, t =>
                         {
+                            t.HasCheckConstraint("ck_chat_turns_contradiction", "cardinality(contradiction) = 0 OR (state = 'completed' AND grounding = 'cited')");
+
                             t.HasCheckConstraint("ck_chat_turns_grounding", "grounding IS NULL OR grounding IN ('cited', 'limitation')");
 
                             t.HasCheckConstraint("ck_chat_turns_lifecycle", "(state = 'streaming' AND completed_at IS NULL AND grounding IS NULL AND error_code IS NULL) OR (state = 'completed' AND completed_at IS NOT NULL AND grounding IS NOT NULL AND error_code IS NULL) OR (state = 'failed' AND completed_at IS NOT NULL AND grounding IS NULL AND error_code IS NOT NULL)");

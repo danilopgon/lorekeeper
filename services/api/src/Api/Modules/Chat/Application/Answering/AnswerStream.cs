@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Api.Modules.Chat.Domain;
+using Api.Modules.Sources.Application;
 
 namespace Api.Modules.Chat.Application.Answering;
 
@@ -19,6 +20,7 @@ public sealed record AnswerTextEvent(string Text) : AnswerEvent;
 public sealed record AnswerOutcome(
     string Answer,
     ChatGrounding Grounding,
+    IReadOnlyList<int> Contradiction,
     IReadOnlyList<AnswerCitation> Citations,
     int DroppedMarkers,
     int RemovedSentences);
@@ -26,7 +28,8 @@ public sealed record AnswerOutcome(
 /// <summary>
 /// Turns the model's streamed reply into what the operator may see (`05`, Grounded answers): it holds back each
 /// sentence until it ends, drops markers outside the evidence, renumbers the rest by first appearance and removes
-/// every sentence without a valid marker, except the limitation phrase as the first sentence.
+/// every sentence without a valid marker, except the limitation phrase as the first sentence. A cited sentence that
+/// opens with <see cref="ContradictionPhrase"/> marks a contradiction with its citations.
 /// </summary>
 public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
 {
@@ -34,6 +37,10 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
 
     public const string LimitationPhrase = "Las notas no lo dicen.";
     public const int MaxClosestFragments = 3;
+    public const string ContradictionPhrase = "las notas se contradicen";
+
+    /// <summary>List and emphasis signs, and a list number, that may open a marking sentence (`05`, Contradiction marking).</summary>
+    private static readonly Regex LeadingSigns = new(@"^(?:\s|[-*+•_#>]|[0-9]+\.)*", RegexOptions.CultureInvariant);
 
     /// <summary>A marker with the whitespace before it; only ASCII digits make one (`05`).</summary>
     private static readonly Regex Marker = new(@"(?<space>\s*)\[F(?<number>[0-9]+)\]", RegexOptions.CultureInvariant);
@@ -44,6 +51,7 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
     private readonly StringBuilder _answer = new();
     private readonly Dictionary<int, int> _numbers = [];
     private readonly List<AnswerCitation> _cited = [];
+    private readonly List<int> _contradiction = [];
     private bool _sawFirstSentence;
     private bool _limitation;
     private bool _completed;
@@ -99,6 +107,7 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
         var outcome = new AnswerOutcome(
             Answer,
             _limitation ? ChatGrounding.Limitation : ChatGrounding.Cited,
+            _limitation ? [] : [.. _contradiction],
             citations,
             _droppedMarkers,
             _removedSentences);
@@ -134,6 +143,7 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
 
         // One pass: a marker in the evidence is renumbered, any other is dropped with the space before it.
         var newCitations = new List<AnswerCitation>();
+        var sentenceNumbers = new List<int>();
         var validMarkers = 0;
         var text = Marker.Replace(sentence, match =>
         {
@@ -148,6 +158,7 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
                 }
 
                 validMarkers++;
+                sentenceNumbers.Add(citationNumber);
                 return string.Create(CultureInfo.InvariantCulture, $"{match.Groups["space"].Value}[{citationNumber}]");
             }
 
@@ -173,8 +184,55 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
             return;
         }
 
+        var conflicting = Conflicting(sentenceNumbers.Distinct());
+        if (conflicting.Count > 0 && MarksContradiction(WithoutMarkers(sentence)))
+        {
+            _contradiction.AddRange(conflicting.Where(number => !_contradiction.Contains(number)));
+        }
+
         events.AddRange(newCitations.Select(citation => new AnswerCitationEvent(citation)));
         events.Add(Emit(text));
+    }
+
+    /// <summary>
+    /// The citation numbers that can be in conflict, or none when they cannot make a contradiction (`03`): preparation
+    /// never counts, and canon against other statuses supersedes them, so canon needs another canon fragment.
+    /// </summary>
+    private List<int> Conflicting(IEnumerable<int> citationNumbers)
+    {
+        var candidates = citationNumbers
+            .Select(number => (Number: number, Status: _cited[number - 1].Fragment.Chunk.KnowledgeStatus))
+            .Where(citation => citation.Status != KnowledgeStatusDto.Preparation)
+            .ToList();
+        var canon = candidates.Where(citation => citation.Status == KnowledgeStatusDto.Canon).ToList();
+        var conflicting = canon.Count > 0 ? canon : candidates;
+        return conflicting.Count >= 2 ? [.. conflicting.Select(citation => citation.Number)] : [];
+    }
+
+    /// <summary>
+    /// True when the sentence opens with the contradiction phrase, after leading list and emphasis signs, compared
+    /// case- and accent-insensitively and followed by the end or a character that is not a letter (`05`).
+    /// </summary>
+    internal static bool MarksContradiction(string sentence)
+    {
+        var text = WithoutAccents(sentence[LeadingSigns.Match(sentence).Length..]);
+        return text.StartsWith(ContradictionPhrase, StringComparison.OrdinalIgnoreCase)
+            && (text.Length == ContradictionPhrase.Length || !char.IsLetter(text[ContradictionPhrase.Length]));
+    }
+
+    private static string WithoutAccents(string text)
+    {
+        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static string WithoutMarkers(string text) => Marker.Replace(text, "");

@@ -242,6 +242,76 @@ public sealed class AnswerStreamTests
     public void Where_its_marker_sits_does_not_change_the_limitation(string reply) =>
         Run(reply).Outcome.Grounding.Should().Be(ChatGrounding.Limitation);
 
+    [Fact]
+    public void A_cited_sentence_that_says_the_notes_contradict_each_other_marks_a_contradiction()
+    {
+        var outcome = Run("Las notas se contradicen sobre quién robó la corona [F3][F1]. Una nota culpa a Mirela [F3]. Otra a Tomás [F1].").Outcome;
+
+        outcome.Answer.Should().StartWith("Las notas se contradicen sobre quién robó la corona [1][2].");
+        outcome.Grounding.Should().Be(ChatGrounding.Cited);
+        outcome.Contradiction.Should().Equal(1, 2);
+    }
+
+    [Theory]
+    [InlineData("Mirela capitanea la Gaviota [F4]. LAS NOTAS SE CONTRADICEN: [F1] y [F2] no coinciden.")]
+    [InlineData("Mirela capitanea la Gaviota [F4].\n- **Las notas se contradicen** [F1][F2].")]
+    [InlineData("Mirela capitanea la Gaviota [F4].\n1. Las notas se contradicen [F1][F2].")]
+    [InlineData("Mirela capitanea la Gaviota [F4]. Las notas se contradicen [F1][F2]")]
+    [InlineData("Mirela capitanea la Gaviota [F4]. Las notas se contradícen sobre el río [F1][F2].")]
+    public void The_phrase_marks_in_any_sentence_ignoring_case_accents_and_leading_signs(string reply) =>
+        Run(reply).Outcome.Contradiction.Should().Equal(2, 3);
+
+    [Theory]
+    [InlineData("Las notas se contradicen sobre el río [F1].")]
+    [InlineData("Las notas se contradicen sobre el río [F1][F1].")]
+    [InlineData("Las notas se contradicen sobre el río [F1][F99].")]
+    [InlineData("Las notas se contradicentes del río [F1][F2].")]
+    [InlineData("Según el río, las notas se contradicen [F1][F2].")]
+    public void A_sentence_without_the_phrase_or_two_distinct_valid_citations_does_not_mark(string reply)
+    {
+        var outcome = Run(reply).Outcome;
+
+        outcome.Grounding.Should().Be(ChatGrounding.Cited);
+        outcome.Contradiction.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Several_marking_sentences_share_one_list_of_distinct_numbers()
+    {
+        var outcome = Run("Las notas se contradicen sobre el río [F2][F1]. Tomás murió [F5]. Las notas se contradicen sobre la corona [F1][F5][F3].").Outcome;
+
+        outcome.Contradiction.Should().Equal(1, 2, 3, 4);
+    }
+
+    [Theory]
+    [InlineData("[F1][F3]", new int[0])]
+    [InlineData("[F1][F2][F3]", new[] { 1, 2 })]
+    [InlineData("[F1][F4]", new int[0])]
+    [InlineData("[F4][F5]", new[] { 1, 2 })]
+    [InlineData("[F4][F5][F1]", new[] { 1, 2 })]
+    [InlineData("[F1][F6]", new[] { 1, 2 })]
+    public void Preparation_never_counts_and_canon_against_other_statuses_is_superseding_not_a_contradiction(string markers, int[] contradiction)
+    {
+        IReadOnlyList<PackedFragment> evidence =
+        [
+            Fragment(1), Fragment(2), Fragment(3, KnowledgeStatusDto.Preparation),
+            Fragment(4, KnowledgeStatusDto.Canon), Fragment(5, KnowledgeStatusDto.Canon), Fragment(6, KnowledgeStatusDto.Unknown)
+        ];
+        var stream = new AnswerStream(evidence);
+        stream.Push($"Las notas se contradicen sobre el río {markers}.");
+
+        stream.Complete().Outcome.Contradiction.Should().Equal(contradiction);
+    }
+
+    [Fact]
+    public void A_limitation_never_marks_a_contradiction()
+    {
+        var outcome = Run("Las notas no lo dicen. Las notas se contradicen sobre el río [F1][F2].").Outcome;
+
+        outcome.Grounding.Should().Be(ChatGrounding.Limitation);
+        outcome.Contradiction.Should().BeEmpty();
+    }
+
     private static (IReadOnlyList<AnswerEvent> Events, AnswerOutcome Outcome) Run(params string[] deltas)
     {
         var stream = new AnswerStream(Evidence);
@@ -261,10 +331,10 @@ public sealed class AnswerStreamTests
         _ => answerEvent.ToString()!
     };
 
-    private static PackedFragment Fragment(int number)
+    private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred)
     {
         var chunk = new RetrievedChunk(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", KnowledgeStatusDto.Occurred, null,
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", status, null,
             ["Sección"], 1, 2, $"Texto {number}.");
         return new PackedFragment(number, chunk, 2, chunk.Text, false);
     }

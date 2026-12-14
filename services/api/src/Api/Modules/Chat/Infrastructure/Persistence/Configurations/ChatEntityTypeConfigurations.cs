@@ -36,6 +36,11 @@ internal sealed class ChatTurnConfiguration : IEntityTypeConfiguration<ChatTurn>
             table.HasCheckConstraint("ck_chat_turns_question_length", "char_length(question) BETWEEN 1 AND 1000");
             table.HasCheckConstraint("ck_chat_turns_ordinal", "ordinal >= 1");
 
+            // Only a completed, cited answer marks a contradiction (`03`, ChatTurn).
+            table.HasCheckConstraint(
+                "ck_chat_turns_contradiction",
+                "cardinality(contradiction) = 0 OR (state = 'completed' AND grounding = 'cited')");
+
             // What each state carries (`03`, ChatTurn): grounding only once completed, an error code only once failed.
             table.HasCheckConstraint(
                 "ck_chat_turns_lifecycle",
@@ -62,6 +67,7 @@ internal sealed class ChatTurnConfiguration : IEntityTypeConfiguration<ChatTurn>
         builder.Property(turn => turn.State).HasColumnName("state").HasColumnType("varchar(16)").HasConversion(new SnakeCaseEnumConverter<ChatTurnState>());
         builder.Property(turn => turn.Answer).HasColumnName("answer");
         builder.Property(turn => turn.Grounding).HasColumnName("grounding").HasColumnType("varchar(16)").HasConversion(new SnakeCaseEnumConverter<ChatGrounding>());
+        builder.Property(turn => turn.Contradiction).HasColumnName("contradiction").HasDefaultValueSql("'{}'::integer[]");
         builder.Property(turn => turn.ErrorCode).HasColumnName("error_code").HasColumnType("varchar(64)");
         builder.Property(turn => turn.Model).HasColumnName("model").HasColumnType("varchar(200)");
         builder.Property(turn => turn.CreatedAt).HasColumnName("created_at");

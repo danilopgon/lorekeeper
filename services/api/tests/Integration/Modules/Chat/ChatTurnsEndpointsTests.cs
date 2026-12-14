@@ -61,6 +61,25 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_answer_that_marks_a_contradiction_stores_its_citation_numbers_on_the_turn()
+    {
+        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
+        await _api.PublishAsync(campaignId, "Sesión 2", "Tomás muere en el río.");
+        await _api.PublishAsync(campaignId, "Sesión 3", "Tomás sobrevive al río.");
+        var threadId = await _api.CreateThreadAsync(campaignId);
+        _api.Chat.Script = ScriptedChatModel.Reply("Las notas se contradicen sobre Tomás [F2][F1]. Tomás muere [F1].");
+
+        var events = await _api.AskToEndAsync(campaignId, threadId, "¿Está vivo Tomás?");
+
+        events[0].Data["turn"]!["contradiction"]!.AsArray().Should().BeEmpty();
+        var completed = events[^1].Data["turn"]!.AsObject();
+        completed["contradiction"]!.AsArray().Select(number => number!.GetValue<int>()).Should().Equal(1, 2);
+
+        var thread = await _api.GetThreadAsync(campaignId, threadId);
+        thread["turns"]![0]!["contradiction"]!.ToJsonString().Should().Be("[1,2]");
+    }
+
+    [Fact]
     public async Task An_answer_with_no_valid_citation_becomes_the_limitation_with_the_closest_fragments_before_it_completes()
     {
         var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");

@@ -101,6 +101,10 @@ export const zChatTurnCompletedEventDto = z.object({
         ]),
         answer: z.string().nullable(),
         grounding: zChatGroundingDto.nullable(),
+        contradiction: z.array(z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ])),
         citations: z.array(z.object({
             id: z.string(),
             number: z.union([
@@ -161,6 +165,10 @@ export const zChatTurnStartedEventDto = z.object({
         ]),
         answer: z.string().nullable(),
         grounding: zChatGroundingDto.nullable(),
+        contradiction: z.array(z.union([
+            z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+            z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+        ])),
         citations: z.array(z.object({
             id: z.string(),
             number: z.union([
@@ -252,6 +260,10 @@ export const zChatTurnDto = z.object({
     state: zChatTurnStateDto,
     answer: z.string().nullable(),
     grounding: zChatGroundingDto.nullable(),
+    contradiction: z.array(z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ])),
     citations: z.array(zChatCitationDto),
     errorCode: z.string().nullable(),
     createdAt: z.iso.datetime({ offset: true }),

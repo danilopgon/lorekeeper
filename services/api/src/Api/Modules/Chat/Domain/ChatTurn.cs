@@ -48,6 +48,9 @@ public sealed class ChatTurn
     public ChatTurnState State { get; private set; }
     public string? Answer { get; private set; }
     public ChatGrounding? Grounding { get; private set; }
+
+    /// <summary>The citation numbers of the sentences that mark a contradiction (`03`, `05`); empty unless completed with one.</summary>
+    public int[] Contradiction { get; private set; } = [];
     public string? ErrorCode { get; private set; }
     public string? Model { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -72,6 +75,7 @@ public sealed class ChatTurn
         State = ChatTurnState.Streaming;
         Answer = null;
         Grounding = null;
+        Contradiction = [];
         ErrorCode = null;
         Model = null;
         CompletedAt = null;
@@ -84,11 +88,17 @@ public sealed class ChatTurn
         Answer = answer;
     }
 
-    public void Complete(string answer, ChatGrounding grounding, string model, DateTimeOffset now)
+    public void Complete(string answer, ChatGrounding grounding, IReadOnlyList<int> contradiction, string model, DateTimeOffset now)
     {
         EnsureStreaming();
+        if (grounding == ChatGrounding.Limitation && contradiction.Count > 0)
+        {
+            throw new ArgumentException("A limitation never marks a contradiction.", nameof(contradiction));
+        }
+
         Answer = answer;
         Grounding = grounding;
+        Contradiction = [.. contradiction];
         Model = model;
         CompletedAt = ChatTime.Stored(now);
         State = ChatTurnState.Completed;
