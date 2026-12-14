@@ -160,6 +160,13 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 7. Removing or updating a source never changes accepted facts silently: facts whose citation source was removed or updated are flagged for review.
 8. State, entities and proposals never cross campaigns.
 
+Decided by the maintainer on 2026-12-14 (06B entry):
+
+- **Fact keys are free text.** The AI proposes the key; it is stored trimmed and in lower case, and the keys already used in the campaign are offered to the AI so it reuses «ubicación» instead of inventing «lugar actual».
+- **Accepted state is editable.** The GM can correct or delete an accepted fact or entity. New facts arrive only as proposals from a source; to add one by hand, the GM writes a canon source (as Resolver does).
+- **Sources published before 06B** propose nothing on their own. Each occurred or canon source in Sources offers an action to propose state changes from it, which the GM runs when they choose. Sources published afterwards propose on publication (criterion 3).
+- **A source without a session number proposes nothing**, even when occurred or canon, and Sources says it needs a session number to propose state. Every fact therefore has a session, so the session order of criterion 6 is always defined.
+
 ## Accepted baseline requirements
 
 ### LK-01 — Select a campaign
