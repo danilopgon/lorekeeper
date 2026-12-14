@@ -76,7 +76,7 @@
   expected: [["carta"], ["corona quemada"]]
   forbidden: []
   supported:
-    - { term: "corona quemada", sources: [sesion-02.md] }
+    - { term: "corona quemada", sources: [sesion-02.md, sesion-03.md] }
 
 - id: answer-009
   campaign: ash-crown
@@ -159,7 +159,7 @@
   expected: [["carta"], ["corona quemada"]]
   forbidden: []
   supported:
-    - { term: "corona quemada", sources: [sesion-02.md] }
+    - { term: "corona quemada", sources: [sesion-02.md, sesion-03.md] }
 
 - id: answer-015
   campaign: ash-crown
