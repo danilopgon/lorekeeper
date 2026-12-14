@@ -100,6 +100,26 @@ describe('ChatThreadComponent', () => {
     expect(document.activeElement).toBe(element('ol[aria-label="Fragmentos citados"] li'));
   });
 
+  it('offers Resolver only on a completed answer that marks a contradiction', async () => {
+    (await expectThread()).flush(
+      thread([
+        turn({ id: 'a', ordinal: 1, citations: [citation({ id: 'c1', number: 1 })] }),
+        turn({
+          id: 'b',
+          ordinal: 2,
+          answer: 'Las notas se contradicen sobre Tomás [1][2].',
+          contradiction: [1, 2],
+          citations: [citation({ id: 'c2', number: 1 }), citation({ id: 'c3', number: 2 })],
+        }),
+      ]),
+    );
+    await settle();
+
+    const resolvers = root().querySelectorAll('[data-action="resolve"]');
+    expect(resolvers).toHaveLength(1);
+    expect(resolvers[0].closest('article')?.querySelector('h3')?.id).toBe('question-b');
+  });
+
   it('never shows the previous thread while the next one loads', async () => {
     (await expectThread()).flush(thread([turn({})]));
     await settle();
