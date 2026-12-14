@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import { SourceSearchResultDto } from '../../../../shared/api/generated/sources';
 import { sourceErrorMessage, toSourceApiError } from '../../api/source-api-error';
 import { SourceCommands } from '../../api/source-commands.service';
+import { fragmentLocator } from '../../models/fragment-locator';
 
 /** Delay between the last keystroke and the request, so typing a word sends one search. */
 export const searchDebounceMs = 300;
@@ -87,13 +88,7 @@ export class SourceSearchComponent {
   }
 
   protected locator(result: SourceSearchResultDto): string {
-    const lines =
-      result.startLine === result.endLine
-        ? `línea ${result.startLine}`
-        : `líneas ${result.startLine}–${result.endLine}`;
-    return result.headingPath.length > 0
-      ? `${result.headingPath.join(' › ')}, ${lines}`
-      : lines.charAt(0).toUpperCase() + lines.slice(1);
+    return fragmentLocator(result.headingPath, result.startLine, result.endLine);
   }
 
   protected inspectParams(result: SourceSearchResultDto): Record<string, string> {
