@@ -35,7 +35,7 @@ Block 03 added the `Ai__*` settings (`05`). Defaults for local development live 
 
 Workers AI uses the same settings, so production needs no other code path: `Ai__Endpoint=https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1`, `Ai__ApiKey=<token>` and `Ai__EmbeddingModel=@cf/baai/bge-m3`. Vectors carry the model name they were made with (`05`, Vector retrieval), so a database embedded with Ollama's `bge-m3` is not read by an API configured with `@cf/baai/bge-m3`.
 
-On the development desktop the Workers AI token is a user secret with id `lorekeeper` (keys `WorkersAi:ApiToken` and `WorkersAi:AccountId`), declared by the API and the integration tests, so Visual Studio's *Manage User Secrets* opens the same file. Only the provider-agreement eval reads it; it is for synthetic fixtures only (`07`) and never printed. Set it with `dotnet user-secrets set "WorkersAi:ApiToken" <token> --id lorekeeper` or by editing `%APPDATA%\Microsoft\UserSecrets\lorekeeper\secrets.json`.
+On the development desktop the Workers AI token is a user secret with id `lorekeeper` (keys `WorkersAi:ApiToken` and `WorkersAi:AccountId`), declared by the API and the integration tests, so Visual Studio's *Manage User Secrets* opens the same file. Only the provider-agreement eval and the answer-format eval with `LOREKEEPER_EVAL_PROVIDER=workers-ai` (`tests/evals/README.md`) read it; it is for synthetic fixtures only (`07`) and never printed. Set it with `dotnet user-secrets set "WorkersAi:ApiToken" <token> --id lorekeeper` or by editing `%APPDATA%\Microsoft\UserSecrets\lorekeeper\secrets.json`.
 
 Local AI development needs a native Ollama installation, started outside Aspire. Block 04A adds no new variable; its limits are code-level settings documented in `06`.
 
