@@ -387,7 +387,7 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
 ### Threads
 
 - `GET /chat/threads`: `200` with `{ "threads": [ChatThreadSummaryDto] }`, newest activity first.
-- `POST /chat/threads`: no body. `201` with `ChatThreadDto` and an empty `turns` list. The UI creates the thread when the operator sends the first question. If that question is then rejected before a turn starts, the thread stays empty; the list shows it as «Nueva conversación» and the UI reuses it for the next new conversation, unless it still holds an unsent draft in this browser tab (US-04.10); then the UI creates another thread.
+- `POST /chat/threads`: no body. `201` with `ChatThreadDto` and an empty `turns` list. The UI creates the thread when the operator sends the first question. If that question is then rejected before a turn starts, the thread stays empty; the list shows it as «Nueva conversación» and for the next new conversation the UI reuses an empty thread that holds no unsent draft in this browser tab (US-04.10), and creates one only when there is none.
 - `GET /chat/threads/{threadId}`: `200` with `ChatThreadDto`.
 - `PATCH /chat/threads/{threadId}` with `{ "title": "…" }`: `200` with `ChatThreadSummaryDto`. Error: `400 chat_thread_title_invalid` (blank, longer than 120 characters or containing U+0000).
 - `DELETE /chat/threads/{threadId}`: `204`. The thread, its turns and its citations are deleted.
