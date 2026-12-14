@@ -1,0 +1,103 @@
+<div class="mt-4">
+  @if (!open()) {
+    <button
+      type="button"
+      class="action-link py-2"
+      data-action="resolve"
+      [attr.aria-controls]="formId()"
+      aria-expanded="false"
+      (click)="start()"
+    >
+      Resolver
+    </button>
+  }
+
+  @if (open()) {
+    <section
+      [id]="formId()"
+      class="bg-surface-sunken p-5 sm:p-6"
+      [attr.aria-labelledby]="formId() + '-heading'"
+    >
+      <h4 [id]="formId() + '-heading'" class="text-lg font-semibold">Resolver la contradicción</h4>
+      <p class="mt-2 text-ink-secondary">
+        Escribe la versión canónica. Se guardará como una fuente canon de esta campaña y las nuevas
+        respuestas la seguirán.
+      </p>
+      <p class="mt-3">Fragmentos en conflicto:</p>
+      <ul class="m-0 mt-1 list-none p-0">
+        @for (citation of conflicts(); track citation.id) {
+          <li class="mt-1">
+            <button
+              type="button"
+              class="action-link py-1 text-left"
+              (click)="citationRequested.emit(+citation.number!)"
+            >
+              <span class="font-mono text-sm">[{{ citation.number }}]</span>
+              {{ citation.sourceTitle }}
+            </button>
+          </li>
+        }
+      </ul>
+
+      <form class="mt-4 flex flex-col gap-4" (ngSubmit)="save()" novalidate>
+        <div>
+          <label [for]="formId() + '-title'" class="mb-2 block text-lg">Título</label>
+          <input
+            [id]="formId() + '-title'"
+            name="title"
+            type="text"
+            maxlength="120"
+            class="field-input w-full"
+            [(ngModel)]="title"
+            [attr.aria-invalid]="fieldErrors().title ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().title ? formId() + '-title-error' : null"
+          />
+          @if (fieldErrors().title; as message) {
+            <p [id]="formId() + '-title-error'" class="mt-2 font-semibold text-pimenton-deep">
+              {{ message }}
+            </p>
+          }
+        </div>
+        <div>
+          <label [for]="formId() + '-text'" class="mb-2 block text-lg">Versión canónica</label>
+          <textarea
+            [id]="formId() + '-text'"
+            name="text"
+            rows="5"
+            class="field-input w-full font-serif"
+            [(ngModel)]="text"
+            [attr.aria-invalid]="fieldErrors().text ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().text ? formId() + '-text-error' : null"
+          ></textarea>
+          @if (fieldErrors().text; as message) {
+            <p [id]="formId() + '-text-error'" class="mt-2 font-semibold text-pimenton-deep">
+              {{ message }}
+            </p>
+          }
+        </div>
+        @if (error(); as message) {
+          <p role="alert" class="font-semibold text-pimenton-deep">{{ message }}</p>
+        }
+        <div class="flex flex-wrap items-center gap-4">
+          <button
+            type="submit"
+            class="action-primary"
+            [attr.aria-disabled]="saving() ? 'true' : null"
+          >
+            {{ saving() ? 'Guardando…' : 'Guardar' }}
+          </button>
+          <button type="button" class="action-link py-2" (click)="cancel()">Cancelar</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (saved()) {
+    <p [id]="formId() + '-saved'" class="mt-3" role="status" tabindex="-1">
+      {{ savedMessage() }}
+      <a class="action-link" [routerLink]="['/campaigns', campaignId(), 'sources']">
+        Ver en Fuentes
+      </a>
+    </p>
+  }
+</div>

@@ -176,6 +176,78 @@ test('opens a cited fragment in its source and comes back to the conversation', 
   await expect(page.getByRole('article', { name: '¿Está vivo Tomás?' })).toBeVisible();
 });
 
+test('resolves a contradiction with a canon source', async ({ page, request }, testInfo) => {
+  const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
+  const threadId = await createThread(request, campaignId);
+
+  // E2E has no AI provider, so the answer that marks the contradiction is served here; saving the
+  // resolution goes to the real API.
+  const at = new Date().toISOString();
+  const cited = (number: number, sourceTitle: string) => ({
+    id: `00000000-0000-4000-8000-00000000d17${number}`,
+    number,
+    role: 'cited',
+    sourceId: `00000000-0000-4000-8000-00000000d18${number}`,
+    sourceTitle,
+    knowledgeStatus: 'occurred',
+    sessionNumber: null,
+    headingPath: [],
+    startLine: 1,
+    endLine: 1,
+    text: 'Orsino murió en el muelle.',
+  });
+  await page.route(`**/api/campaigns/${campaignId}/chat/threads/${threadId}`, (route) =>
+    route.fulfill({
+      json: {
+        id: threadId,
+        campaignId,
+        title: '¿Quién mató a Orsino?',
+        createdAt: at,
+        lastActivityAt: at,
+        turns: [
+          {
+            id: '00000000-0000-4000-8000-00000000d170',
+            ordinal: 1,
+            question: '¿Quién mató a Orsino?',
+            state: 'completed',
+            answer: 'Las notas se contradicen sobre quién mató a Orsino [1][2].',
+            grounding: 'cited',
+            contradiction: [1, 2],
+            citations: [cited(1, 'Sesión 4'), cited(2, 'Notas de Orsino')],
+            errorCode: null,
+            createdAt: at,
+            completedAt: at,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto(`/campaigns/${campaignId}/chat/${threadId}`);
+  await page.getByRole('button', { name: 'Resolver', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Resolver la contradicción' })).toBeVisible();
+  await expect(page.getByLabel('Título')).toHaveValue('Resolución: ¿Quién mató a Orsino?');
+  await expect(page.getByLabel('Versión canónica')).toBeFocused();
+  await expectAccessibleState(page, testInfo, 'chat resolver open');
+
+  await page.getByLabel('Versión canónica').fill('Kael mató a Orsino de una estocada.');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+
+  await expect(page.getByRole('status').filter({ hasText: 'Resolución guardada' })).toContainText(
+    'fuente canon «Resolución: ¿Quién mató a Orsino?»',
+  );
+  await expect(page.getByRole('button', { name: 'Resolver', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver en Fuentes' }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/sources$`));
+  const sources = await request.get(`/api/campaigns/${campaignId}/sources`);
+  const saved = ((await sources.json()) as { title: string; knowledgeStatus: string }[]).find(
+    (source) => source.title === 'Resolución: ¿Quién mató a Orsino?',
+  );
+  expect(saved?.knowledgeStatus).toBe('canon');
+  await expect(page.getByText('Resolución: ¿Quién mató a Orsino?')).toBeVisible();
+});
+
 test('says when a conversation does not exist', async ({ page, request }, testInfo) => {
   const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
 

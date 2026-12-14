@@ -6,13 +6,14 @@ import { knowledgeStatusLabel, sessionLabel } from '../../../sources/models/sour
 import { splitAnswer } from '../../models/answer-text';
 import { turnErrorMessage } from '../../models/turn-error';
 import { CitationSourceComponent } from '../citation-source/citation-source.component';
+import { ResolverComponent } from '../resolver/resolver.component';
 
 /**
  * One question and its answer. The answer is shown as text only; each marker links to its cited
  * fragment, listed below with its source, knowledge status and session.
  */
 @Component({
-  imports: [CitationSourceComponent, NgTemplateOutlet],
+  imports: [CitationSourceComponent, NgTemplateOutlet, ResolverComponent],
   selector: 'app-chat-turn',
   templateUrl: './chat-turn.component.html',
 })
