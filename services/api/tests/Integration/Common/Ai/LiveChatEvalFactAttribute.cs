@@ -23,6 +23,10 @@ public sealed class LiveChatEvalFactAttribute : FactAttribute
         {
             Skip = $"Set {ModelsVariable} to the chat models to evaluate (comma-separated).";
         }
+        else if (Runs() is null)
+        {
+            Skip = $"{RunsVariable} must be a whole number from 1 to 10.";
+        }
         else if (Provider() == WorkersAi)
         {
             if (!WorkersAiFactAttribute.HasSecrets())
@@ -43,9 +47,14 @@ public sealed class LiveChatEvalFactAttribute : FactAttribute
     public static string Provider() =>
         Environment.GetEnvironmentVariable(ProviderVariable) is { Length: > 0 } provider ? provider.Trim().ToLowerInvariant() : Ollama;
 
-    /// <summary>How many times each case is answered per model; 1 unless <see cref="RunsVariable"/> says otherwise.</summary>
-    public static int Runs() =>
-        int.TryParse(Environment.GetEnvironmentVariable(RunsVariable), out var runs) && runs is >= 1 and <= 10 ? runs : 1;
+    /// <summary>
+    /// How many times each case is answered per model: 1 when <see cref="RunsVariable"/> is unset, null when it is not
+    /// a whole number from 1 to 10, so a requested repeat count is never quietly ignored.
+    /// </summary>
+    public static int? Runs() =>
+        Environment.GetEnvironmentVariable(RunsVariable) is not { Length: > 0 } value ? 1
+        : int.TryParse(value, out var runs) && runs is >= 1 and <= 10 ? runs
+        : null;
 
     /// <summary>The API's AI settings pointed at the chosen provider.</summary>
     public static AiOptions Options() => Provider() == WorkersAi ? WorkersAiFactAttribute.Options() : OllamaFactAttribute.Options();

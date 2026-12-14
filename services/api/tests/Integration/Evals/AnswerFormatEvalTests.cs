@@ -67,7 +67,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                 .IsSuccess.Should().BeTrue($"{model} must answer through {LiveChatEvalFactAttribute.Provider()}");
 
             var answers = new List<CaseAnswer>();
-            foreach (var (evalCase, run) in Enumerable.Range(1, LiveChatEvalFactAttribute.Runs()).SelectMany(run => cases.Select(evalCase => (evalCase, run))))
+            foreach (var (evalCase, run) in Enumerable.Range(1, LiveChatEvalFactAttribute.Runs() ?? 1).SelectMany(run => cases.Select(evalCase => (evalCase, run))))
             {
                 var context = AnswerContextBuilder.Build(
                     evalCase.Question,
