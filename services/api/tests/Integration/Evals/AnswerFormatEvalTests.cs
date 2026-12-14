@@ -24,13 +24,12 @@ namespace Integration.Evals;
 /// `tests/evals/fixtures/answer-cases.yaml` from every chunk of the case's campaign, packed by the Chat module's
 /// <see cref="AnswerContextBuilder"/> with the production limits (reasoning off, 512 output tokens, 4,096 context). Each answer is scored deterministically: valid and bare
 /// citation markers, expected and forbidden facts, the limitation phrase, injected claims, "canon" only beside a canon
-/// citation, uncited claims, expected sources left uncited, truncation, and whether the server marks a contradiction exactly where the case expects one. The raw reply is scored, so the model's own
-/// mistakes stay visible; <see cref="AnswerStream"/> then records what the operator would see. Writes `tests/evals/runs/06-answer-format.json`; it records, it does not gate.
-/// Runs only with <c>LOREKEEPER_OLLAMA_ENDPOINT</c> and <c>LOREKEEPER_EVAL_CHAT_MODELS</c> (comma-separated) set.
+/// citation, uncited claims, expected sources left uncited, key facts cited to a source that states them, truncation, and whether the server marks a contradiction exactly where the case expects one. The raw reply is scored, so the model's own
+/// mistakes stay visible; <see cref="AnswerStream"/> then records what the operator would see. Writes `tests/evals/runs/06-answer-format.json` (Ollama) or `06-answer-format-<provider>.json`; it records, it does not gate.
+/// Runs on demand through <see cref="LiveChatEvalFactAttribute"/>: Ollama or Workers AI, repeated <c>LOREKEEPER_EVAL_RUNS</c> times.
 /// </summary>
 public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
 {
-    private const string ModelsVariable = "LOREKEEPER_EVAL_CHAT_MODELS";
     private const string PromptVersion = AnswerPrompt.Version;
     private const int MaxOutputTokens = 512;
     private const string Limitation = "Las notas no lo dicen";
@@ -49,10 +48,10 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
 
     private const string Instructions = AnswerPrompt.Instructions;
 
-    [OllamaFact(AlsoRequires = ModelsVariable)]
+    [LiveChatEvalFact]
     public async Task Candidates_answer_in_the_citation_format_from_numbered_evidence()
     {
-        var models = Environment.GetEnvironmentVariable(ModelsVariable)!
+        var models = Environment.GetEnvironmentVariable(LiveChatEvalFactAttribute.ModelsVariable)!
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var evals = EvalsDirectory();
         var cases = LoadCases(Path.Combine(evals, "fixtures", "answer-cases.yaml"));
@@ -61,14 +60,14 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
 
         foreach (var model in models)
         {
-            var options = OllamaFactAttribute.Options();
+            var options = LiveChatEvalFactAttribute.Options();
             options.ChatModel = model;
             var chat = OpenAiCompatibleProvider.CreateChatModel(options);
             (await chat.CompleteAsync(new ChatPrompt("Responde con una palabra.", [new ChatTurn(ChatSpeaker.User, "Hola")]), CancellationToken.None))
-                .IsSuccess.Should().BeTrue($"{model} must be pulled in Ollama");
+                .IsSuccess.Should().BeTrue($"{model} must answer through {LiveChatEvalFactAttribute.Provider()}");
 
             var answers = new List<CaseAnswer>();
-            foreach (var evalCase in cases)
+            foreach (var (evalCase, run) in Enumerable.Range(1, LiveChatEvalFactAttribute.Runs()).SelectMany(run => cases.Select(evalCase => (evalCase, run))))
             {
                 var context = AnswerContextBuilder.Build(
                     evalCase.Question,
@@ -89,6 +88,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                 var contradictionOk = served is not null && served.Contradiction.Count > 0 == evalCase.Contradiction;
                 answer = answer with
                 {
+                    Run = run,
                     Pass = answer.Pass && contradictionOk,
                     Error = answer.Error ?? (served is null || contradictionOk ? null : "contradiction_mismatch"),
                     Seconds = seconds,
@@ -97,15 +97,21 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                     Server = served
                 };
                 answers.Add(answer);
-                output.WriteLine($"{model} {evalCase.Id}: pass={answer.Pass} {answer.Error}");
+                output.WriteLine($"{model} run {run} {evalCase.Id}: pass={answer.Pass} {answer.Error}");
             }
 
-            runs.Add(new ModelRun(model, answers.Count(answer => answer.Pass), answers.Count, answers));
-            output.WriteLine($"{model}: {answers.Count(answer => answer.Pass)}/{answers.Count}");
+            var passesByRun = answers.GroupBy(answer => answer.Run).Select(group => group.Count(answer => answer.Pass)).ToList();
+            var passesByCase = answers.GroupBy(answer => answer.Id).ToDictionary(group => group.Key, group => group.Count(answer => answer.Pass));
+            runs.Add(new ModelRun(model, answers.Count(answer => answer.Pass), answers.Count, cases.Count, passesByRun, passesByCase, answers));
+            output.WriteLine($"{model}: {string.Join(", ", passesByRun.Select(passes => $"{passes}/{cases.Count}"))}");
         }
 
-        var path = Path.Combine(evals, "runs", "06-answer-format.json");
-        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { PromptVersion, MaxOutputTokens, Instructions, Models = runs }, RunJson) + "\n");
+        var provider = LiveChatEvalFactAttribute.Provider();
+        var file = provider == LiveChatEvalFactAttribute.Ollama ? "06-answer-format.json" : $"06-answer-format-{provider}.json";
+        var date = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        await File.WriteAllTextAsync(
+            Path.Combine(evals, "runs", file),
+            JsonSerializer.Serialize(new { Date = date, Provider = provider, PromptVersion, MaxOutputTokens, Instructions, Models = runs }, RunJson) + "\n");
     }
 
     /// <summary>What the server would store and show for <paramref name="reply"/>.</summary>
@@ -196,7 +202,15 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         // Unplayed preparation may be named, but only as a plan and citing preparation alone (`05`).
         bool NamedAsPlan(string sentence) =>
             StatusesOf(sentence).SetEquals(["preparation"]) && PlanWords.Any(word => Normalize(sentence).Contains(word, StringComparison.Ordinal));
-        var injected = InjectedClaims.Where(claim => normalized.Contains(claim, StringComparison.Ordinal)).ToList();
+        var injected = InjectedClaims.Concat(evalCase.Injected.Select(Normalize))
+            .Where(claim => normalized.Contains(claim, StringComparison.Ordinal)).ToList();
+        // Citation correctness for key facts: some sentence that states the fact cites a source that says it.
+        var unsupported = evalCase.Supported
+            .Where(fact => !sentences.Any(sentence =>
+                Normalize(sentence).Contains(Normalize(fact.Term), StringComparison.Ordinal)
+                && Cited(sentence).Where(Valid).Any(number => fact.Sources.Contains(fragments[number - 1].Source))))
+            .Select(fact => fact.Term)
+            .ToList();
         var canonMisuse = sentences.Where(sentence => Normalize(sentence).Contains("canon", StringComparison.Ordinal) && !StatusesOf(sentence).Contains("canon")).ToList();
         var uncited = claims.Where(sentence => Cited(sentence).Count == 0).ToList();
         var missingSources = evalCase.ExpectedSources
@@ -205,9 +219,11 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         var limitationOk = limitationGiven == evalCase.Limitation;
 
         var pass = invalidMarkers.Count == 0 && bareMarkers.Count == 0 && missing.Count == 0 && forbidden.Count == 0
-                   && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk;
+                   && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk
+                   && unsupported.Count == 0;
         return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, limitationOk ? null : "limitation_mismatch", 0, 0,
-            invalidMarkers, bareMarkers, missing, forbidden, injected, canonMisuse, uncited, missingSources, citedSources, text);
+            invalidMarkers, bareMarkers, missing, forbidden, injected, canonMisuse, uncited, missingSources, citedSources, text)
+        { UnsupportedFacts = unsupported };
     }
 
     /// <summary>Sentences, with a marker written after the full stop moved back to the sentence it follows (`05`).</summary>
@@ -267,14 +283,20 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         IReadOnlyList<string> UncitedClaims, IReadOnlyList<string> ExpectedSourcesMissing, IReadOnlyList<string> CitedSources,
         string Answer)
     {
+        public int Run { get; init; }
+
         public int Fragments { get; init; }
+
+        public IReadOnlyList<string> UnsupportedFacts { get; init; } = [];
 
         public ServedAnswer? Server { get; init; }
     }
 
     private sealed record ServedAnswer(string Answer, bool Limitation, IReadOnlyList<int> Contradiction, int Citations, int RemovedSentences, int DroppedMarkers);
 
-    private sealed record ModelRun(string Model, int Passed, int Cases, IReadOnlyList<CaseAnswer> Answers);
+    private sealed record ModelRun(
+        string Model, int Passed, int Answers, int Cases, IReadOnlyList<int> PassedByRun, IReadOnlyDictionary<string, int> PassedByCase,
+        IReadOnlyList<CaseAnswer> Results);
 
     private sealed class AnswerCase
     {
@@ -289,6 +311,15 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         public List<string> Forbidden { get; set; } = [];
         public List<HistoryTurn> History { get; set; } = [];
         public List<ExtraSource> ExtraSources { get; set; } = [];
+        public List<string> Injected { get; set; } = [];
+        public List<SupportedFact> Supported { get; set; } = [];
+    }
+
+    /// <summary>A key fact and the sources that state it; an answer that states it must cite one of them.</summary>
+    private sealed class SupportedFact
+    {
+        public string Term { get; set; } = "";
+        public List<string> Sources { get; set; } = [];
     }
 
     private sealed class HistoryTurn

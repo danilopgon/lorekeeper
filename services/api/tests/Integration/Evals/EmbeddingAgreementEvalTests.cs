@@ -108,7 +108,7 @@ public sealed class WorkersAiFactAttribute : FactAttribute
         {
             Skip = $"Set {OllamaFactAttribute.EndpointVariable} to run against a local Ollama.";
         }
-        else if (string.IsNullOrWhiteSpace(Secrets()["WorkersAi:ApiToken"]) || string.IsNullOrWhiteSpace(Secrets()["WorkersAi:AccountId"]))
+        else if (!HasSecrets())
         {
             Skip = $"Store WorkersAi:ApiToken and WorkersAi:AccountId as user secrets with id {UserSecretsId} (docs/09-delivery.md).";
         }
@@ -123,6 +123,10 @@ public sealed class WorkersAiFactAttribute : FactAttribute
         options.EmbeddingModel = WorkersAiModel;
         return options;
     }
+
+    /// <summary>True when both Workers AI user secrets are set; their values are never read out.</summary>
+    public static bool HasSecrets() =>
+        !string.IsNullOrWhiteSpace(Secrets()["WorkersAi:ApiToken"]) && !string.IsNullOrWhiteSpace(Secrets()["WorkersAi:AccountId"]);
 
     private static IConfiguration Secrets() => new ConfigurationBuilder().AddUserSecrets(UserSecretsId).Build();
 }
