@@ -90,7 +90,15 @@ export class ChatThreadListComponent {
         return;
       }
       this.drafts.handOver(campaignId, threadId, question);
-      await this.router.navigate(['/campaigns', campaignId, 'chat', threadId]);
+      const opened = await this.router
+        .navigate(['/campaigns', campaignId, 'chat', threadId])
+        .catch(() => false);
+      // A question handed to a thread that never opened must not be asked the next time it does.
+      if (!opened) {
+        this.drafts.takeHandedOver(campaignId, threadId);
+        this.drafts.write(campaignId, undefined, this.drafts.read(campaignId, threadId));
+        this.drafts.clear(campaignId, threadId);
+      }
     } catch (error) {
       if (!this.destroyed && this.campaignId() === campaignId) {
         this.startError.set(chatErrorMessage(toChatApiError(error).code));

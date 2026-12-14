@@ -372,6 +372,80 @@ describe('ChatThreadComponent', () => {
     expect(sendButton().getAttribute('aria-disabled')).toBeNull();
   });
 
+  it('shows a turn that ends while the thread is still loading', async () => {
+    TestBed.inject(ChatDrafts).handOver(campaignId, threadId, '¿Está vivo Tomás?');
+    const first = await expectThread();
+    await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
+    const failed = turn({
+      state: 'failed',
+      answer: null,
+      grounding: null,
+      errorCode: 'ai_provider_unavailable',
+    });
+    const body = fake.last().stream;
+    body.send('turn-started', {
+      campaignId,
+      threadId,
+      turn: { ...failed, state: 'streaming', errorCode: null },
+    });
+    body.send('turn-failed', {
+      campaignId,
+      threadId,
+      turnId: failed.id,
+      errorCode: 'ai_provider_unavailable',
+    });
+    body.close();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    first.flush(thread([]));
+    (await expectThread()).flush(thread([failed]));
+    await settle();
+
+    expect(text()).toContain('El servicio de IA no está disponible ahora mismo.');
+    expect(element('article button').textContent).toContain('Reintentar');
+  });
+
+  it('keeps text written while the question was on its way', async () => {
+    (await expectThread()).flush(thread([]));
+    await settle();
+    type('¿Está vivo Tomás?');
+    send();
+    await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
+    type('¿Y su hermano?');
+
+    const body = fake.last().stream;
+    body.send('turn-started', {
+      campaignId,
+      threadId,
+      turn: turn({ state: 'streaming', answer: null }),
+    });
+    await settle();
+
+    expect(question().value).toBe('¿Y su hermano?');
+    body.close();
+    (await expectThread()).flush(thread([turn({})]));
+  });
+
+  it('does not report a lost connection as a refused question once the turn has started', async () => {
+    (await expectThread()).flush(thread([]));
+    await settle();
+    type('¿Está vivo Tomás?');
+    send();
+    await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
+    const streaming = turn({ state: 'streaming', answer: null, grounding: null });
+    fake.last().stream.send('turn-started', { campaignId, threadId, turn: streaming });
+    await settle();
+
+    fake.last().stream.fail();
+    (await expectThread()).flush(thread([streaming]));
+    await settle();
+
+    expect(root().querySelector('#chat-question-error')).toBeNull();
+    expect(text()).toContain('Respondiendo…');
+    await vi.waitFor(() => http.expectOne(threadUrl).flush(thread([turn({})])), { timeout: 4000 });
+    await settle();
+  });
+
   it('asks the question handed over by a new conversation as soon as it opens', async () => {
     TestBed.inject(ChatDrafts).handOver(campaignId, threadId, '¿Está vivo Tomás?');
 

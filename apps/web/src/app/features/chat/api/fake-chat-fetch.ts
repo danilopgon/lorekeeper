@@ -59,6 +59,11 @@ export class FakeEventStream {
     this.controller.enqueue(bytes);
   }
 
+  /** Breaks the body, as a dropped connection does. */
+  fail(): void {
+    this.controller.error(new TypeError('The connection was lost.'));
+  }
+
   /** Ends the body, as the server does after the last event. */
   close(): void {
     this.controller.close();

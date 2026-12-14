@@ -24,6 +24,13 @@ describe('ServerSentEventParser', () => {
     ]);
   });
 
+  it('dispatches an event whose last line ends the body with a carriage return', () => {
+    const parser = new ServerSentEventParser();
+
+    expect(parser.push('event: e\rdata: 1\r\r')).toEqual([]);
+    expect(parser.end()).toEqual([{ event: 'e', data: '1' }]);
+  });
+
   it('skips comments and joins several data lines', () => {
     const parser = new ServerSentEventParser();
 
@@ -112,7 +119,7 @@ describe('ChatTurnStream', () => {
     });
   });
 
-  it('stops quietly when aborted, applying nothing after it', async () => {
+  it('resolves without an error when aborted', async () => {
     const events: ChatTurnEvent[] = [];
     const controller = new AbortController();
     const done = stream.ask(campaignId, threadId, 'q', (e) => events.push(e), controller.signal);

@@ -91,10 +91,7 @@ export class ChatTurnStream {
     try {
       while (!signal.aborted) {
         const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        for (const message of parser.push(value)) {
+        for (const message of done ? parser.end() : parser.push(value)) {
           if (signal.aborted) {
             return;
           }
@@ -102,6 +99,9 @@ export class ChatTurnStream {
           if (event) {
             onEvent(event);
           }
+        }
+        if (done) {
+          return;
         }
       }
     } catch {
@@ -146,6 +146,11 @@ export class ServerSentEventParser {
     }
     this.buffer = this.buffer.slice(start);
     return events;
+  }
+
+  /** Dispatches what a final carriage return completes once the body has ended. */
+  end(): ServerSentEvent[] {
+    return this.buffer.endsWith('\r') ? this.push('\n') : [];
   }
 
   private line(line: string): ServerSentEvent | undefined {

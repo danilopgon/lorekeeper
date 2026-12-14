@@ -78,9 +78,12 @@ export class ChatThreadComponent {
   /** The turn streaming for this view's own request; it wins over the stored one until the thread loads again. */
   private readonly live = signal<ChatTurnDto | null>(null);
   protected readonly answering = signal(false);
-  protected readonly askError = signal<string | null>(null);
+  /** Why the last question was not accepted, and whether the question itself was at fault. */
+  protected readonly askError = signal<{ message: string; field: boolean } | null>(null);
   protected readonly announcement = signal('');
   private controller: AbortController | undefined;
+  /** The stream has ended and the thread has to be loaded again once no load is in flight. */
+  private readonly reloadPending = signal(false);
 
   protected readonly turns = computed(() => {
     const stored = this.current()?.turns ?? [];
@@ -135,9 +138,20 @@ export class ChatThreadComponent {
         }
       });
     });
-    // Once its own stream has ended and the thread has loaded again, the stored turn is the one to show.
+    // After its own stream ends the thread is loaded again (`06`). A load already in flight may predate the turn,
+    // and reloading is ignored while one runs, so the reload waits for it to finish.
     effect(() => {
-      if (!this.answering() && this.thread.status() === 'resolved') {
+      const status = this.thread.status();
+      if (this.reloadPending() && status !== 'loading' && status !== 'reloading') {
+        untracked(() => {
+          this.reloadPending.set(false);
+          this.thread.reload();
+        });
+      }
+    });
+    // Once that load has resolved, the stored turn is the one to show.
+    effect(() => {
+      if (!this.answering() && !this.reloadPending() && this.thread.status() === 'resolved') {
         untracked(() => this.live.set(null));
       }
     });
@@ -163,26 +177,35 @@ export class ChatThreadComponent {
     const threadId = this.threadId();
     return this.run(
       (onEvent, signal) => this.stream.ask(campaignId, threadId, question, onEvent, signal),
-      (error) => this.askError.set(error),
-      true,
+      (code) =>
+        this.askError.set({
+          message: chatErrorMessage(code),
+          field: code === 'chat_question_invalid',
+        }),
+      question,
     );
   }
 
   protected retry(turnId: string): Promise<void> {
     const campaignId = this.campaignId();
     const threadId = this.threadId();
+    // The pressed Reintentar disappears while the turn answers, so focus stays with the turn's question.
+    this.focusAfterRender(`#question-${turnId}`);
     return this.run(
       (onEvent, signal) => this.stream.retry(campaignId, threadId, turnId, onEvent, signal),
-      (error) => this.actionError.set(error),
-      false,
+      (code) => this.actionError.set(chatErrorMessage(code)),
+      undefined,
     );
   }
 
-  /** Reads one turn's stream for this thread; a stream of a thread no longer shown is aborted, never applied. */
+  /**
+   * Reads one turn's stream for this thread; a stream of a thread no longer shown is aborted, never applied. Only a
+   * failure before the turn starts is reported: after that, loading the thread again shows how it stands.
+   */
   private async run(
     start: (onEvent: (event: ChatTurnEvent) => void, signal: AbortSignal) => Promise<void>,
-    showError: (message: string) => void,
-    clearsDraft: boolean,
+    showError: (code: string) => void,
+    question: string | undefined,
   ): Promise<void> {
     if (this.answering()) {
       return;
@@ -194,20 +217,22 @@ export class ChatThreadComponent {
     this.answering.set(true);
     this.askError.set(null);
     this.actionError.set(null);
+    let started = false;
     try {
       await start((event) => {
         if (!controller.signal.aborted) {
-          this.apply(event, campaignId, threadId, clearsDraft);
+          started ||= event.kind === 'started';
+          this.apply(event, campaignId, threadId, question);
         }
       }, controller.signal);
     } catch (error) {
-      if (!controller.signal.aborted) {
-        showError(chatErrorMessage(toChatApiError(error).code));
+      if (!controller.signal.aborted && !started) {
+        showError(toChatApiError(error).code);
       }
     } finally {
       if (this.controller === controller) {
         this.controller = undefined;
-        this.thread.reload();
+        this.reloadPending.set(true);
         this.answering.set(false);
       }
     }
@@ -217,11 +242,12 @@ export class ChatThreadComponent {
     event: ChatTurnEvent,
     campaignId: string,
     threadId: string,
-    clearsDraft: boolean,
+    question: string | undefined,
   ): void {
     switch (event.kind) {
       case 'started':
-        if (clearsDraft) {
+        // Text written while the question was on its way is a new draft, not the question that was accepted.
+        if (question !== undefined && this.drafts.read(campaignId, threadId) === question) {
           this.drafts.clear(campaignId, threadId);
         }
         this.live.set(event.turn);
@@ -260,6 +286,7 @@ export class ChatThreadComponent {
     this.controller?.abort();
     this.controller = undefined;
     this.answering.set(false);
+    this.reloadPending.set(false);
     this.live.set(null);
     this.askError.set(null);
     this.announcement.set('');

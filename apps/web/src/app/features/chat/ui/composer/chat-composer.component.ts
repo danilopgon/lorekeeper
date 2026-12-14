@@ -26,11 +26,16 @@ export class ChatComposerComponent {
   readonly busy = input(false);
   /** Why the last question was not accepted. */
   readonly error = input<string | null>(null);
+  /** The question itself was refused, not the request: the field is marked invalid. */
+  readonly invalid = input(false);
   readonly asked = output<string>();
 
   private readonly drafts = inject(ChatDrafts);
   protected readonly text = computed(() => this.drafts.read(this.campaignId(), this.threadId()));
   protected readonly blank = signal(false);
+  protected readonly fieldInvalid = computed(
+    () => this.blank() || (!!this.error() && this.invalid()),
+  );
   protected readonly message = computed(() =>
     this.blank() ? 'Escribe una pregunta.' : this.error(),
   );

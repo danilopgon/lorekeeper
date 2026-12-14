@@ -7,7 +7,7 @@
     rows="3"
     class="field-input w-full resize-y"
     [value]="text()"
-    [attr.aria-invalid]="message() ? 'true' : null"
+    [attr.aria-invalid]="fieldInvalid() ? 'true' : null"
     [attr.aria-describedby]="message() ? 'chat-question-error' : 'chat-question-hint'"
     (input)="edit(field.value)"
     (keydown)="keydown($event)"

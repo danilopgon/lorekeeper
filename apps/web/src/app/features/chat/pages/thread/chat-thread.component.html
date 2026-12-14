@@ -103,7 +103,8 @@
       [threadId]="threadId()"
       label="Nueva pregunta"
       [busy]="busyAnswering()"
-      [error]="askError()"
+      [error]="askError()?.message ?? null"
+      [invalid]="askError()?.field ?? false"
       (asked)="ask($event)"
     />
   </div>

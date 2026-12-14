@@ -54,7 +54,11 @@ test('asks from a new conversation, retries the failed answer and keeps a draft'
   await expect(page.getByLabel('Nueva pregunta')).toHaveValue('');
   await expectAccessibleState(page, testInfo, 'chat thread after a failed question');
 
+  const retried = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/retry'),
+  );
   await turn.getByRole('button', { name: 'Reintentar' }).click();
+  expect((await retried).status()).toBe(200);
   await expect(turn.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   await expect(turn.getByText('El servicio de IA no está disponible ahora mismo.')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
