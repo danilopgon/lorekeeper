@@ -445,6 +445,7 @@ describe('ChatThreadComponent', () => {
     expect(text()).toContain('Respondiendo…');
     await vi.waitFor(() => http.expectOne(threadUrl).flush(thread([turn({})])), { timeout: 4000 });
     await settle();
+    expect(status()).toBe('Respuesta lista.');
   });
 
   it('asks the question handed over by a new conversation as soon as it opens', async () => {

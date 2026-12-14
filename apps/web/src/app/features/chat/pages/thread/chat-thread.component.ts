@@ -155,6 +155,20 @@ export class ChatThreadComponent {
         untracked(() => this.live.set(null));
       }
     });
+    // A turn announced as answering whose end arrived by loading the thread, not by its stream, is announced too.
+    effect(() => {
+      if (this.answering() || this.announcement() !== 'Respondiendo…') {
+        return;
+      }
+      const last = this.turns().at(-1);
+      if (last && last.state !== 'streaming') {
+        untracked(() =>
+          this.announcement.set(
+            last.state === 'failed' ? turnErrorMessage(last.errorCode) : 'Respuesta lista.',
+          ),
+        );
+      }
+    });
     // A turn streaming for another request (an earlier visit, another tab) is followed by loading the thread again.
     effect((onCleanup) => {
       const waiting =

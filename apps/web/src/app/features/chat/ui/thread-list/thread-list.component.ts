@@ -73,8 +73,8 @@ export class ChatThreadListComponent {
   }
 
   /**
-   * Starts a conversation: an empty thread left by a question that was not accepted is reused, otherwise one is
-   * created. The question moves to that thread, which asks it once it opens.
+   * Starts a conversation: an empty thread left by a question that was not accepted is reused unless it keeps a
+   * draft of its own, otherwise one is created. The question moves to that thread, which asks it once it opens.
    */
   protected async start(question: string): Promise<void> {
     if (this.starting()) {
@@ -84,7 +84,9 @@ export class ChatThreadListComponent {
     this.startError.set(null);
     const campaignId = this.campaignId();
     try {
-      const empty = this.list()?.find((thread) => thread.title === null);
+      const empty = this.list()?.find(
+        (thread) => thread.title === null && this.drafts.read(campaignId, thread.id) === '',
+      );
       const threadId = empty?.id ?? (await this.commands.createThread(campaignId)).id;
       if (this.destroyed || this.campaignId() !== campaignId) {
         return;

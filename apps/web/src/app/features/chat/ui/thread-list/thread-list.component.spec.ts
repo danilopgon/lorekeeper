@@ -116,6 +116,23 @@ describe('ChatThreadListComponent', () => {
     http.expectNone({ method: 'POST', url: threadsUrl });
   });
 
+  it('does not reuse an empty thread that keeps a draft of its own', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    TestBed.inject(ChatDrafts).write(campaignId, 't2', 'Pregunta rechazada');
+    await respond([thread('t2', null, '2026-12-12T10:00:00Z')], [source('available')]);
+    type('¿Quién es Mirela?');
+    send();
+
+    http
+      .expectOne({ method: 'POST', url: threadsUrl })
+      .flush({ ...thread('t9', null, '2026-12-14T10:00:00Z'), turns: [] });
+    await settle();
+
+    const drafts = TestBed.inject(ChatDrafts);
+    expect(drafts.read(campaignId, 't2')).toBe('Pregunta rechazada');
+    expect(drafts.read(campaignId, 't9')).toBe('¿Quién es Mirela?');
+  });
+
   it('keeps the question and says so when the conversation cannot be created', async () => {
     await respond([], [source('available')]);
     type('¿Quién es Mirela?');
