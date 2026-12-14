@@ -290,17 +290,28 @@ public sealed class AnswerStreamTests
     [InlineData("[F4][F5]", new[] { 1, 2 })]
     [InlineData("[F4][F5][F1]", new[] { 1, 2 })]
     [InlineData("[F1][F6]", new[] { 1, 2 })]
-    public void Preparation_never_counts_and_canon_against_other_statuses_is_superseding_not_a_contradiction(string markers, int[] contradiction)
+    [InlineData("[F3][F7]", new[] { 1, 2 })]
+    [InlineData("[F3][F7][F6]", new int[0])]
+    public void Preparation_beside_other_statuses_does_not_count_and_canon_against_other_statuses_is_superseding_not_a_contradiction(string markers, int[] contradiction)
     {
         IReadOnlyList<PackedFragment> evidence =
         [
             Fragment(1), Fragment(2), Fragment(3, KnowledgeStatusDto.Preparation),
-            Fragment(4, KnowledgeStatusDto.Canon), Fragment(5, KnowledgeStatusDto.Canon), Fragment(6, KnowledgeStatusDto.Unknown)
+            Fragment(4, KnowledgeStatusDto.Canon), Fragment(5, KnowledgeStatusDto.Canon), Fragment(6, KnowledgeStatusDto.Unknown),
+            Fragment(7, KnowledgeStatusDto.Preparation)
         ];
         var stream = new AnswerStream(evidence);
         stream.Push($"Las notas se contradicen sobre el río {markers}.");
 
         stream.Complete().Outcome.Contradiction.Should().Equal(contradiction);
+    }
+
+    [Fact]
+    public void The_phrase_split_across_deltas_still_marks()
+    {
+        var outcome = Run("Las notas se ", "contradi", "cen sobre el río [F", "1][F2]. Fin [F1].").Outcome;
+
+        outcome.Contradiction.Should().Equal(1, 2);
     }
 
     [Fact]

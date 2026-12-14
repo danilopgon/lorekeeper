@@ -195,15 +195,17 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
     }
 
     /// <summary>
-    /// The citation numbers that can be in conflict, or none when they cannot make a contradiction (`03`): preparation
-    /// never counts, and canon against other statuses supersedes them, so canon needs another canon fragment.
+    /// The citation numbers that can be in conflict, or none when they cannot make a contradiction (`03`): beside
+    /// fragments that are not preparation, preparation does not count (an unplayed plan is not a contradiction), and
+    /// canon against other statuses supersedes them, so canon needs another canon fragment.
     /// </summary>
     private List<int> Conflicting(IEnumerable<int> citationNumbers)
     {
-        var candidates = citationNumbers
+        var cited = citationNumbers
             .Select(number => (Number: number, Status: _cited[number - 1].Fragment.Chunk.KnowledgeStatus))
-            .Where(citation => citation.Status != KnowledgeStatusDto.Preparation)
             .ToList();
+        var played = cited.Where(citation => citation.Status != KnowledgeStatusDto.Preparation).ToList();
+        var candidates = played.Count > 0 ? played : cited;
         var canon = candidates.Where(citation => citation.Status == KnowledgeStatusDto.Canon).ToList();
         var conflicting = canon.Count > 0 ? canon : candidates;
         return conflicting.Count >= 2 ? [.. conflicting.Select(citation => citation.Number)] : [];

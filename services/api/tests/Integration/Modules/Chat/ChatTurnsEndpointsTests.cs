@@ -77,6 +77,13 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
 
         var thread = await _api.GetThreadAsync(campaignId, threadId);
         thread["turns"]![0]!["contradiction"]!.ToJsonString().Should().Be("[1,2]");
+
+        // Only a completed, cited turn may hold a contradiction (`03`): the database refuses it on any other.
+        var turnId = completed["id"]!.GetValue<string>();
+        var failing = () => ExecuteAsync(
+            "UPDATE chat_turns SET state = 'failed', grounding = NULL, error_code = 'ai_provider_unavailable' WHERE id = @id",
+            ("id", Guid.Parse(turnId)));
+        (await failing.Should().ThrowAsync<PostgresException>()).Which.ConstraintName.Should().Be("ck_chat_turns_contradiction");
     }
 
     [Fact]
@@ -94,6 +101,7 @@ public sealed class ChatTurnsEndpointsTests : IAsyncLifetime
         events[2].Data["citation"]!["role"]!.GetValue<string>().Should().Be("closest");
         events[2].Data["citation"]!["number"].Should().BeNull();
         events[3].Data["turn"]!["grounding"]!.GetValue<string>().Should().Be("limitation");
+        events[3].Data["turn"]!["contradiction"]!.AsArray().Should().BeEmpty();
     }
 
     [Fact]
