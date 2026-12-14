@@ -132,4 +132,15 @@ public sealed class MarkdownChunkerTests
     {
         MarkdownChunker.HasBody(text).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData("---\ntitle: x\n...\nTexto")]
+    [InlineData("# Solo título")]
+    [InlineData("\n\n## Título\n\n")]
+    [InlineData("```\n# dentro\n```")]
+    public void TextThatHasABodyAlwaysYieldsAChunk(string text)
+    {
+        MarkdownChunker.HasBody(text).Should().BeTrue();
+        MarkdownChunker.Chunk(text).Should().NotBeEmpty();
+    }
 }
