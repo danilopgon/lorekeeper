@@ -67,6 +67,14 @@ public sealed class PlainTextChunkerTests
         PlainTextChunker.Chunk(text).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(" x ")]
+    [InlineData("\n\t\n.\n\n")]
+    public void TextWithAnyNonWhitespaceAlwaysYieldsAChunk(string text)
+    {
+        PlainTextChunker.Chunk(text).Should().NotBeEmpty();
+    }
+
     [Fact]
     public void ASingleLineWithoutALineBreakIsOneChunk()
     {
