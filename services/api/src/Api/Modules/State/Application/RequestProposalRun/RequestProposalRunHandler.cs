@@ -1,5 +1,6 @@
 using Api.Modules.Sources.Domain;
 using Api.Modules.State.Application.StateEvents;
+using Api.Modules.State.Domain;
 using Api.SharedKernel;
 using MediatR;
 
@@ -11,7 +12,6 @@ public sealed class RequestProposalRunHandler(
     : IRequestHandler<RequestProposalRunCommand, Result<StateSourceDto>>
 {
     public const string NotProposableCode = "state_source_not_proposable";
-    public const string TooLargeCode = "state_source_too_large";
     public const string InProgressCode = "state_run_in_progress";
 
     public async Task<Result<StateSourceDto>> Handle(RequestProposalRunCommand command, CancellationToken cancellationToken)
@@ -36,7 +36,7 @@ public sealed class RequestProposalRunHandler(
 
         if (found.Value.Dto.Proposable == StateProposableDto.TooLarge)
         {
-            return Error.Conflict(TooLargeCode, "The source is too large to propose state changes; split it into smaller ones.");
+            return StateErrors.SourceTooLarge;
         }
 
         if (found.Value is not { Dto.Proposable: StateProposableDto.Yes, Published: { } published })

@@ -38,6 +38,11 @@ public static class StateErrors
 
     public static Error FactNotFlagged { get; } = Error.Conflict("state_fact_not_flagged", "The fact needs no review.");
 
+    public static Error FactNotUpdated { get; } = Error.Conflict("state_fact_not_updated", "The fact's source has no new version to cite.");
+
+    public static Error SourceTooLarge { get; } =
+        Error.Conflict("state_source_too_large", "The source is too large for the AI to read; split it into smaller ones.");
+
     public static Error ProposalDecided { get; } = Error.Conflict("state_proposal_decided", "The proposal was already accepted or rejected.");
 
     public static Error ProposalStale { get; } = Error.Conflict("state_proposal_stale", "The proposal's source has changed since it was read.");

@@ -29,7 +29,7 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | `Chat__TurnTimeout` | API | Longest a Chat turn may run, retrieval and generation together (`05`); default `00:05:00` |
 | `Chat__PingInterval` | API | How often a turn's event stream sends `: ping` (`06`); default `00:00:15` |
 | `State__Events__PingInterval` | API | How often the state event stream sends `: ping` (`06`); default `00:00:15` |
-| `State__Proposals__*` | API | How State runs its proposals (`03`, StateProposalRun): `PollInterval` `00:00:01`, `Lease` `00:15:00` (renewed before each request, so it must outlast one request with its retries), `MaxAttempts` `3`, `RetryBaseDelay` `00:00:02`, `ResubscribeDelay` `00:00:05` |
+| `State__Proposals__*` | API | How State runs its proposals (`03`, StateProposalRun): `PollInterval` `00:00:01`, `Lease` `00:15:00` (renewed before each request, so it must outlast one request with its retries), `MaxAttempts` `3`, `RetryBaseDelay` `00:00:02`, `ResubscribeDelay` `00:00:05`, `ReciteTimeout` `00:05:00` (a whole Re-citar request) |
 
 Each block that adds a variable records it here.
 

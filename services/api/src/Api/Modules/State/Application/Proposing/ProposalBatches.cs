@@ -41,6 +41,18 @@ public static class ProposalBatches
             ProposalPrompt.Message(offeredEntities, offeredKeys, source.SessionNumber, source.KnowledgeStatus, fragments);
 
         var room = budget - ProposalPrompt.Instructions.Length - Message([]).Length;
+        return [.. Split(chunks, room).Select(fragments => new ProposalBatch(
+            new ChatPrompt(ProposalPrompt.Instructions, [new ChatTurn(ChatSpeaker.User, Message(fragments.Select(fragment => fragment.Text)))])
+            {
+                MaxOutputTokens = ProposalPrompt.MaxOutputTokens
+            },
+            fragments,
+            offeredEntities))];
+    }
+
+    /// <summary>The chunks in order, in groups whose numbered lines take at most <paramref name="room"/> characters.</summary>
+    public static IReadOnlyList<IReadOnlyList<CitedFragment>> Split(IReadOnlyList<RetrievedChunk> chunks, int room)
+    {
         var batches = new List<List<CitedFragment>>();
         var used = 0;
         foreach (var fragment in chunks.SelectMany(chunk => Pieces(chunk, room - FragmentOverhead)))
@@ -56,13 +68,7 @@ public static class ProposalBatches
             used += length;
         }
 
-        return [.. batches.Select(fragments => new ProposalBatch(
-            new ChatPrompt(ProposalPrompt.Instructions, [new ChatTurn(ChatSpeaker.User, Message(fragments.Select(fragment => fragment.Text)))])
-            {
-                MaxOutputTokens = ProposalPrompt.MaxOutputTokens
-            },
-            fragments,
-            offeredEntities))];
+        return batches;
     }
 
     /// <summary>The items of a ranked list that fit in <paramref name="limit"/> characters, skipping one too long for what is left.</summary>

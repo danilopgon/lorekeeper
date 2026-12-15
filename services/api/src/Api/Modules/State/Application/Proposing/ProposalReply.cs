@@ -59,7 +59,7 @@ public sealed record ProposalReply(IReadOnlyList<ProposedChange> Changes, int In
     }
 
     /// <summary>The cited fragment as a JSON number or numeric string; 0 when missing or not a whole number.</summary>
-    private static int FragmentNumber(JsonElement item) =>
+    public static int FragmentNumber(JsonElement item) =>
         !item.TryGetProperty("fragmento", out var fragment) ? 0
         : fragment.ValueKind == JsonValueKind.Number && fragment.TryGetInt32(out var number) ? number
         : int.TryParse(Text(item, "fragmento"), NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed

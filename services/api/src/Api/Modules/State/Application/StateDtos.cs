@@ -30,6 +30,9 @@ public sealed record StateFactDto(
     StateCitationDto Citation,
     DateTimeOffset AcceptedAt);
 
+/// <param name="Found">False when no fragment of the source's current version states the fact, which stays flagged.</param>
+public sealed record RecitedStateFactDto(StateFactDto Fact, bool Found);
+
 /// <summary>The fragment as it was read, and whether its source is still the same.</summary>
 public sealed record StateCitationDto(
     string SourceId,

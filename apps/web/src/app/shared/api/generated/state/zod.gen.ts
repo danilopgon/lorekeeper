@@ -102,6 +102,11 @@ export const zStateFactDto = z.object({
     acceptedAt: z.iso.datetime({ offset: true })
 });
 
+export const zRecitedStateFactDto = z.object({
+    fact: zStateFactDto,
+    found: z.boolean()
+});
+
 export const zStateEntityDto = z.object({
     id: z.string(),
     kind: zStateEntityKindDto,
@@ -258,6 +263,16 @@ export const zKeepStateFactPath = z.object({
  * OK
  */
 export const zKeepStateFactResponse = zStateFactDto;
+
+export const zReciteStateFactPath = z.object({
+    campaignId: z.string(),
+    factId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zReciteStateFactResponse = zRecitedStateFactDto;
 
 export const zRejectStateProposalPath = z.object({
     campaignId: z.string(),

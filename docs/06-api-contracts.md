@@ -517,7 +517,7 @@ In a `PATCH` an absent or `null` field stays as it is, and values equal to the c
 - `PATCH /state/facts/{factId}` with any of `key`, `value`: `200` with `StateFactDto`, now `edited`. Errors (`400`): `state_fact_key_invalid`, `state_fact_value_invalid`.
 - `DELETE /state/facts/{factId}`: `204`.
 - `POST /state/facts/{factId}/keep`: stores the published version as kept, or for a removed source marks the removal as kept, which clears `review` (`03`); `200` with `StateFactDto` and `review: null`. Error: `409 state_fact_not_flagged`.
-- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`); `503` with `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response` or `ai_response_truncated` (`05`), the status ADR-012 gives every unavailable error.
+- `POST /state/facts/{factId}/recite`: `200` with `{ "fact": StateFactDto, "found": true }`; `found` is `false` when no fragment of the current version states it, and the fact stays flagged; it is also `false` when the fact or its source changed while the model was reading. Errors: `409 state_fact_not_updated` (its `review` is not `source_updated`); `409 state_source_too_large` (the current version is over 200 KB); `503` with `ai_provider_unavailable`, `ai_provider_rejected`, `ai_provider_invalid_response` or `ai_response_truncated` (`05`), the status ADR-012 gives every unavailable error.
 
 ### Proposals
 
