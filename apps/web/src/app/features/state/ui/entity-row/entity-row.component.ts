@@ -2,37 +2,26 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
   input,
-  OnDestroy,
-  OnInit,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {
-  EditStateEntityRequest,
-  StateEntityDto,
-  StateEntityKindDto,
-} from '../../../../shared/api/generated/state';
+import { EditStateEntityRequest, StateEntityDto } from '../../../../shared/api/generated/state';
 import { StateApiError, stateErrorMessage, toStateApiError } from '../../api/state-api-error';
 import { StateCommands } from '../../api/state-commands.service';
 import { factHistories } from '../../models/entity-groups';
 import { entityKindOptions } from '../../models/entity-kind';
 import { CampaignStateStore } from '../../state/campaign-state.store';
+import { EntityDraft } from '../../state/drafts';
 import { FactRowComponent } from '../fact-row/fact-row.component';
 import { holdsFocus, moveFocusOut } from '../row-focus';
 
 type Mode = 'view' | 'edit' | 'remove';
 type Field = 'name' | 'aliases' | 'kind';
-
-interface Draft {
-  name: string;
-  aliases: string;
-  kind: StateEntityKindDto;
-  opened: StateEntityDto;
-}
 
 const formFields: ReadonlySet<string> = new Set<Field>(['name', 'aliases', 'kind']);
 
@@ -42,7 +31,7 @@ const formFields: ReadonlySet<string> = new Set<Field>(['name', 'aliases', 'kind
   selector: 'app-entity-row',
   templateUrl: './entity-row.component.html',
 })
-export class EntityRowComponent implements OnInit, OnDestroy {
+export class EntityRowComponent {
   readonly entity = input.required<StateEntityDto>();
   readonly campaignId = input.required<string>();
 
@@ -50,56 +39,34 @@ export class EntityRowComponent implements OnInit, OnDestroy {
   private readonly store = inject(CampaignStateStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly kindOptions = entityKindOptions;
   protected readonly histories = computed(() => factHistories(this.entity().facts));
   protected readonly aliases = computed(() => this.entity().aliases.join(', '));
-  protected readonly mode = signal<Mode>('view');
+  /** The open form, which outlives this row when the list builds it again. */
+  protected readonly draft = computed(() => this.store.entityDrafts.get(this.entity().id));
+  private readonly removing = signal(false);
+  protected readonly mode = computed<Mode>(() =>
+    this.draft() ? 'edit' : this.removing() ? 'remove' : 'view',
+  );
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly fieldErrors = signal<Partial<Record<Field, string>>>({});
 
-  protected editName = '';
-  /** One alias per line, because a name may contain commas. */
-  protected editAliases = '';
-  protected editKind: StateEntityKindDto = 'npc';
-  /** The entity as it was when the form opened: only what the GM changed is sent. */
-  private opened: StateEntityDto | undefined;
-
-  /** Opens again the form that was open when this row was last built. */
-  ngOnInit(): void {
-    const draft = this.store.drafts.get(this.entity().id) as Draft | undefined;
-    if (draft) {
-      this.store.drafts.delete(this.entity().id);
-      this.editName = draft.name;
-      this.editAliases = draft.aliases;
-      this.editKind = draft.kind;
-      this.opened = draft.opened;
-      this.mode.set('edit');
-    }
-  }
-
-  /** Keeps an open form for when the row is built again. */
-  ngOnDestroy(): void {
-    if (this.mode() === 'edit' && !this.busy() && this.opened) {
-      const draft: Draft = {
-        name: this.editName,
-        aliases: this.editAliases,
-        kind: this.editKind,
-        opened: this.opened,
-      };
-      this.store.drafts.set(this.entity().id, draft);
-    }
-  }
-
   protected open(mode: Exclude<Mode, 'view'>): void {
     const entity = this.entity();
-    this.opened = entity;
-    this.editName = entity.name;
-    this.editAliases = entity.aliases.join('\n');
-    this.editKind = entity.kind;
     this.clearErrors();
-    this.mode.set(mode);
+    if (mode === 'edit') {
+      this.store.entityDrafts.open(entity.id, {
+        name: entity.name,
+        aliases: entity.aliases.join('\n'),
+        kind: entity.kind,
+        opened: entity,
+      });
+    } else {
+      this.removing.set(true);
+    }
     this.focusAfterRender('[data-entity-autofocus]');
   }
 
@@ -109,13 +76,14 @@ export class EntityRowComponent implements OnInit, OnDestroy {
     }
     const opened = this.mode();
     this.clearErrors();
-    this.mode.set('view');
+    this.removing.set(false);
+    this.store.entityDrafts.close(this.entity().id);
     this.focusAfterRender(`[data-entity-action="${opened}"]`);
   }
 
-  protected save(): Promise<void> {
-    const opened = this.opened ?? this.entity();
-    const written = this.editAliases
+  protected save(draft: EntityDraft): Promise<void> {
+    const { opened } = draft;
+    const written = draft.aliases
       .split('\n')
       .map((alias) => alias.trim())
       .filter((alias) => alias !== '');
@@ -124,17 +92,17 @@ export class EntityRowComponent implements OnInit, OnDestroy {
       (alias) => !opened.aliases.includes(alias) && !written.includes(alias),
     );
     const request: EditStateEntityRequest = {
-      ...(this.editName !== opened.name && { name: this.editName }),
+      ...(draft.name !== opened.name && { name: draft.name }),
       ...(written.join('\n') !== opened.aliases.join('\n') && {
         aliases: [...written, ...addedMeanwhile],
       }),
-      ...(this.editKind !== opened.kind && { kind: this.editKind }),
+      ...(draft.kind !== opened.kind && { kind: draft.kind }),
     };
     return this.run(async (campaignId, { id }) => {
       const entity = await this.commands.editEntity(campaignId, id, request);
       return () => {
         const returnFocus = this.formHoldsFocus();
-        this.mode.set('view');
+        this.store.entityDrafts.close(id);
         this.store.updateEntity(entity, `«${entity.name}» guardada.`);
         if (returnFocus) {
           this.focusAfterRender('[data-entity-action="edit"]');
@@ -201,6 +169,7 @@ export class EntityRowComponent implements OnInit, OnDestroy {
 
   private leave(entityId: string, announcement: string): void {
     moveFocusOut(this.host.nativeElement, '[data-entity]');
+    this.store.entityDrafts.close(entityId);
     this.store.removeEntity(entityId, announcement);
   }
 
@@ -215,6 +184,9 @@ export class EntityRowComponent implements OnInit, OnDestroy {
   }
 
   private focusAfterRender(selector: string): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });

@@ -65,7 +65,7 @@ export class EntityListComponent {
 
   /**
    * A new kind or current value builds a row again elsewhere in the list. When that takes focus
-   * away, it returns to the same fact or entity, or to the section heading if it is not shown.
+   * away, it returns to the same field, fact or entity, or to the section heading if it is not shown.
    */
   private keepFocus(): void {
     const active = document.activeElement;
@@ -80,7 +80,8 @@ export class EntityListComponent {
     afterNextRender(
       () => {
         if (document.activeElement === document.body) {
-          const target = document.getElementById(heading);
+          const field = active.id ? document.getElementById(active.id) : null;
+          const target = field ?? document.getElementById(heading);
           target?.closest('details')?.setAttribute('open', '');
           (target ?? document.getElementById('workspace-section-heading'))?.focus();
         }

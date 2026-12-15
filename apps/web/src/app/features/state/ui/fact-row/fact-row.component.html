@@ -30,66 +30,72 @@
 
     @switch (mode()) {
       @case ('edit') {
-        <form class="flex flex-col gap-4 bg-surface-sunken p-4" (ngSubmit)="save()" novalidate>
-          <div>
-            <label [for]="'fact-key-' + id" class="mb-2 block">Clave</label>
-            <input
-              data-autofocus
-              type="text"
-              name="key"
-              class="field-input w-full"
-              [id]="'fact-key-' + id"
-              [(ngModel)]="editKey"
-              [attr.aria-invalid]="fieldErrors().key ? 'true' : null"
-              [attr.aria-describedby]="fieldErrors().key ? 'fact-key-error-' + id : null"
-            />
-            @if (fieldErrors().key; as message) {
-              <p [id]="'fact-key-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
-                {{ message }}
-              </p>
-            }
-          </div>
-          <div>
-            <label [for]="'fact-value-' + id" class="mb-2 block">Valor</label>
-            <input
-              type="text"
-              name="value"
-              class="field-input w-full"
-              [id]="'fact-value-' + id"
-              [(ngModel)]="editValue"
-              [attr.aria-invalid]="fieldErrors().value ? 'true' : null"
-              [attr.aria-describedby]="
-                (fieldErrors().value ? 'fact-value-error-' : 'fact-value-hint-') + id
-              "
-            />
-            @if (fieldErrors().value; as message) {
-              <p [id]="'fact-value-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
-                {{ message }}
-              </p>
-            } @else {
-              <p [id]="'fact-value-hint-' + id" class="mt-2 text-ink-secondary">
-                Conserva su cita y queda marcado como editado.
-              </p>
-            }
-          </div>
-          <div class="flex flex-wrap gap-x-6">
-            <button
-              type="submit"
-              class="action-link py-2"
-              [attr.aria-disabled]="busy() ? 'true' : null"
-            >
-              Guardar dato
-            </button>
-            <button
-              type="button"
-              class="action-link py-2"
-              [attr.aria-disabled]="busy() ? 'true' : null"
-              (click)="close()"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
+        @if (draft(); as draft) {
+          <form
+            class="flex flex-col gap-4 bg-surface-sunken p-4"
+            (ngSubmit)="save(draft)"
+            novalidate
+          >
+            <div>
+              <label [for]="'fact-key-' + id" class="mb-2 block">Clave</label>
+              <input
+                data-autofocus
+                type="text"
+                name="key"
+                class="field-input w-full"
+                [id]="'fact-key-' + id"
+                [(ngModel)]="draft.key"
+                [attr.aria-invalid]="fieldErrors().key ? 'true' : null"
+                [attr.aria-describedby]="fieldErrors().key ? 'fact-key-error-' + id : null"
+              />
+              @if (fieldErrors().key; as message) {
+                <p [id]="'fact-key-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                  {{ message }}
+                </p>
+              }
+            </div>
+            <div>
+              <label [for]="'fact-value-' + id" class="mb-2 block">Valor</label>
+              <input
+                type="text"
+                name="value"
+                class="field-input w-full"
+                [id]="'fact-value-' + id"
+                [(ngModel)]="draft.value"
+                [attr.aria-invalid]="fieldErrors().value ? 'true' : null"
+                [attr.aria-describedby]="
+                  (fieldErrors().value ? 'fact-value-error-' : 'fact-value-hint-') + id
+                "
+              />
+              @if (fieldErrors().value; as message) {
+                <p [id]="'fact-value-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                  {{ message }}
+                </p>
+              } @else {
+                <p [id]="'fact-value-hint-' + id" class="mt-2 text-ink-secondary">
+                  Conserva su cita y queda marcado como editado.
+                </p>
+              }
+            </div>
+            <div class="flex flex-wrap gap-x-6">
+              <button
+                type="submit"
+                class="action-link py-2"
+                [attr.aria-disabled]="busy() ? 'true' : null"
+              >
+                Guardar dato
+              </button>
+              <button
+                type="button"
+                class="action-link py-2"
+                [attr.aria-disabled]="busy() ? 'true' : null"
+                (click)="close()"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        }
       }
       @case ('remove') {
         <div

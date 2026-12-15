@@ -7,6 +7,7 @@ import {
 import { connectSourceEvents, SOURCE_EVENT_SOURCE_FACTORY } from '../../sources/api/source-events';
 import { StateCommands } from '../api/state-commands.service';
 import { connectStateEvents, STATE_EVENT_SOURCE_FACTORY } from '../api/state-events';
+import { Drafts, EntityDraft, FactDraft } from './drafts';
 
 type Connection = 'connecting' | 'live' | 'offline';
 
@@ -44,11 +45,8 @@ export class CampaignStateStore {
   readonly offline = computed(
     () => this.stateStream() === 'offline' || this.sourceStream() === 'offline',
   );
-  /**
-   * Corrections being written, by the id of their entity or fact. A row can be built again while its
-   * form is open, when its kind or the current value changes or the filter hides it.
-   */
-  readonly drafts = new Map<string, unknown>();
+  readonly entityDrafts = new Drafts<EntityDraft>();
+  readonly factDrafts = new Drafts<FactDraft>();
   /** Latest change, for a polite live region. */
   readonly announcement = signal('');
 
@@ -67,7 +65,8 @@ export class CampaignStateStore {
     this.reloadAgain = false;
     this.loadedProposals.set([]);
     this.decided.set(new Set());
-    this.drafts.clear();
+    this.entityDrafts.clear();
+    this.factDrafts.clear();
     this.entities.set([]);
     this.loadState.set('loading');
     this.stale.set(false);

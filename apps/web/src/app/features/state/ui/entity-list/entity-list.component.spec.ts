@@ -190,13 +190,55 @@ describe('EntityListComponent', () => {
     button('Editar').click();
     await settle();
     await type('input[name="value"]', 'El vado');
+    element('input[name="value"]').focus();
 
     void store.reload();
     const newer = fact({ id: 'f2', value: 'El faro', sessionNumber: 6 });
     await flushState([entity({ id: 'e1', facts: [newer, { ...edited, current: false }] })]);
-    expect((element('details[open] input[name="value"]') as HTMLInputElement).value).toBe(
-      'El vado',
-    );
+    const field = element('details[open] input[name="value"]') as HTMLInputElement;
+    expect(field.value).toBe('El vado');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps an open fact form when its entity moves to an earlier kind', async () => {
+    const other = entity({ id: 'e2', name: 'Tomás' });
+    const harbour = entity({ id: 'e3', name: 'Puerto Gris', kind: 'place' });
+    const moving = entity({
+      id: 'e1',
+      name: 'El Ancla',
+      kind: 'place',
+      facts: [fact({ id: 'f1' })],
+    });
+    await flushState([other, moving, harbour]);
+    button('Editar').click();
+    await settle();
+    await type('input[name="value"]', 'El vado');
+
+    void store.reload();
+    await flushState([{ ...moving, kind: 'npc' }, other, harbour]);
+    expect(texts('h5')).toEqual(['El Ancla', 'Tomás', 'Puerto Gris']);
+    expect((element('input[name="value"]') as HTMLInputElement).value).toBe('El vado');
+
+    button('Cancelar').click();
+    await type('#state-entity-filter', 'nadie');
+    await type('#state-entity-filter', '');
+    expect(host().querySelector('form')).toBeNull();
+  });
+
+  it('keeps a correction that could not be saved while its row was hidden', async () => {
+    await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1' })] })]);
+    button('Editar').click();
+    await settle();
+    await type('input[name="value"]', 'El vado');
+    submit();
+    await type('#state-entity-filter', 'nadie');
+    http
+      .expectOne({ method: 'PATCH', url: `${stateUrl}/facts/f1` })
+      .flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+
+    await type('#state-entity-filter', '');
+    expect((element('input[name="value"]') as HTMLInputElement).value).toBe('El vado');
   });
 
   it('shows the previous value and focuses it after deleting the current one', async () => {

@@ -2,6 +2,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -34,6 +35,7 @@ export class SourceProposalsComponent {
   private readonly store = inject(StateSourcesStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly source = computed(() => this.store.sources().get(this.sourceId()));
   protected readonly runState = computed(() => this.source()?.run?.state);
@@ -109,7 +111,7 @@ export class SourceProposalsComponent {
     } catch (error) {
       const { code } = toStateApiError(error);
       await this.store.reload();
-      if (code !== 'state_run_in_progress') {
+      if (code !== 'state_run_in_progress' && !this.destroyRef.destroyed) {
         this.refusal.set({ message: stateErrorMessage(code), status: this.status() });
         this.focusRefusal();
       }

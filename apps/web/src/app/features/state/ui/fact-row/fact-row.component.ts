@@ -2,11 +2,11 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
   input,
-  OnDestroy,
   OnInit,
   signal,
 } from '@angular/core';
@@ -16,17 +16,12 @@ import { knowledgeStatusLabel } from '../../../sources/models/source-status';
 import { StateApiError, stateErrorMessage, toStateApiError } from '../../api/state-api-error';
 import { StateCommands } from '../../api/state-commands.service';
 import { CampaignStateStore } from '../../state/campaign-state.store';
+import { FactDraft } from '../../state/drafts';
 import { holdsFocus, moveFocusOut } from '../row-focus';
 import { StateCitationComponent } from '../state-citation/state-citation.component';
 
 type Mode = 'view' | 'edit' | 'remove';
 type Field = 'key' | 'value';
-
-interface Draft {
-  key: string;
-  value: string;
-  opened: StateFactDto;
-}
 
 const formFields: ReadonlySet<string> = new Set<Field>(['key', 'value']);
 
@@ -36,7 +31,7 @@ const formFields: ReadonlySet<string> = new Set<Field>(['key', 'value']);
   selector: 'app-fact-row',
   templateUrl: './fact-row.component.html',
 })
-export class FactRowComponent implements OnInit, OnDestroy {
+export class FactRowComponent implements OnInit {
   readonly fact = input.required<StateFactDto>();
   readonly campaignId = input.required<string>();
   readonly entityName = input.required<string>();
@@ -47,9 +42,15 @@ export class FactRowComponent implements OnInit, OnDestroy {
   private readonly store = inject(CampaignStateStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly knowledgeStatusLabel = knowledgeStatusLabel;
-  protected readonly mode = signal<Mode>('view');
+  /** The open form, which outlives this row when the list builds it again. */
+  protected readonly draft = computed(() => this.store.factDrafts.get(this.fact().id));
+  private readonly removing = signal(false);
+  protected readonly mode = computed<Mode>(() =>
+    this.draft() ? 'edit' : this.removing() ? 'remove' : 'view',
+  );
   protected readonly citationOpen = signal(false);
   /** The change being sent; looking for a citation takes a few seconds and says so. */
   protected readonly busy = signal<'change' | 'recite' | null>(null);
@@ -67,31 +68,12 @@ export class FactRowComponent implements OnInit, OnDestroy {
     }
   });
 
-  protected editKey = '';
-  protected editValue = '';
-  /** The fact as it was when the form opened: only what the GM changed is sent. */
-  private opened: StateFactDto | undefined;
-
-  /** Opens again the form that was open when this row was last built. */
+  /** A form left open in a value that has since been superseded must not stay folded away. */
   ngOnInit(): void {
-    const draft = this.store.drafts.get(this.fact().id) as Draft | undefined;
-    if (draft) {
-      this.store.drafts.delete(this.fact().id);
-      this.editKey = draft.key;
-      this.editValue = draft.value;
-      this.opened = draft.opened;
-      this.mode.set('edit');
+    if (this.draft()) {
       afterNextRender(() => this.host.nativeElement.closest('details')?.setAttribute('open', ''), {
         injector: this.injector,
       });
-    }
-  }
-
-  /** Keeps an open form for when the row is built again, such as when its value is superseded. */
-  ngOnDestroy(): void {
-    if (this.mode() === 'edit' && !this.busy() && this.opened) {
-      const draft: Draft = { key: this.editKey, value: this.editValue, opened: this.opened };
-      this.store.drafts.set(this.fact().id, draft);
     }
   }
 
@@ -100,11 +82,12 @@ export class FactRowComponent implements OnInit, OnDestroy {
       return;
     }
     const fact = this.fact();
-    this.opened = fact;
-    this.editKey = fact.key;
-    this.editValue = fact.value;
     this.clearMessages();
-    this.mode.set(mode);
+    if (mode === 'edit') {
+      this.store.factDrafts.open(fact.id, { key: fact.key, value: fact.value, opened: fact });
+    } else {
+      this.removing.set(true);
+    }
     this.focusAfterRender('[data-autofocus]');
   }
 
@@ -114,21 +97,22 @@ export class FactRowComponent implements OnInit, OnDestroy {
     }
     const opened = this.mode();
     this.clearMessages();
-    this.mode.set('view');
+    this.removing.set(false);
+    this.store.factDrafts.close(this.fact().id);
     this.focusAfterRender(`[data-action="${opened}"]`);
   }
 
-  protected save(): Promise<void> {
-    const opened = this.opened ?? this.fact();
+  protected save(draft: FactDraft): Promise<void> {
+    const { opened } = draft;
     const request: EditStateFactRequest = {
-      ...(this.editKey !== opened.key && { key: this.editKey }),
-      ...(this.editValue !== opened.value && { value: this.editValue }),
+      ...(draft.key !== opened.key && { key: draft.key }),
+      ...(draft.value !== opened.value && { value: draft.value }),
     };
     return this.run('change', async (campaignId, { id }) => {
       const fact = await this.commands.editFact(campaignId, id, request);
       return () => {
         const returnFocus = holdsFocus(this.host.nativeElement);
-        this.mode.set('view');
+        this.store.factDrafts.close(id);
         this.store.updateFact(
           fact,
           `Guardado en «${this.entityName()}»: ${fact.key}, ${fact.value}.`,
@@ -237,6 +221,7 @@ export class FactRowComponent implements OnInit, OnDestroy {
 
   private leave(factId: string, announcement: string): void {
     moveFocusOut(this.host.nativeElement, '[data-fact]');
+    this.store.factDrafts.close(factId);
     this.store.removeFact(factId, announcement);
   }
 
@@ -247,6 +232,9 @@ export class FactRowComponent implements OnInit, OnDestroy {
   }
 
   private focusAfterRender(selector: string): void {
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
