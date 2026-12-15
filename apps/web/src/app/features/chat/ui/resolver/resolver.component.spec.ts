@@ -248,6 +248,7 @@ function citation(number: number, sourceTitle: string): ChatCitationDto {
     startLine: 1,
     endLine: 1,
     text: 'Texto.',
+    fact: null,
   };
 }
 

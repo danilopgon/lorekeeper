@@ -586,6 +586,7 @@ function citation(overrides: Partial<ChatCitationDto>): ChatCitationDto {
     startLine: 3,
     endLine: 7,
     text: 'Tomás muere en el río.',
+    fact: null,
     ...overrides,
   };
 }

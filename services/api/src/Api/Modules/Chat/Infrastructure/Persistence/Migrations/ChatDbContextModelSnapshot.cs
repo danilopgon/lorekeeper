@@ -102,6 +102,8 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
 
                     b.ToTable("chat_citations", null, t =>
                         {
+                            t.HasCheckConstraint("ck_chat_citations_fact", "num_nonnulls(fact_id, fact_entity, fact_key, fact_value, fact_edited) = 0 OR (role = 'cited' AND num_nonnulls(fact_id, fact_entity, fact_key, fact_value, fact_edited) = 5)");
+
                             t.HasCheckConstraint("ck_chat_citations_knowledge_status", "knowledge_status IN ('unknown', 'preparation', 'occurred', 'canon')");
 
                             t.HasCheckConstraint("ck_chat_citations_number", "(role = 'cited') = (number IS NOT NULL)");
@@ -238,6 +240,44 @@ namespace Api.Modules.Chat.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_chat_citations_turn");
+
+                    b.OwnsOne("Api.Modules.Chat.Domain.ChatCitedFact", "Fact", b1 =>
+                        {
+                            b1.Property<Guid>("ChatCitationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<bool>("Edited")
+                                .HasColumnType("boolean")
+                                .HasColumnName("fact_edited");
+
+                            b1.Property<string>("Entity")
+                                .IsRequired()
+                                .HasColumnType("varchar(120)")
+                                .HasColumnName("fact_entity");
+
+                            b1.Property<Guid>("FactId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("fact_id");
+
+                            b1.Property<string>("Key")
+                                .IsRequired()
+                                .HasColumnType("varchar(60)")
+                                .HasColumnName("fact_key");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasColumnType("varchar(300)")
+                                .HasColumnName("fact_value");
+
+                            b1.HasKey("ChatCitationId");
+
+                            b1.ToTable("chat_citations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ChatCitationId");
+                        });
+
+                    b.Navigation("Fact");
                 });
 
             modelBuilder.Entity("Api.Modules.Chat.Domain.ChatTurn", b =>
