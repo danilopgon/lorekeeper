@@ -1,0 +1,189 @@
+@let id = fact().id;
+<div class="flex flex-col gap-1">
+  <div
+    data-fact
+    class="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_1fr] sm:items-baseline"
+    tabindex="-1"
+  >
+    <p class="min-w-0 font-mono text-sm wrap-break-word text-pimenton-deep">{{ fact().key }}</p>
+    <div class="min-w-0">
+      <p
+        class="text-lg wrap-break-word"
+        [class]="fact().current ? 'font-semibold' : 'text-ink-secondary'"
+      >
+        {{ fact().value }}
+      </p>
+      <p class="text-ink-secondary">
+        Sesión {{ fact().sessionNumber }} · {{ knowledgeStatusLabel(fact().knowledgeStatus) }}
+        @if (fact().edited) {
+          · <span class="font-semibold text-ink-primary">editado</span>
+        }
+      </p>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-2 sm:pl-[11.5rem]">
+    @if (reviewReason(); as reason) {
+      <p class="font-semibold text-pimenton-deep">{{ reason }}</p>
+    }
+
+    @switch (mode()) {
+      @case ('edit') {
+        <form class="flex flex-col gap-4 bg-surface-sunken p-4" (ngSubmit)="save()" novalidate>
+          <div>
+            <label [for]="'fact-key-' + id" class="mb-2 block">Clave</label>
+            <input
+              data-autofocus
+              type="text"
+              name="key"
+              class="field-input w-full"
+              [id]="'fact-key-' + id"
+              [(ngModel)]="editKey"
+              [attr.aria-invalid]="fieldErrors().key ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().key ? 'fact-key-error-' + id : null"
+            />
+            @if (fieldErrors().key; as message) {
+              <p [id]="'fact-key-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            }
+          </div>
+          <div>
+            <label [for]="'fact-value-' + id" class="mb-2 block">Valor</label>
+            <input
+              type="text"
+              name="value"
+              class="field-input w-full"
+              [id]="'fact-value-' + id"
+              [(ngModel)]="editValue"
+              [attr.aria-invalid]="fieldErrors().value ? 'true' : null"
+              [attr.aria-describedby]="
+                (fieldErrors().value ? 'fact-value-error-' : 'fact-value-hint-') + id
+              "
+            />
+            @if (fieldErrors().value; as message) {
+              <p [id]="'fact-value-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            } @else {
+              <p [id]="'fact-value-hint-' + id" class="mt-2 text-ink-secondary">
+                Conserva su cita y queda marcado como editado.
+              </p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-x-6">
+            <button
+              type="submit"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+            >
+              Guardar dato
+            </button>
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="close()"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      }
+      @case ('remove') {
+        <div
+          class="flex flex-col gap-3 bg-surface-sunken p-4"
+          role="group"
+          aria-label="Confirmar el borrado"
+        >
+          <p data-autofocus tabindex="-1" class="wrap-break-word">
+            ¿Borrar «{{ fact().key }}: {{ fact().value }}»?
+            @if (replaces()) {
+              Volverá a valer el valor anterior.
+            }
+            La fuente podrá proponerlo otra vez.
+          </p>
+          <div class="flex flex-wrap gap-x-6">
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="remove()"
+            >
+              Borrar
+            </button>
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="close()"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      }
+      @default {
+        <div
+          class="flex flex-wrap gap-x-6"
+          role="group"
+          [attr.aria-label]="'Acciones de ' + fact().key + ': ' + fact().value"
+        >
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-expanded]="citationOpen()"
+            [attr.aria-controls]="citationOpen() ? 'fact-citation-' + id : null"
+            (click)="citationOpen.set(!citationOpen())"
+          >
+            Ver la cita
+          </button>
+          @if (fact().review) {
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="keep()"
+            >
+              Mantener
+            </button>
+          }
+          @if (fact().review === 'source_updated') {
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="recite()"
+            >
+              {{ busy() === 'recite' ? 'Buscando en la fuente…' : 'Re-citar' }}
+            </button>
+          }
+          <button type="button" class="action-link py-2" data-action="edit" (click)="open('edit')">
+            Editar
+          </button>
+          <button
+            type="button"
+            class="action-link py-2"
+            data-action="remove"
+            (click)="open('remove')"
+          >
+            Borrar
+          </button>
+        </div>
+      }
+    }
+
+    <p class="-mt-2 text-ink-secondary not-empty:mt-0" role="status">{{ notice() }}</p>
+    @if (error(); as message) {
+      <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+    }
+    @if (citationOpen()) {
+      <div [id]="'fact-citation-' + id">
+        <p class="mb-1 font-mono text-sm font-semibold wrap-break-word text-pimenton-deep">
+          {{ fact().citation.sourceTitle }}
+        </p>
+        <app-state-citation [campaignId]="campaignId()" [citation]="fact().citation" />
+      </div>
+    }
+  </div>
+</div>

@@ -1,5 +1,9 @@
 import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
-import { StateEntityDto, StateProposalDto } from '../../../shared/api/generated/state';
+import {
+  StateEntityDto,
+  StateFactDto,
+  StateProposalDto,
+} from '../../../shared/api/generated/state';
 import { connectSourceEvents, SOURCE_EVENT_SOURCE_FACTORY } from '../../sources/api/source-events';
 import { StateCommands } from '../api/state-commands.service';
 import { connectStateEvents, STATE_EVENT_SOURCE_FACTORY } from '../api/state-events';
@@ -146,6 +150,42 @@ export class CampaignStateStore {
     this.loadedProposals.update((proposals) => proposals.filter(({ id }) => id !== proposalId));
     this.announcement.set(announcement);
     void this.reload();
+  }
+
+  /** Shows an edited entity at once and reloads, because a new name can match proposals. */
+  updateEntity(entity: StateEntityDto, announcement: string): void {
+    this.entities.update((entities) =>
+      entities.map((current) => (current.id === entity.id ? entity : current)),
+    );
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Takes a deleted entity off the list and reloads. */
+  removeEntity(entityId: string, announcement: string): void {
+    this.entities.update((entities) => entities.filter(({ id }) => id !== entityId));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Shows a changed fact at once and reloads, because its key decides which value is current. */
+  updateFact(fact: StateFactDto, announcement: string): void {
+    this.changeFacts((facts) => facts.map((current) => (current.id === fact.id ? fact : current)));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Takes a deleted fact off its entity and reloads. */
+  removeFact(factId: string, announcement: string): void {
+    this.changeFacts((facts) => facts.filter(({ id }) => id !== factId));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  private changeFacts(change: (facts: StateFactDto[]) => StateFactDto[]): void {
+    this.entities.update((entities) =>
+      entities.map((entity) => ({ ...entity, facts: change(entity.facts) })),
+    );
   }
 
   private receive(stream: WritableSignal<Connection>, message: string): void {

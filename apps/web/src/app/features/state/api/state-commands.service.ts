@@ -4,15 +4,23 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
   AcceptStateProposalRequest,
+  EditStateEntityRequest,
+  EditStateFactRequest,
+  RecitedStateFactDto,
   StateEntityDto,
+  StateFactDto,
   StateProposalDto,
   StateSourceDto,
 } from '../../../shared/api/generated/state';
 import {
   zAcceptStateProposalResponse,
+  zEditStateEntityResponse,
+  zEditStateFactResponse,
+  zKeepStateFactResponse,
   zListStateEntitiesResponse,
   zListStateProposalsResponse,
   zListStateSourcesResponse,
+  zReciteStateFactResponse,
   zRequestStateProposalRunResponse,
 } from '../../../shared/api/generated/state/zod.gen';
 import { toStateApiError } from './state-api-error';
@@ -60,6 +68,56 @@ export class StateCommands {
     );
   }
 
+  /** Changes an entity's name, aliases or kind; a field left out stays as it is. */
+  editEntity(
+    campaignId: string,
+    entityId: string,
+    request: EditStateEntityRequest,
+  ): Promise<StateEntityDto> {
+    return this.send(
+      this.http.patch<unknown>(entityUrl(campaignId, entityId), request),
+      zEditStateEntityResponse.parse,
+    );
+  }
+
+  /** Deletes an entity with its facts. */
+  deleteEntity(campaignId: string, entityId: string): Promise<void> {
+    return this.send(this.http.delete<unknown>(entityUrl(campaignId, entityId)), () => undefined);
+  }
+
+  /** Changes a fact's key or value and marks it as edited; a field left out stays as it is. */
+  editFact(
+    campaignId: string,
+    factId: string,
+    request: EditStateFactRequest,
+  ): Promise<StateFactDto> {
+    return this.send(
+      this.http.patch<unknown>(factUrl(campaignId, factId), request),
+      zEditStateFactResponse.parse,
+    );
+  }
+
+  /** Deletes a fact; its source may propose it again. */
+  deleteFact(campaignId: string, factId: string): Promise<void> {
+    return this.send(this.http.delete<unknown>(factUrl(campaignId, factId)), () => undefined);
+  }
+
+  /** Clears a fact's review flag and keeps its citation. */
+  keepFact(campaignId: string, factId: string): Promise<StateFactDto> {
+    return this.send(
+      this.http.post<unknown>(`${factUrl(campaignId, factId)}/keep`, null),
+      zKeepStateFactResponse.parse,
+    );
+  }
+
+  /** Looks for the fact in its source's current version; when found, its citation moves there. */
+  reciteFact(campaignId: string, factId: string): Promise<RecitedStateFactDto> {
+    return this.send(
+      this.http.post<unknown>(`${factUrl(campaignId, factId)}/recite`, null),
+      zReciteStateFactResponse.parse,
+    );
+  }
+
   /** What each non-removed source can propose, with its run and pending proposals. */
   async sources(campaignId: string): Promise<StateSourceDto[]> {
     const result = await this.send(
@@ -92,6 +150,14 @@ export class StateCommands {
 /** Root URL of a campaign's state. */
 export function stateUrl(campaignId: string): string {
   return `${environment.apiBaseUrl}/api/campaigns/${encodeURIComponent(campaignId)}/state`;
+}
+
+function entityUrl(campaignId: string, entityId: string): string {
+  return `${stateUrl(campaignId)}/entities/${encodeURIComponent(entityId)}`;
+}
+
+function factUrl(campaignId: string, factId: string): string {
+  return `${stateUrl(campaignId)}/facts/${encodeURIComponent(factId)}`;
 }
 
 function proposalUrl(campaignId: string, proposalId: string): string {

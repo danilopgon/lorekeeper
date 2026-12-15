@@ -1,0 +1,45 @@
+<section aria-labelledby="state-entities-heading">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <h3 id="state-entities-heading" class="text-2xl">Entidades</h3>
+    @if (countFolio(); as folio) {
+      <p class="folio">{{ folio }}</p>
+    }
+  </div>
+
+  @if (store.entities().length === 0) {
+    <p class="mt-3 text-ink-secondary">
+      Aún no hay entidades. Se crean al aceptar propuestas: personajes, lugares, facciones y
+      objetos, cada uno con sus datos.
+    </p>
+  } @else {
+    @if (flagged(); as message) {
+      <p class="mt-3 font-semibold text-pimenton-deep">{{ message }}</p>
+    }
+    <div class="mt-4">
+      <label for="state-entity-filter" class="mb-2 block text-lg">Filtrar por nombre</label>
+      <input
+        id="state-entity-filter"
+        type="search"
+        autocomplete="off"
+        class="field-input w-full max-w-md"
+        [(ngModel)]="filter"
+      />
+    </div>
+    <p class="sr-only" role="status">{{ resultCount() }}</p>
+
+    @for (group of groups(); track group.kind) {
+      <section class="codex-rule mt-6" [attr.aria-labelledby]="'state-kind-' + group.kind">
+        <h4 [id]="'state-kind-' + group.kind" class="text-xl">{{ group.label }}</h4>
+        <ul class="m-0 list-none p-0" [attr.aria-labelledby]="'state-kind-' + group.kind">
+          @for (entity of group.entities; track entity.id) {
+            <li class="border-b border-dotted border-border-strong py-6 last:border-b-0">
+              <app-entity-row [entity]="entity" [campaignId]="campaignId()" />
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="mt-6 text-ink-secondary">Ninguna entidad se llama así.</p>
+    }
+  }
+</section>
