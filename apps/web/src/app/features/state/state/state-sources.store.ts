@@ -5,7 +5,7 @@ import { connectStateEvents, STATE_EVENT_SOURCE_FACTORY } from '../api/state-eve
 
 /**
  * What each source of one campaign can propose: whether it may, its run and its pending proposals.
- * It complements the source list, so a failed load shows nothing here and the list still works.
+ * It complements the source list, which still works when this fails to load.
  * Provide it per page so it ends with the page.
  */
 @Injectable()
@@ -22,8 +22,14 @@ export class StateSourcesStore {
   /** By source id; empty until loaded. */
   readonly sources = signal<ReadonlyMap<string, StateSourceDto>>(new Map());
 
+  /** The last load failed, so what is shown may be missing or out of date. */
+  readonly stale = signal(false);
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.disconnect?.());
+    inject(DestroyRef).onDestroy(() => {
+      this.disconnect?.();
+      this.campaignId = undefined;
+    });
   }
 
   /** Loads the campaign's sources and follows their runs and proposals. */
@@ -33,6 +39,7 @@ export class StateSourcesStore {
     this.inflight = undefined;
     this.reloadAgain = false;
     this.sources.set(new Map());
+    this.stale.set(false);
     void this.reload();
     this.disconnect = connectStateEvents(this.eventSourceFactory, campaignId, (message) => {
       if (message !== 'disconnected') {
@@ -58,9 +65,12 @@ export class StateSourcesStore {
       const sources = await this.commands.sources(campaignId);
       if (this.inflight === request) {
         this.sources.set(new Map(sources.map((source) => [source.sourceId, source])));
+        this.stale.set(false);
       }
     } catch {
-      // What was loaded stays; the next event or source change loads it again.
+      if (this.inflight === request) {
+        this.stale.set(true);
+      }
     }
     if (this.inflight !== request) {
       return;
@@ -79,9 +89,7 @@ export class StateSourcesStore {
       return;
     }
     this.sources.update((current) => new Map(current).set(sourceId, source));
-    if (this.inflight) {
-      // The running reload may have read the source before its run was queued.
-      this.reloadAgain = true;
-    }
+    // The run may have moved on while its answer was on the way.
+    void this.reload();
   }
 }

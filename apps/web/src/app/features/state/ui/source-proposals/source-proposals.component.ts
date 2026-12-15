@@ -61,7 +61,13 @@ export class SourceProposalsComponent {
   });
 
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  private readonly refusal = signal<{ message: string; status: string } | null>(null);
+  private readonly status = computed(() => `${this.source()?.proposable} ${this.runState()}`);
+  /** Why the last request failed, until what the source can do changes. */
+  protected readonly error = computed(() => {
+    const refusal = this.refusal();
+    return refusal?.status === this.status() ? refusal.message : null;
+  });
   /** Set only when a run ends, so loading the page announces nothing. */
   protected readonly announcement = signal('');
   private previousRun: StateRunStateDto | undefined;
@@ -71,6 +77,9 @@ export class SourceProposalsComponent {
       const state = this.runState();
       untracked(() => {
         const wasRunning = this.previousRun === 'queued' || this.previousRun === 'processing';
+        if (wasRunning !== this.running()) {
+          this.keepFocus();
+        }
         if (wasRunning && state === 'succeeded') {
           this.announcement.set(
             `«${this.sourceTitle()}»: ${this.pending() ?? 'sin propuestas pendientes'}.`,
@@ -88,29 +97,29 @@ export class SourceProposalsComponent {
       return;
     }
     this.busy.set(true);
-    this.error.set(null);
+    this.refusal.set(null);
     this.announcement.set('');
     try {
       await this.store.propose(this.campaignId(), this.sourceId());
-      this.focusRun();
     } catch (error) {
       const { code } = toStateApiError(error);
-      void this.store.reload();
-      if (code === 'state_run_in_progress') {
-        this.focusRun();
-      } else {
-        this.error.set(stateErrorMessage(code));
+      await this.store.reload();
+      if (code !== 'state_run_in_progress') {
+        this.refusal.set({ message: stateErrorMessage(code), status: this.status() });
       }
     } finally {
       this.busy.set(false);
     }
   }
 
-  /** The action gives way to the run's progress, so focus moves there. */
-  private focusRun(): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[data-run]')?.focus(),
-      { injector: this.injector },
-    );
+  /** The action and the run's progress replace each other: focus on one moves to the other. */
+  private keepFocus(): void {
+    const focused = this.host.nativeElement.querySelector('button:focus, [data-run]:focus');
+    if (focused) {
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('button, [data-run]')?.focus(),
+        { injector: this.injector },
+      );
+    }
   }
 }

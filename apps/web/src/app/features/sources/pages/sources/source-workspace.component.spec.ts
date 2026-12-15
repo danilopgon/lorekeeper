@@ -78,6 +78,10 @@ describe('SourceWorkspaceComponent', () => {
 
     expect(rowText()).toContain('Disponible');
     expect(buttons()).not.toContain('Proponer cambios de estado');
+    expect(text()).toContain('No se pudo comprobar qué fuentes pueden proponer');
+
+    http.match(stateSourcesUrl);
+    click('Volver a comprobar');
   });
 
   it('shows loading, then the empty state with file import open', async () => {

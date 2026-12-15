@@ -32,7 +32,7 @@ export class SourceWorkspaceComponent {
   readonly campaignName = input.required<string>();
 
   protected readonly store = inject(SourceListStore);
-  private readonly stateSources = inject(StateSourcesStore);
+  protected readonly stateSources = inject(StateSourcesStore);
   private readonly commands = inject(SourceCommands);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

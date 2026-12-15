@@ -76,9 +76,11 @@ describe('SourceProposalsComponent', () => {
 
   it('runs on request, follows the run and links to what it left pending', async () => {
     await flushList({});
+    button()?.focus();
     button()?.click();
     http.expectOne({ method: 'POST', url: runsUrl }).flush(stateSource({ run: 'queued' }));
     await settle();
+    await flushList({ run: 'queued' });
     expect(text()).toContain('Cambios de estado en cola');
     expect(button()).toBeNull();
     expect(document.activeElement?.textContent).toContain('en cola');
@@ -93,6 +95,7 @@ describe('SourceProposalsComponent', () => {
     expect(link?.textContent?.trim()).toBe('3 propuestas pendientes');
     expect(link?.getAttribute('href')).toBe(`/campaigns/${campaignId}/state`);
     expect(announcement()).toBe('«Sesión 5»: 3 propuestas pendientes.');
+    expect(document.activeElement).toBe(button());
   });
 
   it('says when a finished run left nothing pending, without announcing it on load', async () => {
@@ -109,11 +112,13 @@ describe('SourceProposalsComponent', () => {
     button()?.click();
     http.expectOne(runsUrl).flush(stateSource({ run: 'queued' }));
     await settle();
+    await flushList({ run: 'queued' });
     expect(text()).not.toContain('no está disponible');
   });
 
   it('shows the run in progress when one had already started', async () => {
     await flushList({});
+    button()?.focus();
     button()?.click();
     http
       .expectOne(runsUrl)
@@ -123,6 +128,21 @@ describe('SourceProposalsComponent', () => {
 
     expect(text()).toContain('Buscando cambios de estado');
     expect(host().querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(host().querySelector('[data-run]'));
+  });
+
+  it('leaves focus where the GM moved it while the run was requested', async () => {
+    await flushList({});
+    const elsewhere = document.createElement('input');
+    document.body.append(elsewhere);
+    button()?.click();
+    elsewhere.focus();
+    http.expectOne(runsUrl).flush(stateSource({ run: 'queued' }));
+    await settle();
+    await flushList({ run: 'queued' });
+
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 
   it('says why the action was refused and reloads', async () => {
@@ -137,6 +157,10 @@ describe('SourceProposalsComponent', () => {
     expect(host().querySelector('[role="alert"]')?.textContent).toContain(
       'Esta fuente ya no puede proponer cambios de estado.',
     );
+
+    void store.reload();
+    await flushList({});
+    expect(host().querySelector('[role="alert"]')).toBeNull();
   });
 
   async function flushList(options: Parameters<typeof stateSource>[0]): Promise<void> {
