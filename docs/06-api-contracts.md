@@ -522,7 +522,7 @@ In a `PATCH` an absent or `null` field stays as it is, and values equal to the c
 ### Proposals
 
 - `GET /state/proposals`: `200` with `{ "proposals": [StateProposalDto] }`, the pending ones, ordered by session, then source, then fragment.
-- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's; a fact whose key or value differs from it is `edited`. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above (`errors` names `entity.name`, `entity.kind`, `key` and `value`), `400 state_entity_id_invalid`, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
+- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's; a fact whose key or value differs from it is `edited`. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above (`errors` names `entity.id`, `entity.name`, `entity.kind`, `key` and `value`), `400 state_entity_id_invalid`, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
 - `POST /state/proposals/{proposalId}/reject`: `204`. Errors: `409 state_proposal_decided`, `409 state_proposal_stale`.
 
 ### Proposal runs by source
@@ -543,7 +543,7 @@ In a `PATCH` an absent or `null` field stays as it is, and values equal to the c
 
 ### `GET /state/events`
 
-A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources. Review flags and stale proposals are derived from sources (`03`), so the Estado page also subscribes to `GET /sources/events` and reloads on `source-changed` and `source-removed`.
+A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed` with `{ "campaignId": "…", "sourceId": "…" | null }` whenever a run changes state or proposals, entities or facts change. Clients reload what they show; a subscriber that falls behind is disconnected so it reloads, as in Sources. Review flags and stale proposals are derived from sources (`03`), so the Estado page also subscribes to `GET /sources/events` and reloads on `source-changed` and `source-removed`. An edit that changes nothing may also send the event.
 
 ## External integrations
 

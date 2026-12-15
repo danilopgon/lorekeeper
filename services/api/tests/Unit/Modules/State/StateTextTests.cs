@@ -12,6 +12,10 @@ public sealed class StateTextTests
     public void TheMatchFormIgnoresCaseAccentsAndSurroundingSpace(string text, string expected) =>
         StateText.MatchForm(text).Should().Be(expected);
 
+    [Fact]
+    public void TheMatchFormSkipsCharactersThatCannotBeNormalised() =>
+        StateText.MatchForm("Mirela\uFFFE Vos\uFFFF").Should().Be("mirela vos");
+
     [Theory]
     [InlineData("  Última   Ubicación ", "última ubicación")]
     [InlineData("estado\tactual", "estado actual")]

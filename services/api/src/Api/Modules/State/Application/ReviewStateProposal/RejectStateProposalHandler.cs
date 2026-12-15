@@ -19,7 +19,8 @@ public sealed class RejectStateProposalHandler(
             return key.Error!;
         }
 
-        var proposal = await state.LockProposalAsync(key.Value.CampaignId, key.Value.Id, cancellationToken);
+        await state.LockAsync(key.Value.CampaignId, cancellationToken);
+        var proposal = await state.FindProposalAsync(key.Value.CampaignId, key.Value.Id, cancellationToken);
         var refused = await ProposalReview.FindRefusalAsync(sender, proposal, cancellationToken);
         if (refused is not null || proposal is null)
         {

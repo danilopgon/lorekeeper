@@ -27,7 +27,8 @@ public sealed class EditStateEntityHandler(
         }
 
         var (campaignId, entityId) = key.Value;
-        if (await state.LockEntityAsync(campaignId, entityId, cancellationToken) is not { } entity)
+        await state.LockAsync(campaignId, cancellationToken);
+        if (await state.FindEntityAsync(campaignId, entityId, cancellationToken) is not { } entity)
         {
             await state.ReleaseAsync(cancellationToken);
             return StateId.Entity.NotFound;

@@ -34,7 +34,9 @@ public static partial class StateText
     /// <summary>The match form: names that differ only in case, accents or surrounding space are the same name (`03`).</summary>
     public static string MatchForm(string text)
     {
-        var letters = text.Trim().Normalize(NormalizationForm.FormD)
+        // Noncharacters and lone surrogates, which a note may contain, would make Normalize throw.
+        var valid = string.Concat(text.Trim().EnumerateRunes().Where(rune => (rune.Value & 0xFFFE) != 0xFFFE));
+        var letters = valid.Normalize(NormalizationForm.FormD)
             .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark);
         return string.Concat(letters).Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }

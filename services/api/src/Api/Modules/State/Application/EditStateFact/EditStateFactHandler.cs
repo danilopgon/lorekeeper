@@ -26,7 +26,8 @@ public sealed class EditStateFactHandler(
         }
 
         var (campaignId, factId) = key.Value;
-        if (await state.LockFactAsync(campaignId, factId, cancellationToken) is not { } fact)
+        await state.LockAsync(campaignId, cancellationToken);
+        if (await state.FindFactAsync(campaignId, factId, cancellationToken) is not { } fact)
         {
             await state.ReleaseAsync(cancellationToken);
             return StateId.Fact.NotFound;

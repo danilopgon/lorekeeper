@@ -12,25 +12,21 @@ public sealed class StateReviewRepository(StateDbContext dbContext) : IStateRevi
 
     private IDbContextTransaction? _transaction;
 
-    public async Task<StateEntity?> LockEntityAsync(Guid campaignId, Guid entityId, CancellationToken cancellationToken)
+    public async Task LockAsync(Guid campaignId, CancellationToken cancellationToken)
     {
-        await LockAsync($"SELECT 1 FROM state_entities WHERE id = {entityId} AND campaign_id = {campaignId} FOR UPDATE", cancellationToken);
-        return await dbContext.Entities.Include(entity => entity.Names)
+        _transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.LockStateAsync(campaignId, cancellationToken);
+    }
+
+    public Task<StateEntity?> FindEntityAsync(Guid campaignId, Guid entityId, CancellationToken cancellationToken) =>
+        dbContext.Entities.Include(entity => entity.Names)
             .SingleOrDefaultAsync(entity => entity.Id == entityId && entity.CampaignId == campaignId, cancellationToken);
-    }
 
-    public async Task<StateFact?> LockFactAsync(Guid campaignId, Guid factId, CancellationToken cancellationToken)
-    {
-        await LockAsync($"SELECT 1 FROM state_facts WHERE id = {factId} AND campaign_id = {campaignId} FOR UPDATE", cancellationToken);
-        return await dbContext.Facts.SingleOrDefaultAsync(fact => fact.Id == factId && fact.CampaignId == campaignId, cancellationToken);
-    }
+    public Task<StateFact?> FindFactAsync(Guid campaignId, Guid factId, CancellationToken cancellationToken) =>
+        dbContext.Facts.SingleOrDefaultAsync(fact => fact.Id == factId && fact.CampaignId == campaignId, cancellationToken);
 
-    public async Task<StateProposal?> LockProposalAsync(Guid campaignId, Guid proposalId, CancellationToken cancellationToken)
-    {
-        await LockAsync($"SELECT 1 FROM state_proposals WHERE id = {proposalId} AND campaign_id = {campaignId} FOR UPDATE", cancellationToken);
-        return await dbContext.Proposals.SingleOrDefaultAsync(
-            proposal => proposal.Id == proposalId && proposal.CampaignId == campaignId, cancellationToken);
-    }
+    public Task<StateProposal?> FindProposalAsync(Guid campaignId, Guid proposalId, CancellationToken cancellationToken) =>
+        dbContext.Proposals.SingleOrDefaultAsync(proposal => proposal.Id == proposalId && proposal.CampaignId == campaignId, cancellationToken);
 
     public Task<bool> IsNameTakenAsync(Guid campaignId, string name, CancellationToken cancellationToken)
     {
@@ -79,14 +75,6 @@ public sealed class StateReviewRepository(StateDbContext dbContext) : IStateRevi
             await _transaction.DisposeAsync();
             _transaction = null;
         }
-    }
-
-    /// <summary><c>FOR UPDATE</c> outside a transaction would release the lock at once, so it opens one.</summary>
-    /// <remarks>The row is read afterwards, in its own query, because EF cannot read <see cref="CitedFragment"/> from raw SQL.</remarks>
-    private async Task LockAsync(FormattableString query, CancellationToken cancellationToken)
-    {
-        _transaction ??= await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(query, cancellationToken);
     }
 
     private async Task EndAsync(bool commit, CancellationToken cancellationToken)

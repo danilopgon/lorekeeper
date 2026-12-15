@@ -46,6 +46,7 @@ public sealed class StateView(ISender sender, IStateQueries state)
             .OrderBy(proposal => proposal.SessionNumber)
             .ThenBy(proposal => proposal.Fragment.SourceTitle, StringComparer.Ordinal)
             .ThenBy(proposal => proposal.SourceId)
+            .ThenBy(proposal => proposal.Fragment.StartLine)
             .Select(proposal => ToDto(proposal, Match(proposal, entities), facts, published))
             .ToList();
     }

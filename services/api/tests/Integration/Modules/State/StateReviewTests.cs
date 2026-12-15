@@ -321,6 +321,40 @@ public sealed class StateReviewTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EditsThatSwapNamesAtOnceNeverFailUnexpectedly()
+    {
+        string[] urls =
+        [
+            Url($"entities/{Id(await AcceptNewAsync("Mirela Vos", "estado", "muerta"))}"),
+            Url($"entities/{Id(await AcceptNewAsync("Bren", "estado", "huido"))}")
+        ];
+        string[] aliases = ["uno", "dos"];
+
+        for (var round = 0; round < 20; round++)
+        {
+            var responses = await Task.WhenAll(urls.Select((url, index) =>
+                _api.Sources.Client.PatchAsJsonAsync(url, new { aliases = new[] { aliases[(index + round) % 2] } })));
+            responses.Select(response => response.StatusCode).Should().OnlyContain(
+                status => status == HttpStatusCode.OK || status == HttpStatusCode.Conflict);
+            Array.ForEach(responses, response => response.Dispose());
+        }
+    }
+
+    [Fact]
+    public async Task ProposalsOfSeveralRunsFollowTheNotesOrder()
+    {
+        var paragraphs = Enumerable.Range(1, 12).Select(index => $"Parte {index}. " + string.Concat(Enumerable.Repeat("La marea sube. ", 110)));
+        var sourceId = await ProposeAsync(string.Join("\n\n", paragraphs), Change("Mirela Vos", "estado", "muerta", fragmento: 2));
+        _api.Reply = _ => Proposes(Change("Bren", "estado", "huido", fragmento: 1));
+        using var response = await RequestAsync(HttpMethod.Post, $"sources/{sourceId}/runs", null);
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await _api.RunNextAsync()).Should().BeTrue();
+
+        (await ProposalsAsync()).Select(proposal => proposal["citation"]!["startLine"]!.GetValue<int>())
+            .Should().HaveCountGreaterThan(1).And.BeInAscendingOrder();
+    }
+
+    [Fact]
     public async Task AnEntityDeletedWhileTheModelReadsLeavesTheProposalUnmatched()
     {
         var mirela = await AcceptNewAsync("Mirela Vos", "oficio", "posadera");

@@ -28,10 +28,10 @@ public sealed class AcceptStateProposalHandler(
             return invalid;
         }
 
-        // The entity is locked before the proposal, but the proposal's errors are answered first.
         var (campaignId, proposalId) = key.Value;
-        var entity = choice.Value.ExistingId is { } existingId ? await state.LockEntityAsync(campaignId, existingId, cancellationToken) : null;
-        var proposal = await state.LockProposalAsync(campaignId, proposalId, cancellationToken);
+        await state.LockAsync(campaignId, cancellationToken);
+        var proposal = await state.FindProposalAsync(campaignId, proposalId, cancellationToken);
+        var entity = choice.Value.ExistingId is { } existingId ? await state.FindEntityAsync(campaignId, existingId, cancellationToken) : null;
         var refused = await ProposalReview.FindRefusalAsync(sender, proposal, cancellationToken)
             ?? (choice.Value.ExistingId is not null && entity is null ? StateId.Entity.NotFound : null);
         if (refused is not null || proposal is null)

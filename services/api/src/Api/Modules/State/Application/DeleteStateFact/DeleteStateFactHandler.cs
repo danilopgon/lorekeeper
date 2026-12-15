@@ -17,7 +17,8 @@ public sealed class DeleteStateFactHandler(StateLookup lookup, IStateReviewRepos
             return key.Error!;
         }
 
-        if (await state.LockFactAsync(key.Value.CampaignId, key.Value.Id, cancellationToken) is not { } fact)
+        await state.LockAsync(key.Value.CampaignId, cancellationToken);
+        if (await state.FindFactAsync(key.Value.CampaignId, key.Value.Id, cancellationToken) is not { } fact)
         {
             await state.ReleaseAsync(cancellationToken);
             return StateId.Fact.NotFound;

@@ -17,7 +17,8 @@ public sealed class DeleteStateEntityHandler(StateLookup lookup, IStateReviewRep
             return key.Error!;
         }
 
-        if (await state.LockEntityAsync(key.Value.CampaignId, key.Value.Id, cancellationToken) is not { } entity)
+        await state.LockAsync(key.Value.CampaignId, cancellationToken);
+        if (await state.FindEntityAsync(key.Value.CampaignId, key.Value.Id, cancellationToken) is not { } entity)
         {
             await state.ReleaseAsync(cancellationToken);
             return StateId.Entity.NotFound;
