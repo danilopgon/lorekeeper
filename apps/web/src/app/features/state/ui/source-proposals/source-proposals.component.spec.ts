@@ -147,6 +147,7 @@ describe('SourceProposalsComponent', () => {
 
   it('says why the action was refused and reloads', async () => {
     await flushList({});
+    button()?.focus();
     button()?.click();
     http
       .expectOne(runsUrl)
@@ -157,6 +158,7 @@ describe('SourceProposalsComponent', () => {
     expect(host().querySelector('[role="alert"]')?.textContent).toContain(
       'Esta fuente ya no puede proponer cambios de estado.',
     );
+    expect(document.activeElement).toBe(host().querySelector('[role="alert"]'));
 
     void store.reload();
     await flushList({});

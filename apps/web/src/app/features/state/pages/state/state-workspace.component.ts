@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { knowledgeStatusLabel } from '../../../sources/models/source-status';
 import { groupProposals } from '../../models/proposal-groups';
 import { CampaignStateStore } from '../../state/campaign-state.store';
+import { EntityListComponent } from '../../ui/entity-list/entity-list.component';
 import { ProposalRowComponent } from '../../ui/proposal-row/proposal-row.component';
 
-/** State section of one campaign: the AI's pending proposals, which only the GM accepts (US-08). */
+/** State section of one campaign: proposals, which only the GM accepts, and entities (US-08). */
 @Component({
-  imports: [ProposalRowComponent, RouterLink],
+  imports: [EntityListComponent, ProposalRowComponent, RouterLink],
   providers: [CampaignStateStore],
   selector: 'app-state-workspace',
   templateUrl: './state-workspace.component.html',

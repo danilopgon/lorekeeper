@@ -1,0 +1,190 @@
+@let id = entity().id;
+<article class="flex flex-col gap-3" [attr.aria-labelledby]="'entity-' + id">
+  <div>
+    <h5 data-entity [id]="'entity-' + id" class="text-xl wrap-break-word" tabindex="-1">
+      {{ entity().name }}
+    </h5>
+    @if (aliases()) {
+      <p class="wrap-break-word text-ink-secondary">También: {{ aliases() }}</p>
+    }
+  </div>
+
+  @switch (mode()) {
+    @case ('edit') {
+      @if (draft(); as draft) {
+        <form class="flex flex-col gap-4 bg-surface-sunken p-4" (ngSubmit)="save(draft)" novalidate>
+          <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
+            <div>
+              <label [for]="'entity-name-' + id" class="mb-2 block">Nombre</label>
+              <input
+                data-entity-autofocus
+                type="text"
+                name="name"
+                class="field-input w-full"
+                [id]="'entity-name-' + id"
+                [(ngModel)]="draft.name"
+                [attr.aria-invalid]="fieldErrors().name ? 'true' : null"
+                [attr.aria-describedby]="fieldErrors().name ? 'entity-name-error-' + id : null"
+              />
+              @if (fieldErrors().name; as message) {
+                <p [id]="'entity-name-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                  {{ message }}
+                </p>
+              }
+            </div>
+            <div>
+              <label [for]="'entity-kind-' + id" class="mb-2 block">Tipo</label>
+              <select
+                name="kind"
+                class="field-input w-full"
+                [id]="'entity-kind-' + id"
+                [(ngModel)]="draft.kind"
+                [attr.aria-invalid]="fieldErrors().kind ? 'true' : null"
+                [attr.aria-describedby]="fieldErrors().kind ? 'entity-kind-error-' + id : null"
+              >
+                @for (option of kindOptions; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+              @if (fieldErrors().kind; as message) {
+                <p [id]="'entity-kind-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                  {{ message }}
+                </p>
+              }
+            </div>
+          </div>
+          <div>
+            <label [for]="'entity-aliases-' + id" class="mb-2 block">Alias</label>
+            <textarea
+              name="aliases"
+              rows="3"
+              class="field-input w-full"
+              [id]="'entity-aliases-' + id"
+              [(ngModel)]="draft.aliases"
+              [attr.aria-invalid]="fieldErrors().aliases ? 'true' : null"
+              [attr.aria-describedby]="
+                (fieldErrors().aliases ? 'entity-aliases-error-' : 'entity-aliases-hint-') + id
+              "
+            ></textarea>
+            @if (fieldErrors().aliases; as message) {
+              <p [id]="'entity-aliases-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            } @else {
+              <p [id]="'entity-aliases-hint-' + id" class="mt-2 text-ink-secondary">
+                Uno por línea. Sirven para reconocer la entidad en las próximas notas.
+              </p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-x-6">
+            <button
+              type="submit"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+            >
+              Guardar entidad
+            </button>
+            <button
+              type="button"
+              class="action-link py-2"
+              [attr.aria-disabled]="busy() ? 'true' : null"
+              (click)="close()"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      }
+    }
+    @case ('remove') {
+      <div
+        class="flex flex-col gap-3 bg-surface-sunken p-4"
+        role="group"
+        aria-label="Confirmar el borrado"
+      >
+        <p data-entity-autofocus tabindex="-1" class="wrap-break-word">
+          ¿Borrar «{{ entity().name }}»? También se borran sus datos y sus valores anteriores.
+        </p>
+        <div class="flex flex-wrap gap-x-6">
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="remove()"
+          >
+            Borrar entidad
+          </button>
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="close()"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    }
+    @default {
+      <div
+        class="flex flex-wrap gap-x-6"
+        role="group"
+        [attr.aria-label]="'Acciones de ' + entity().name"
+      >
+        <button
+          type="button"
+          class="action-link py-2"
+          data-entity-action="edit"
+          (click)="open('edit')"
+        >
+          Editar entidad
+        </button>
+        <button
+          type="button"
+          class="action-link py-2"
+          data-entity-action="remove"
+          (click)="open('remove')"
+        >
+          Borrar entidad
+        </button>
+      </div>
+    }
+  }
+  @if (error(); as message) {
+    <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+  }
+
+  <ul class="m-0 flex list-none flex-col gap-5 p-0" [attr.aria-label]="'Datos de ' + entity().name">
+    @for (history of histories(); track history.current.id) {
+      <li>
+        <app-fact-row
+          [fact]="history.current"
+          [campaignId]="campaignId()"
+          [entityName]="entity().name"
+          [replaces]="history.superseded.length > 0"
+        />
+        @if (history.superseded.length > 0) {
+          <details class="mt-1">
+            <summary class="action-link inline-block cursor-pointer py-2 sm:ml-[11.5rem]">
+              Valores anteriores de {{ history.current.key }} ({{ history.superseded.length
+              }}{{ history.flagged > 0 ? ', ' + history.flagged + ' por revisar' : '' }})
+            </summary>
+            <ul class="m-0 mt-2 flex list-none flex-col gap-4 p-0">
+              @for (fact of history.superseded; track fact.id) {
+                <li>
+                  <app-fact-row
+                    [fact]="fact"
+                    [campaignId]="campaignId()"
+                    [entityName]="entity().name"
+                  />
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      </li>
+    } @empty {
+      <li class="text-ink-secondary">Sin datos.</li>
+    }
+  </ul>
+</article>

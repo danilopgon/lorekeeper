@@ -72,6 +72,136 @@ test('reviews proposals: opens a citation, accepts, corrects and rejects', async
   await expect(page.getByRole('heading', { name: 'Estado', exact: true })).toBeFocused();
 });
 
+test('corrects entities and facts, and reviews a fact whose source changed', async ({
+  page,
+  request,
+}, testInfo) => {
+  const campaignId = await createCampaign(request);
+  const source = await publishSource(request, campaignId);
+  const entities = [
+    entity(
+      'e1',
+      'Mirela Vos',
+      'npc',
+      ['La posadera'],
+      [
+        fact(source, {
+          id: 'f1',
+          key: 'ubicación',
+          value: 'Puerto Gris',
+          review: 'source_updated',
+        }),
+        fact(source, { id: 'f2', key: 'estado', value: 'viva', edited: true }),
+        fact(source, { id: 'f3', key: 'ubicación', value: 'Posada del Cuervo', current: false }),
+      ],
+    ),
+    entity(
+      'e2',
+      'El vado',
+      'place',
+      [],
+      [fact(source, { id: 'f4', key: 'estado', value: 'crecido' })],
+    ),
+  ];
+  await serveState(page, campaignId, []);
+  await serveEntities(page, campaignId, entities);
+
+  await page.goto(`/campaigns/${campaignId}/state`);
+  const mirela = page.getByRole('article', { name: 'Mirela Vos' });
+  await expect(page.getByText('Hay 1 dato por revisar')).toBeVisible();
+  await mirela.getByText('Valores anteriores de ubicación (1)').click();
+  await expect(mirela.getByText('Posada del Cuervo')).toBeVisible();
+  await mirela
+    .getByRole('group', { name: 'Acciones de estado: viva' })
+    .getByRole('button', { name: 'Ver la cita' })
+    .click();
+  await expectAccessibleState(page, testInfo, 'entities and facts');
+
+  await mirela.getByRole('button', { name: 'Mantener' }).click();
+  await expect(page.getByText('Hay 1 dato por revisar')).toBeHidden();
+
+  await mirela.getByRole('button', { name: 'Editar entidad' }).click();
+  await mirela.getByLabel('Alias').fill('La posadera\nVos');
+  await expectAccessibleState(page, testInfo, 'editing an entity');
+  await mirela.getByRole('button', { name: 'Guardar entidad' }).click();
+  await expect(mirela.getByText('También: La posadera, Vos')).toBeVisible();
+  await expect(mirela.getByRole('button', { name: 'Editar entidad' })).toBeFocused();
+
+  const state = mirela.getByRole('group', { name: 'Acciones de estado: viva' });
+  await state.getByRole('button', { name: 'Borrar' }).click();
+  await expect(mirela.getByText('¿Borrar «estado: viva»?')).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'confirming a fact deletion');
+  await mirela.getByRole('button', { name: 'Borrar', exact: true }).last().click();
+  await expect(mirela.getByText('viva', { exact: true })).toBeHidden();
+
+  await page.getByLabel('Filtrar por nombre').fill('vado');
+  await expect(mirela).toBeHidden();
+  await expect(page.getByRole('article', { name: 'El vado' })).toBeVisible();
+});
+
+type EntityJson = ReturnType<typeof entity>;
+
+/** Serves entities and applies keep, entity edits and fact deletions to them, like the API would. */
+async function serveEntities(
+  page: Page,
+  campaignId: string,
+  entities: EntityJson[],
+): Promise<void> {
+  const root = `**/api/campaigns/${campaignId}/state`;
+  await page.route(`${root}/entities`, (route) => route.fulfill({ json: { entities } }));
+  await page.route(`${root}/entities/*`, (route) => {
+    const edited = entities.find(({ id }) => route.request().url().endsWith(id))!;
+    Object.assign(edited, route.request().postDataJSON());
+    return route.fulfill({ json: edited });
+  });
+  await page.route(`${root}/facts/*/keep`, (route) => {
+    const kept = entities.flatMap(({ facts }) => facts).find(({ review }) => review !== null)!;
+    kept.review = null;
+    return route.fulfill({ json: kept });
+  });
+  await page.route(`${root}/facts/*`, (route) => {
+    for (const owner of entities) {
+      owner.facts = owner.facts.filter(({ id }) => !route.request().url().endsWith(id));
+    }
+    return route.fulfill({ status: 204 });
+  });
+}
+
+function entity(
+  id: string,
+  name: string,
+  kind: string,
+  aliases: string[],
+  facts: ReturnType<typeof fact>[],
+) {
+  const at = new Date().toISOString();
+  return { id, kind, name, aliases, facts, createdAt: at, updatedAt: at };
+}
+
+function fact(
+  source: PublishedSource,
+  options: {
+    id: string;
+    key: string;
+    value: string;
+    current?: boolean;
+    edited?: boolean;
+    review?: string;
+  },
+) {
+  const { citation, createdAt } = proposal(source, { id: 'p', entityName: '', key: '' });
+  return {
+    current: true,
+    edited: false,
+    sessionNumber: 5,
+    knowledgeStatus: 'occurred',
+    acceptedAt: createdAt,
+    ...options,
+    review: options.review ?? (null as string | null),
+    citation: { ...citation, sourceState: options.review ? 'updated' : 'available' },
+  };
+}
+
 interface PublishedSource {
   id: string;
   chunk: { headingPath: string[]; startLine: number; endLine: number };

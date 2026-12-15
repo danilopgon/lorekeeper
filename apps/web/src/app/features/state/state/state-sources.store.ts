@@ -18,6 +18,7 @@ export class StateSourcesStore {
   /** The running request; `start` drops it so a new campaign loads at once. */
   private inflight: symbol | undefined;
   private reloadAgain = false;
+  private settled: Promise<void> = Promise.resolve();
 
   /** By source id; empty until loaded. */
   readonly sources = signal<ReadonlyMap<string, StateSourceDto>>(new Map());
@@ -48,14 +49,28 @@ export class StateSourcesStore {
     });
   }
 
-  /** Reloads every source; a request made while one is running reloads once more afterwards. */
-  async reload(): Promise<void> {
-    const campaignId = this.campaignId;
-    if (!campaignId) {
-      return;
-    }
+  /** Reloads on the GM's request, saying so again if it fails again. */
+  retry(): void {
+    this.stale.set(false);
+    void this.reload();
+  }
+
+  /**
+   * Reloads every source; a request made while one is running reloads once more afterwards.
+   * Resolves once nothing is left to reload.
+   */
+  reload(): Promise<void> {
     if (this.inflight) {
       this.reloadAgain = true;
+    } else {
+      this.settled = this.load();
+    }
+    return this.settled;
+  }
+
+  private async load(): Promise<void> {
+    const campaignId = this.campaignId;
+    if (!campaignId) {
       return;
     }
 
@@ -78,7 +93,7 @@ export class StateSourcesStore {
     this.inflight = undefined;
     if (this.reloadAgain) {
       this.reloadAgain = false;
-      await this.reload();
+      await this.load();
     }
   }
 

@@ -1,8 +1,13 @@
 import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
-import { StateEntityDto, StateProposalDto } from '../../../shared/api/generated/state';
+import {
+  StateEntityDto,
+  StateFactDto,
+  StateProposalDto,
+} from '../../../shared/api/generated/state';
 import { connectSourceEvents, SOURCE_EVENT_SOURCE_FACTORY } from '../../sources/api/source-events';
 import { StateCommands } from '../api/state-commands.service';
 import { connectStateEvents, STATE_EVENT_SOURCE_FACTORY } from '../api/state-events';
+import { Drafts, EntityDraft, FactDraft } from './drafts';
 
 type Connection = 'connecting' | 'live' | 'offline';
 
@@ -40,6 +45,8 @@ export class CampaignStateStore {
   readonly offline = computed(
     () => this.stateStream() === 'offline' || this.sourceStream() === 'offline',
   );
+  readonly entityDrafts = new Drafts<EntityDraft>();
+  readonly factDrafts = new Drafts<FactDraft>();
   /** Latest change, for a polite live region. */
   readonly announcement = signal('');
 
@@ -58,6 +65,8 @@ export class CampaignStateStore {
     this.reloadAgain = false;
     this.loadedProposals.set([]);
     this.decided.set(new Set());
+    this.entityDrafts.clear();
+    this.factDrafts.clear();
     this.entities.set([]);
     this.loadState.set('loading');
     this.stale.set(false);
@@ -148,6 +157,52 @@ export class CampaignStateStore {
     void this.reload();
   }
 
+  /** Shows an edited entity at once and reloads, because a new name can match proposals. */
+  updateEntity(entity: StateEntityDto, announcement: string): void {
+    this.entities.update((entities) =>
+      entities.map((current) => (current.id === entity.id ? entity : current)),
+    );
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Takes a deleted entity off the list and reloads. */
+  removeEntity(entityId: string, announcement: string): void {
+    this.entities.update((entities) => entities.filter(({ id }) => id !== entityId));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Shows a changed fact at once and reloads, because its key decides which value is current. */
+  updateFact(fact: StateFactDto, announcement: string): void {
+    this.changeFacts((facts) =>
+      facts.some(({ id }) => id === fact.id)
+        ? facts.map((other) => {
+            if (other.id === fact.id) {
+              return fact;
+            }
+            // Under its new key the fact can supersede the value that was current there.
+            return fact.current && other.key === fact.key ? { ...other, current: false } : other;
+          })
+        : facts,
+    );
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Takes a deleted fact off its entity and reloads. */
+  removeFact(factId: string, announcement: string): void {
+    this.changeFacts((facts) => facts.filter(({ id }) => id !== factId));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  private changeFacts(change: (facts: StateFactDto[]) => StateFactDto[]): void {
+    this.entities.update((entities) =>
+      entities.map((entity) => ({ ...entity, facts: withCurrentValues(change(entity.facts)) })),
+    );
+  }
+
   private receive(stream: WritableSignal<Connection>, message: string): void {
     if (message === 'disconnected') {
       stream.set('offline');
@@ -175,4 +230,16 @@ export class CampaignStateStore {
     this.connections.forEach((close) => close());
     this.connections = [];
   }
+}
+
+/** Makes the latest superseded fact current for a key that has lost its current one. */
+function withCurrentValues(facts: StateFactDto[]): StateFactDto[] {
+  const keys = new Set(facts.filter((fact) => fact.current).map((fact) => fact.key));
+  return facts.map((fact) => {
+    if (keys.has(fact.key)) {
+      return fact;
+    }
+    keys.add(fact.key);
+    return { ...fact, current: true };
+  });
 }

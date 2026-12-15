@@ -15,7 +15,10 @@ export function moveFocusOut(row: HTMLElement, heading: string): void {
     return;
   }
   const own = row.querySelector<HTMLElement>(heading);
-  const all = [...document.querySelectorAll<HTMLElement>(heading)];
+  // A row inside closed details cannot take focus; browsers without the check try anyway.
+  const all = [...document.querySelectorAll<HTMLElement>(heading)].filter(
+    (candidate) => candidate === own || (candidate.checkVisibility?.() ?? true),
+  );
   const index = own ? all.indexOf(own) : -1;
   const neighbour = index < 0 ? undefined : (all[index + 1] ?? all[index - 1]);
   (neighbour ?? document.getElementById('workspace-section-heading'))?.focus();
