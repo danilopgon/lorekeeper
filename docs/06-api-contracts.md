@@ -531,7 +531,7 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 `StateSourceDto`:
 
 ```json
-{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1540, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1950, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
 ```
 
 - `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `not_published` or `no` (another status).

@@ -31,7 +31,7 @@ internal sealed class SourcesApi : IAsyncDisposable
 
     public IServiceProvider Services => _factory.Services;
 
-    public static async Task<SourcesApi> StartAsync(bool runWorker = true, Action<IServiceCollection>? configureServices = null, bool useKestrel = false)
+    public static async Task<SourcesApi> StartAsync(bool runWorker = true, Action<IServiceCollection>? configureServices = null, bool useKestrel = false, bool proposeState = false)
     {
         var api = new SourcesApi();
         await api._postgres.StartAsync();
@@ -40,6 +40,9 @@ internal sealed class SourcesApi : IAsyncDisposable
             builder.UseSetting("ConnectionStrings:Campaigns", api._postgres.GetConnectionString());
             builder.UseSetting("Sources:Ingestion:PollInterval", "00:00:00.050");
             builder.UseSetting("Sources:Ingestion:RetryBaseDelay", "00:00:00");
+            builder.UseSetting("State:Proposals:PollInterval", "00:00:00.050");
+            builder.UseSetting("State:Proposals:RetryBaseDelay", "00:00:00");
+            builder.UseSetting("State:Proposals:ResubscribeDelay", "00:00:00.200");
             if (useKestrel)
             {
                 // An explicit dynamic port: without it Kestrel may fall back to 127.0.0.1:5000, and parallel test
@@ -55,6 +58,11 @@ internal sealed class SourcesApi : IAsyncDisposable
                 if (!runWorker)
                 {
                     services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(SourceIngestionWorker)));
+                }
+
+                if (!proposeState)
+                {
+                    ApiFactory.RemoveStateServices(services);
                 }
 
                 configureServices?.Invoke(services);

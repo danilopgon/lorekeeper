@@ -1,5 +1,6 @@
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.PublishedSources;
 using Api.Modules.Sources.Application.ResolveCitedSource;
 using Api.Modules.Sources.Application.SearchSources;
 
@@ -36,4 +37,13 @@ public interface ISourceQueries
 
     /// <summary>The published version's id and chunk locators, without its text, of a non-removed source; null when nothing is published.</summary>
     Task<PublishedChunks?> GetPublishedChunksAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
+
+    /// <summary>The published version of a non-removed source, without its text; null when nothing is published.</summary>
+    Task<PublishedSource?> GetPublishedSourceAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
+
+    /// <summary>The published versions of every campaign's non-removed sources published after a time, oldest first.</summary>
+    Task<IReadOnlyList<PublishedSource>> ListPublishedSourcesAsync(DateTimeOffset publishedAfter, CancellationToken cancellationToken);
+
+    /// <summary>Every chunk of a non-removed source's published version, in order; empty when nothing is published.</summary>
+    Task<IReadOnlyList<RetrievedChunk>> GetPublishedFragmentsAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }
