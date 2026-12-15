@@ -273,7 +273,7 @@ test('shows a cited fact of the state and leads to Estado', async ({ page, reque
             state: 'completed',
             answer: 'Mirela está en Puerto Gris [1].',
             grounding: 'cited',
-            contradiction: [],
+            contradiction: [1, 2],
             citations: [
               {
                 id: '00000000-0000-4000-8000-00000000f171',
@@ -295,6 +295,26 @@ test('shows a cited fact of the state and leads to Estado', async ({ page, reque
                   edited: true,
                 },
               },
+              {
+                id: '00000000-0000-4000-8000-00000000f174',
+                number: 2,
+                role: 'cited',
+                sourceId: '00000000-0000-4000-8000-00000000f172',
+                sourceTitle: 'S'.repeat(120),
+                knowledgeStatus: 'occurred',
+                sessionNumber: 4,
+                headingPath: [],
+                startLine: 6,
+                endLine: 6,
+                text: 'Dejó una carta.',
+                fact: {
+                  factId: '00000000-0000-4000-8000-00000000f175',
+                  entity: 'Mirela Vos',
+                  key: 'carta',
+                  value: 'x'.repeat(300),
+                  edited: true,
+                },
+              },
             ],
             errorCode: null,
             createdAt: at,
@@ -306,11 +326,20 @@ test('shows a cited fact of the state and leads to Estado', async ({ page, reque
   );
 
   await page.goto(`/campaigns/${campaignId}/chat/${threadId}`);
-  const cited = page.getByRole('list', { name: 'Fragmentos citados' }).getByRole('listitem');
+  const cited = page
+    .getByRole('list', { name: 'Fragmentos citados' })
+    .getByRole('listitem')
+    .first();
   await expect(cited).toContainText('Dato aceptado');
   await expect(cited).toContainText('Puerto Gris');
   await expect(cited).toContainText('Aceptado de');
+  await page.getByRole('button', { name: 'Resolver', exact: true }).click();
   await expectAccessibleState(page, testInfo, 'chat fact citation');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
 
   await page.getByRole('link', { name: 'Ver en Estado: Mirela Vos, ubicación' }).click();
   await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/state$`));

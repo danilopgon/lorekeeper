@@ -76,7 +76,9 @@ export class ResolverComponent {
 
   /** A fact is named by what it says: the note it was accepted from may say otherwise. */
   protected citationName({ fact, sourceTitle }: ChatCitationDto): string {
-    return fact ? `${fact.entity} · ${fact.key}: ${fact.value}` : sourceTitle;
+    return fact
+      ? `${fact.entity} · ${fact.key}: ${fact.value}${fact.edited ? ' · editado' : ''}`
+      : sourceTitle;
   }
 
   protected toggle(): void {
