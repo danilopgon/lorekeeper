@@ -6,6 +6,8 @@ import {
   inject,
   Injector,
   input,
+  OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -25,6 +27,13 @@ import { holdsFocus, moveFocusOut } from '../row-focus';
 type Mode = 'view' | 'edit' | 'remove';
 type Field = 'name' | 'aliases' | 'kind';
 
+interface Draft {
+  name: string;
+  aliases: string;
+  kind: StateEntityKindDto;
+  opened: StateEntityDto;
+}
+
 const formFields: ReadonlySet<string> = new Set<Field>(['name', 'aliases', 'kind']);
 
 /** One entity: its aliases, its current facts with their history, and how to correct or delete it. */
@@ -33,7 +42,7 @@ const formFields: ReadonlySet<string> = new Set<Field>(['name', 'aliases', 'kind
   selector: 'app-entity-row',
   templateUrl: './entity-row.component.html',
 })
-export class EntityRowComponent {
+export class EntityRowComponent implements OnInit, OnDestroy {
   readonly entity = input.required<StateEntityDto>();
   readonly campaignId = input.required<string>();
 
@@ -56,6 +65,32 @@ export class EntityRowComponent {
   protected editKind: StateEntityKindDto = 'npc';
   /** The entity as it was when the form opened: only what the GM changed is sent. */
   private opened: StateEntityDto | undefined;
+
+  /** Opens again the form that was open when this row was last built. */
+  ngOnInit(): void {
+    const draft = this.store.drafts.get(this.entity().id) as Draft | undefined;
+    if (draft) {
+      this.store.drafts.delete(this.entity().id);
+      this.editName = draft.name;
+      this.editAliases = draft.aliases;
+      this.editKind = draft.kind;
+      this.opened = draft.opened;
+      this.mode.set('edit');
+    }
+  }
+
+  /** Keeps an open form for when the row is built again. */
+  ngOnDestroy(): void {
+    if (this.mode() === 'edit' && !this.busy() && this.opened) {
+      const draft: Draft = {
+        name: this.editName,
+        aliases: this.editAliases,
+        kind: this.editKind,
+        opened: this.opened,
+      };
+      this.store.drafts.set(this.entity().id, draft);
+    }
+  }
 
   protected open(mode: Exclude<Mode, 'view'>): void {
     const entity = this.entity();
@@ -80,13 +115,19 @@ export class EntityRowComponent {
 
   protected save(): Promise<void> {
     const opened = this.opened ?? this.entity();
-    const aliases = this.editAliases
+    const written = this.editAliases
       .split('\n')
       .map((alias) => alias.trim())
       .filter((alias) => alias !== '');
+    // Accepting a proposal can add an alias while the form is open, and the list is sent whole.
+    const addedMeanwhile = this.entity().aliases.filter(
+      (alias) => !opened.aliases.includes(alias) && !written.includes(alias),
+    );
     const request: EditStateEntityRequest = {
       ...(this.editName !== opened.name && { name: this.editName }),
-      ...(aliases.join('\n') !== opened.aliases.join('\n') && { aliases }),
+      ...(written.join('\n') !== opened.aliases.join('\n') && {
+        aliases: [...written, ...addedMeanwhile],
+      }),
       ...(this.editKind !== opened.kind && { kind: this.editKind }),
     };
     return this.run(async (campaignId, { id }) => {

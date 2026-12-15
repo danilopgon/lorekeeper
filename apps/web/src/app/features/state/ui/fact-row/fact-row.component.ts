@@ -6,6 +6,8 @@ import {
   inject,
   Injector,
   input,
+  OnDestroy,
+  OnInit,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +22,12 @@ import { StateCitationComponent } from '../state-citation/state-citation.compone
 type Mode = 'view' | 'edit' | 'remove';
 type Field = 'key' | 'value';
 
+interface Draft {
+  key: string;
+  value: string;
+  opened: StateFactDto;
+}
+
 const formFields: ReadonlySet<string> = new Set<Field>(['key', 'value']);
 
 /** One accepted fact: its value and session, its citation on request, and its review after a change. */
@@ -28,9 +36,10 @@ const formFields: ReadonlySet<string> = new Set<Field>(['key', 'value']);
   selector: 'app-fact-row',
   templateUrl: './fact-row.component.html',
 })
-export class FactRowComponent {
+export class FactRowComponent implements OnInit, OnDestroy {
   readonly fact = input.required<StateFactDto>();
   readonly campaignId = input.required<string>();
+  readonly entityName = input.required<string>();
   /** Whether an earlier value becomes the current one when this fact is deleted. */
   readonly replaces = input(false);
 
@@ -63,7 +72,33 @@ export class FactRowComponent {
   /** The fact as it was when the form opened: only what the GM changed is sent. */
   private opened: StateFactDto | undefined;
 
+  /** Opens again the form that was open when this row was last built. */
+  ngOnInit(): void {
+    const draft = this.store.drafts.get(this.fact().id) as Draft | undefined;
+    if (draft) {
+      this.store.drafts.delete(this.fact().id);
+      this.editKey = draft.key;
+      this.editValue = draft.value;
+      this.opened = draft.opened;
+      this.mode.set('edit');
+      afterNextRender(() => this.host.nativeElement.closest('details')?.setAttribute('open', ''), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  /** Keeps an open form for when the row is built again, such as when its value is superseded. */
+  ngOnDestroy(): void {
+    if (this.mode() === 'edit' && !this.busy() && this.opened) {
+      const draft: Draft = { key: this.editKey, value: this.editValue, opened: this.opened };
+      this.store.drafts.set(this.fact().id, draft);
+    }
+  }
+
   protected open(mode: Exclude<Mode, 'view'>): void {
+    if (this.busy()) {
+      return;
+    }
     const fact = this.fact();
     this.opened = fact;
     this.editKey = fact.key;
@@ -94,7 +129,10 @@ export class FactRowComponent {
       return () => {
         const returnFocus = holdsFocus(this.host.nativeElement);
         this.mode.set('view');
-        this.store.updateFact(fact, `Dato guardado: ${fact.key}, ${fact.value}.`);
+        this.store.updateFact(
+          fact,
+          `Guardado en «${this.entityName()}»: ${fact.key}, ${fact.value}.`,
+        );
         if (returnFocus) {
           this.focusAfterRender('[data-action="edit"]');
         }
@@ -105,14 +143,14 @@ export class FactRowComponent {
   protected remove(): Promise<void> {
     return this.run('change', async (campaignId, { id, key }) => {
       await this.commands.deleteFact(campaignId, id);
-      return () => this.leave(id, `Dato borrado: ${key}.`);
+      return () => this.leave(id, `Borrado de «${this.entityName()}»: ${key}.`);
     });
   }
 
   protected keep(): Promise<void> {
     return this.run('change', async (campaignId, { id }) => {
       const fact = await this.commands.keepFact(campaignId, id);
-      return () => this.reviewed(fact, `Dato mantenido: ${fact.key}.`);
+      return () => this.reviewed(fact, `Mantenido en «${this.entityName()}»: ${fact.key}.`);
     });
   }
 
@@ -122,10 +160,13 @@ export class FactRowComponent {
       return () => {
         if (found) {
           this.citationOpen.set(true);
-          this.reviewed(fact, `Cita actualizada: ${fact.key}.`);
+          this.reviewed(fact, `Cita actualizada en «${this.entityName()}»: ${fact.key}.`);
         } else {
+          // It is also not found when the fact or its source changed during the search (`06`).
           this.notice.set(
-            'La versión actual de la fuente no dice este dato; sigue marcado para revisar.',
+            fact.review
+              ? 'No se ha encontrado este dato en la fuente; sigue marcado para revisar.'
+              : 'El dato ha cambiado mientras se buscaba.',
           );
           void this.store.reload();
         }

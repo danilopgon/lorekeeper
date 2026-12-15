@@ -1,4 +1,14 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { groupEntities } from '../../models/entity-groups';
 import { CampaignStateStore } from '../../state/campaign-state.store';
@@ -14,6 +24,8 @@ export class EntityListComponent {
   readonly campaignId = input.required<string>();
 
   protected readonly store = inject(CampaignStateStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly filter = signal('');
   protected readonly groups = computed(() => groupEntities(this.store.entities(), this.filter()));
   protected readonly countFolio = computed(() => {
@@ -43,4 +55,37 @@ export class EntityListComponent {
     const count = this.groups().reduce((total, group) => total + group.entities.length, 0);
     return count === 1 ? '1 entidad encontrada.' : `${count} entidades encontradas.`;
   });
+
+  constructor() {
+    effect(() => {
+      this.groups();
+      this.keepFocus();
+    });
+  }
+
+  /**
+   * A new kind or current value builds a row again elsewhere in the list. When that takes focus
+   * away, it returns to the same fact or entity, or to the section heading if it is not shown.
+   */
+  private keepFocus(): void {
+    const active = document.activeElement;
+    if (!active || !this.host.nativeElement.contains(active)) {
+      return;
+    }
+    const row = active.closest('app-fact-row') ?? active.closest('app-entity-row');
+    const heading = row?.querySelector('[data-fact], [data-entity]')?.id;
+    if (!heading) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        if (document.activeElement === document.body) {
+          const target = document.getElementById(heading);
+          target?.closest('details')?.setAttribute('open', '');
+          (target ?? document.getElementById('workspace-section-heading'))?.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
 }

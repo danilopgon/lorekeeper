@@ -12,6 +12,8 @@ export interface EntityGroup {
 export interface FactHistory {
   current: StateFactDto;
   superseded: StateFactDto[];
+  /** How many superseded values wait for review. */
+  flagged: number;
 }
 
 /** Entities whose name or an alias contains the text, whatever its case and accents, by kind. */
@@ -33,10 +35,14 @@ export function groupEntities(entities: readonly StateEntityDto[], filter: strin
 export function factHistories(facts: readonly StateFactDto[]): FactHistory[] {
   return facts
     .filter((fact) => fact.current)
-    .map((current) => ({
-      current,
-      superseded: facts.filter((fact) => !fact.current && fact.key === current.key),
-    }));
+    .map((current) => {
+      const superseded = facts.filter((fact) => !fact.current && fact.key === current.key);
+      return {
+        current,
+        superseded,
+        flagged: superseded.filter((fact) => fact.review !== null).length,
+      };
+    });
 }
 
 function matchForm(text: string): string {

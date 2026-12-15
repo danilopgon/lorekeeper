@@ -44,6 +44,11 @@ export class CampaignStateStore {
   readonly offline = computed(
     () => this.stateStream() === 'offline' || this.sourceStream() === 'offline',
   );
+  /**
+   * Corrections being written, by the id of their entity or fact. A row can be built again while its
+   * form is open, when its kind or the current value changes or the filter hides it.
+   */
+  readonly drafts = new Map<string, unknown>();
   /** Latest change, for a polite live region. */
   readonly announcement = signal('');
 
@@ -62,6 +67,7 @@ export class CampaignStateStore {
     this.reloadAgain = false;
     this.loadedProposals.set([]);
     this.decided.set(new Set());
+    this.drafts.clear();
     this.entities.set([]);
     this.loadState.set('loading');
     this.stale.set(false);
@@ -184,7 +190,7 @@ export class CampaignStateStore {
 
   private changeFacts(change: (facts: StateFactDto[]) => StateFactDto[]): void {
     this.entities.update((entities) =>
-      entities.map((entity) => ({ ...entity, facts: change(entity.facts) })),
+      entities.map((entity) => ({ ...entity, facts: withCurrentValues(change(entity.facts)) })),
     );
   }
 
@@ -215,4 +221,16 @@ export class CampaignStateStore {
     this.connections.forEach((close) => close());
     this.connections = [];
   }
+}
+
+/** Makes the latest superseded fact current for a key that has lost its current one. */
+function withCurrentValues(facts: StateFactDto[]): StateFactDto[] {
+  const keys = new Set(facts.filter((fact) => fact.current).map((fact) => fact.key));
+  return facts.map((fact) => {
+    if (keys.has(fact.key)) {
+      return fact;
+    }
+    keys.add(fact.key);
+    return { ...fact, current: true };
+  });
 }

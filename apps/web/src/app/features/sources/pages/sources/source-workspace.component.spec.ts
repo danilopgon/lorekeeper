@@ -71,17 +71,23 @@ describe('SourceWorkspaceComponent', () => {
 
   it('keeps the list when what sources can propose cannot be loaded', async () => {
     await flushList([source({ title: 'Sesión 1' })]);
-    http
-      .match(stateSourcesUrl)
-      .forEach((request) => request.flush(null, { status: 500, statusText: 'Error' }));
-    await settle();
+    // The list's own change asks for one more load after the first.
+    for (let load = 0; load < 2; load++) {
+      http
+        .match(stateSourcesUrl)
+        .forEach((request) => request.flush(null, { status: 500, statusText: 'Error' }));
+      await settle();
+    }
+    http.expectNone(stateSourcesUrl);
 
     expect(rowText()).toContain('Disponible');
     expect(buttons()).not.toContain('Proponer cambios de estado');
     expect(text()).toContain('No se pudo comprobar qué fuentes pueden proponer');
 
-    http.match(stateSourcesUrl);
     click('Volver a comprobar');
+    http.expectOne(stateSourcesUrl).flush({ sources: [] });
+    await settle();
+    expect(text()).not.toContain('No se pudo comprobar');
   });
 
   it('shows loading, then the empty state with file import open', async () => {

@@ -51,5 +51,7 @@
   }
 }
 @if (error(); as message) {
-  <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+  <p data-refusal class="font-semibold text-pimenton-deep" role="alert" tabindex="-1">
+    {{ message }}
+  </p>
 }

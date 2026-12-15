@@ -99,6 +99,12 @@ export class SourceWorkspaceComponent {
     });
   }
 
+  /** The button goes away while it loads, so focus moves to the section heading. */
+  protected retryStateSources(): void {
+    document.getElementById('workspace-section-heading')?.focus();
+    this.stateSources.retry();
+  }
+
   protected togglePaste(event: Event): void {
     this.pasteOpen.set((event.target as HTMLDetailsElement).open);
   }

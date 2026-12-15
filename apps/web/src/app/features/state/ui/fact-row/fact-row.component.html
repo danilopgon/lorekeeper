@@ -2,6 +2,7 @@
 <div class="flex flex-col gap-1">
   <div
     data-fact
+    [id]="'fact-' + id"
     class="grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_1fr] sm:items-baseline"
     tabindex="-1"
   >
@@ -158,13 +159,20 @@
               {{ busy() === 'recite' ? 'Buscando en la fuente…' : 'Re-citar' }}
             </button>
           }
-          <button type="button" class="action-link py-2" data-action="edit" (click)="open('edit')">
+          <button
+            type="button"
+            class="action-link py-2"
+            data-action="edit"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="open('edit')"
+          >
             Editar
           </button>
           <button
             type="button"
             class="action-link py-2"
             data-action="remove"
+            [attr.aria-disabled]="busy() ? 'true' : null"
             (click)="open('remove')"
           >
             Borrar

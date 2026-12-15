@@ -158,16 +158,24 @@
         <app-fact-row
           [fact]="history.current"
           [campaignId]="campaignId()"
+          [entityName]="entity().name"
           [replaces]="history.superseded.length > 0"
         />
         @if (history.superseded.length > 0) {
           <details class="mt-1">
             <summary class="action-link inline-block cursor-pointer py-2 sm:ml-[11.5rem]">
-              Valores anteriores de {{ history.current.key }} ({{ history.superseded.length }})
+              Valores anteriores de {{ history.current.key }} ({{ history.superseded.length
+              }}{{ history.flagged > 0 ? ', ' + history.flagged + ' por revisar' : '' }})
             </summary>
             <ul class="m-0 mt-2 flex list-none flex-col gap-4 p-0">
               @for (fact of history.superseded; track fact.id) {
-                <li><app-fact-row [fact]="fact" [campaignId]="campaignId()" /></li>
+                <li>
+                  <app-fact-row
+                    [fact]="fact"
+                    [campaignId]="campaignId()"
+                    [entityName]="entity().name"
+                  />
+                </li>
               }
             </ul>
           </details>

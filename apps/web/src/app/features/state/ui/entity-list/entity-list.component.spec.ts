@@ -141,6 +141,101 @@ describe('EntityListComponent', () => {
     expect(element('[role="alert"]').textContent).toContain('ya es de otra entidad');
   });
 
+  it('keeps an alias added while the form was open', async () => {
+    await flushState([entity({ id: 'e1', aliases: ['Vieja'] })]);
+    button('Editar entidad').click();
+    await settle();
+    await type('textarea[name="aliases"]', 'Vos');
+
+    void store.reload();
+    const now = entity({ id: 'e1', aliases: ['Vieja', 'La posadera'] });
+    await flushState([now]);
+    submit();
+    const request = http.expectOne({ method: 'PATCH', url: `${stateUrl}/entities/e1` });
+    expect(request.request.body).toEqual({ aliases: ['Vos', 'La posadera'] });
+    request.flush(now);
+    await settle();
+    await flushState([now]);
+  });
+
+  it('returns focus to an entity that moves to another kind', async () => {
+    await flushState([entity({ id: 'e1', name: 'El Ancla' }), entity({ id: 'e2', name: 'Tomás' })]);
+    button('Editar entidad').click();
+    await settle();
+    submit();
+    const moved = entity({ id: 'e1', name: 'El Ancla', kind: 'place' });
+    http.expectOne({ method: 'PATCH', url: `${stateUrl}/entities/e1` }).flush(moved);
+    await settle();
+
+    expect(texts('h4')).toEqual(['PNJ', 'Lugares']);
+    expect(document.activeElement?.textContent?.trim()).toBe('El Ancla');
+    await flushState([entity({ id: 'e2', name: 'Tomás' }), moved]);
+  });
+
+  it('keeps what is being written when the filter hides its entity', async () => {
+    await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1' })] })]);
+    button('Editar').click();
+    await settle();
+    await type('input[name="value"]', 'El vado');
+    await type('#state-entity-filter', 'nadie');
+    expect(host().querySelector('form')).toBeNull();
+
+    await type('#state-entity-filter', '');
+    expect((element('input[name="value"]') as HTMLInputElement).value).toBe('El vado');
+  });
+
+  it('keeps what is being written when the fact is superseded', async () => {
+    const edited = fact({ id: 'f1' });
+    await flushState([entity({ id: 'e1', facts: [edited] })]);
+    button('Editar').click();
+    await settle();
+    await type('input[name="value"]', 'El vado');
+
+    void store.reload();
+    const newer = fact({ id: 'f2', value: 'El faro', sessionNumber: 6 });
+    await flushState([entity({ id: 'e1', facts: [newer, { ...edited, current: false }] })]);
+    expect((element('details[open] input[name="value"]') as HTMLInputElement).value).toBe(
+      'El vado',
+    );
+  });
+
+  it('shows the previous value and focuses it after deleting the current one', async () => {
+    const older = fact({ id: 'f0', value: 'Posada del Cuervo', current: false });
+    await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1' }), older] })]);
+    button('Borrar').click();
+    await settle();
+    button('Borrar').click();
+    http
+      .expectOne({ method: 'DELETE', url: `${stateUrl}/facts/f1` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    expect(texts('app-fact-row')).toHaveLength(1);
+    expect(document.activeElement?.textContent).toContain('Posada del Cuervo');
+    await flushState([entity({ id: 'e1', facts: [{ ...older, current: true }] })]);
+  });
+
+  it('says in the history that an older value waits for review', async () => {
+    await flushState([
+      entity({
+        id: 'e1',
+        facts: [fact({ id: 'f1' }), fact({ id: 'f0', current: false, review: 'source_updated' })],
+      }),
+    ]);
+    expect(element('summary').textContent?.replace(/\s+/g, ' ')).toContain('(1, 1 por revisar)');
+  });
+
+  it('does not open a form while it looks for a citation', async () => {
+    await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1', review: 'source_updated' })] })]);
+    button('Re-citar').click();
+    button('Editar').click();
+    await settle();
+    expect(host().querySelector('form')).toBeNull();
+    http.expectOne(`${stateUrl}/facts/f1/recite`).flush({ fact: fact({ id: 'f1' }), found: true });
+    await settle();
+    await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1' })] })]);
+  });
+
   it('deletes an entity after confirming and moves focus to the next one', async () => {
     await flushState([entity({ id: 'e1', name: 'Mirela' }), entity({ id: 'e2', name: 'Tomás' })]);
     button('Borrar entidad').click();
@@ -232,7 +327,7 @@ describe('EntityListComponent', () => {
     await settle();
     await flushState([entity({ id: 'e1', facts: [flagged] })]);
 
-    expect(text()).toContain('no dice este dato; sigue marcado para revisar.');
+    expect(text()).toContain('No se ha encontrado este dato en la fuente; sigue marcado');
     expect(texts('button')).toContain('Re-citar');
   });
 
