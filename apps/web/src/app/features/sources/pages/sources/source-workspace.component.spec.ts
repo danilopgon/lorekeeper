@@ -4,10 +4,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SourceDto } from '../../../../shared/api/generated/sources';
 import { SOURCE_EVENT_SOURCE_FACTORY, SourceEventSource } from '../../api/source-events';
+import { STATE_EVENT_SOURCE_FACTORY } from '../../../state/api/state-events';
 import { SourceWorkspaceComponent } from './source-workspace.component';
 
 const campaignId = '00000000-0000-0000-0000-0000000000aa';
 const listUrl = `/api/campaigns/${campaignId}/sources`;
+const stateSourcesUrl = `/api/campaigns/${campaignId}/state/sources`;
 
 describe('SourceWorkspaceComponent', () => {
   let fixture: ComponentFixture<SourceWorkspaceComponent>;
@@ -25,6 +27,7 @@ describe('SourceWorkspaceComponent', () => {
           provide: SOURCE_EVENT_SOURCE_FACTORY,
           useValue: () => (stream = new FakeStream()),
         },
+        { provide: STATE_EVENT_SOURCE_FACTORY, useValue: () => new FakeStream() },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -34,7 +37,52 @@ describe('SourceWorkspaceComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // What sources can propose loads beside the list; only the tests about it answer.
+    http.match(stateSourcesUrl);
+    http.verify();
+  });
+
+  it('loads what each source can propose and asks again when a source changes', async () => {
+    await flushList([source({ title: 'Sesión 1', state: 'processing' })]);
+    http.match(stateSourcesUrl).forEach((request) => request.flush({ sources: [] }));
+    await settle();
+    http.match(stateSourcesUrl).forEach((request) => request.flush({ sources: [] }));
+    await settle();
+
+    stream.emit('source-changed', source({ title: 'Sesión 1' }));
+    await settle();
+    http.expectOne(stateSourcesUrl).flush({
+      sources: [
+        {
+          sourceId,
+          proposable: 'yes',
+          publishedBytes: 2000,
+          estimatedNeurons: 150,
+          run: null,
+          pending: 0,
+        },
+      ],
+    });
+    await settle();
+
+    expect(buttons()).toContain('Proponer cambios de estado');
+  });
+
+  it('keeps the list when what sources can propose cannot be loaded', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+    http
+      .match(stateSourcesUrl)
+      .forEach((request) => request.flush(null, { status: 500, statusText: 'Error' }));
+    await settle();
+
+    expect(rowText()).toContain('Disponible');
+    expect(buttons()).not.toContain('Proponer cambios de estado');
+    expect(text()).toContain('No se pudo comprobar qué fuentes pueden proponer');
+
+    http.match(stateSourcesUrl);
+    click('Volver a comprobar');
+  });
 
   it('shows loading, then the empty state with file import open', async () => {
     expect(text()).toContain('Cargando fuentes…');

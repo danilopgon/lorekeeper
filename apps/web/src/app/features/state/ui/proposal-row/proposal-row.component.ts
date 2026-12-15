@@ -20,6 +20,7 @@ import { StateApiError, stateErrorMessage, toStateApiError } from '../../api/sta
 import { StateCommands } from '../../api/state-commands.service';
 import { entityKindLabel, entityKindOptions } from '../../models/entity-kind';
 import { CampaignStateStore } from '../../state/campaign-state.store';
+import { holdsFocus, moveFocusOut } from '../row-focus';
 import { StateCitationComponent } from '../state-citation/state-citation.component';
 
 /** Destination value for an entity created from the proposal; any other value is an entity's id. */
@@ -67,6 +68,8 @@ export class ProposalRowComponent {
    * offered, or a new one without a match.
    */
   private readonly picked = signal<string | null>(null);
+  private pickedBeforeEdit: string | null = null;
+  private pinned: string | null = null;
   protected readonly matched = computed(() => this.proposal().matchedEntity);
   protected readonly otherEntities = computed(() =>
     this.store.entities().filter((entity) => entity.id !== this.matched()?.id),
@@ -112,7 +115,9 @@ export class ProposalRowComponent {
     this.editName = proposal.entityName;
     this.editKind = proposal.kind;
     // A reload may match an entity meanwhile; it must not change where this edit goes.
-    this.picked.set(this.destination());
+    this.pickedBeforeEdit = this.picked();
+    this.pinned = this.destination();
+    this.picked.set(this.pinned);
     this.clearErrors();
     this.editing.set(true);
     this.focusAfterRender('[data-autofocus]');
@@ -121,6 +126,9 @@ export class ProposalRowComponent {
   protected cancel(): void {
     if (this.busy()) {
       return;
+    }
+    if (this.picked() === this.pinned) {
+      this.picked.set(this.pickedBeforeEdit);
     }
     this.clearErrors();
     this.editing.set(false);
@@ -171,7 +179,7 @@ export class ProposalRowComponent {
     try {
       const announcement = await decide(campaignId, proposal);
       if (this.store.isShowing(campaignId)) {
-        this.moveFocusOut();
+        moveFocusOut(this.host.nativeElement, '[data-proposal]');
         this.store.settle(proposal.id, announcement);
       }
     } catch (error) {
@@ -185,12 +193,12 @@ export class ProposalRowComponent {
 
   private fail(proposalId: string, { code, fields }: StateApiError): void {
     if (settledCodes.has(code)) {
-      this.moveFocusOut();
+      moveFocusOut(this.host.nativeElement, '[data-proposal]');
       this.store.settle(proposalId, stateErrorMessage(code));
       return;
     }
     if (code === 'state_proposal_stale') {
-      this.moveFocusOut();
+      moveFocusOut(this.host.nativeElement, '[data-proposal]');
       this.store.drop(proposalId, stateErrorMessage(code));
       return;
     }
@@ -221,27 +229,9 @@ export class ProposalRowComponent {
         Object.entries(codes).map(([field, code]) => [field, stateErrorMessage(code)]),
       ),
     );
-    if (this.holdsFocus()) {
+    if (holdsFocus(this.host.nativeElement)) {
       this.focusAfterRender('[aria-invalid="true"]');
     }
-  }
-
-  /** Moves focus to a neighbouring proposal before the row disappears, unless it is elsewhere. */
-  private moveFocusOut(): void {
-    if (!this.holdsFocus()) {
-      return;
-    }
-    const own = this.host.nativeElement.querySelector<HTMLElement>('[data-proposal]');
-    const all = [...document.querySelectorAll<HTMLElement>('[data-proposal]')];
-    const index = own ? all.indexOf(own) : -1;
-    const neighbour = index < 0 ? undefined : (all[index + 1] ?? all[index - 1]);
-    (neighbour ?? document.getElementById('workspace-section-heading'))?.focus();
-  }
-
-  /** Whether focus is in the row, or nowhere because the row or its control went away. */
-  private holdsFocus(): boolean {
-    const active = document.activeElement;
-    return !active || active === document.body || this.host.nativeElement.contains(active);
   }
 
   private clearErrors(): void {

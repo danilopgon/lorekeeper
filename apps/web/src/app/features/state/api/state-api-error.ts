@@ -24,6 +24,13 @@ const messages: Readonly<Record<string, string>> = {
   state_proposal_decided: 'Esta propuesta ya estaba decidida.',
   state_proposal_stale: 'La fuente ha cambiado y esta propuesta ya no vale.',
   state_proposal_not_found: 'Esta propuesta ya no existe.',
+  state_source_not_proposable: 'Esta fuente ya no puede proponer cambios de estado.',
+  state_source_too_large: 'Esta fuente pasa de 200 KB. Divídela en varias.',
+  state_proposals_unavailable:
+    'No se pudieron buscar cambios de estado: el servicio de IA no está disponible.',
+  state_proposals_failed:
+    'No se pudieron buscar cambios de estado: el servicio de IA no dio una respuesta válida.',
+  source_not_found: 'Esta fuente ya no existe.',
   campaign_not_found: 'Esta campaña ya no existe.',
   network_error: 'Sin conexión con el servidor. Vuelve a intentarlo.',
 };

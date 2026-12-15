@@ -252,6 +252,17 @@ describe('StateWorkspaceComponent', () => {
     await flushAfterDecision();
   });
 
+  it('offers the match again after cancelling an edit', async () => {
+    await flushState([proposal({ id: 'p1' })]);
+    button('Editar').click();
+    await settle();
+    button('Cancelar').click();
+
+    stateStream.emit('state-changed', { campaignId, sourceId: null });
+    await flushState([proposal({ id: 'p1', matchedEntity: { id: 'e1', name: 'La posadera' } })]);
+    expect(element<HTMLSelectElement>('select').value).toBe('e1');
+  });
+
   it('asks to pick again when the picked entity disappears', async () => {
     await flushState(
       [proposal({ id: 'p1', matchedEntity: { id: 'e1', name: 'Mirela Vos' } })],

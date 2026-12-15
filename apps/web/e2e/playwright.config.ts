@@ -35,6 +35,7 @@ export default defineConfig({
         Ai__Endpoint: 'http://127.0.0.1:9/v1',
         Ai__MaxRetries: '0',
         Sources__Ingestion__RetryBaseDelay: '00:00:00.500',
+        State__Proposals__RetryBaseDelay: '00:00:00.500',
       },
     },
     {
