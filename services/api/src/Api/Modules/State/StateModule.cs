@@ -30,6 +30,8 @@ public static class StateModule
         services.AddScoped<IStateQueries, StateQueries>();
         services.AddScoped<StateLookup>();
         services.AddScoped<StateSources>();
+        services.AddScoped<StateView>();
+        services.AddScoped<IStateReviewRepository, StateReviewRepository>();
 
         services.Configure<StateEventsOptions>(configuration.GetSection(StateEventsOptions.SectionName));
         services.AddSingleton<StateEventHub>();

@@ -22,6 +22,15 @@ public static partial class StateText
     public static string? ParseKey(string? value) =>
         value is null ? null : Parse(Whitespace().Replace(value.Trim(), " ").ToLowerInvariant(), MaxKeyLength);
 
+    public static StateEntityKind? ParseKind(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "npc" => StateEntityKind.Npc,
+        "place" => StateEntityKind.Place,
+        "faction" => StateEntityKind.Faction,
+        "item" => StateEntityKind.Item,
+        _ => null
+    };
+
     /// <summary>The match form: names that differ only in case, accents or surrounding space are the same name (`03`).</summary>
     public static string MatchForm(string text)
     {

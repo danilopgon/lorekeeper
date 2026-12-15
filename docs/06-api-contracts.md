@@ -504,9 +504,11 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 }
 ```
 
-`matchedEntity` is `null` when no entity matches; `previousValue` is the matched entity's current value for that key, or `null`.
+`matchedEntity` is resolved when read (`03`) and is `null` when no entity matches; `previousValue` is the matched entity's current value for that key, or `null`.
 
 ### Entities and facts
+
+In a `PATCH` an absent or `null` field stays as it is, and values equal to the current ones change nothing; `aliases` replaces the whole list, so an empty array clears it. Several invalid fields are reported together, as in Sources: the first one's `code`, and every one in `errors`.
 
 - `GET /state/entities`: `200` with `{ "entities": [StateEntityDto] }`, ordered by kind, then name.
 - `GET /state/entities/{entityId}`: `200` with `StateEntityDto`.
@@ -520,7 +522,7 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 ### Proposals
 
 - `GET /state/proposals`: `200` with `{ "proposals": [StateProposalDto] }`, the pending ones, ordered by session, then source, then fragment.
-- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
+- `POST /state/proposals/{proposalId}/accept` with `{ "entity": { "id": "…" } | { "name": "…", "kind": "npc" }, "key": "…", "value": "…" }`: `200` with `StateEntityDto`. `key` and `value` may be omitted to take the proposal's; a fact whose key or value differs from it is `edited`. Errors: `409 state_proposal_decided` (not pending), `409 state_proposal_stale` (`03`), `400` field codes as above (`errors` names `entity.name`, `entity.kind`, `key` and `value`), `400 state_entity_id_invalid`, `404 state_entity_not_found`, `409 state_entity_name_conflict`.
 - `POST /state/proposals/{proposalId}/reject`: `204`. Errors: `409 state_proposal_decided`, `409 state_proposal_stale`.
 
 ### Proposal runs by source

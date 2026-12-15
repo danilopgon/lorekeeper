@@ -2,6 +2,24 @@
 
 import * as z from 'zod';
 
+export const zEditStateEntityRequest = z.object({
+    name: z.string().nullable(),
+    aliases: z.array(z.string()).nullable(),
+    kind: z.string().nullable()
+});
+
+export const zEditStateFactRequest = z.object({
+    key: z.string().nullable(),
+    value: z.string().nullable()
+});
+
+export const zKnowledgeStatusDto = z.enum([
+    'unknown',
+    'preparation',
+    'occurred',
+    'canon'
+]);
+
 export const zProblemDetails = z.object({
     type: z.string().nullish(),
     title: z.string().nullish(),
@@ -20,6 +38,84 @@ export const zStateChangedEventDto = z.object({
     sourceId: z.string().nullable()
 });
 
+export const zStateCitationSourceStateDto = z.enum([
+    'available',
+    'updated',
+    'removed'
+]);
+
+export const zStateCitationDto = z.object({
+    sourceId: z.string(),
+    sourceTitle: z.string(),
+    headingPath: z.array(z.string()),
+    startLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    endLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    text: z.string(),
+    sourceState: zStateCitationSourceStateDto
+});
+
+export const zStateEntityChoiceRequest = z.object({
+    id: z.string().nullable(),
+    name: z.string().nullable(),
+    kind: z.string().nullable()
+});
+
+export const zAcceptStateProposalRequest = z.object({
+    entity: zStateEntityChoiceRequest.nullable(),
+    key: z.string().nullable(),
+    value: z.string().nullable()
+});
+
+export const zStateEntityKindDto = z.enum([
+    'npc',
+    'place',
+    'faction',
+    'item'
+]);
+
+export const zStateEntityReferenceDto = z.object({
+    id: z.string(),
+    name: z.string()
+});
+
+export const zStateFactReviewDto = z.enum(['source_updated', 'source_removed']);
+
+export const zStateFactDto = z.object({
+    id: z.string(),
+    key: z.string(),
+    value: z.string(),
+    sessionNumber: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    knowledgeStatus: zKnowledgeStatusDto,
+    current: z.boolean(),
+    edited: z.boolean(),
+    review: zStateFactReviewDto.nullable(),
+    citation: zStateCitationDto,
+    acceptedAt: z.iso.datetime({ offset: true })
+});
+
+export const zStateEntityDto = z.object({
+    id: z.string(),
+    kind: zStateEntityKindDto,
+    name: z.string(),
+    aliases: z.array(z.string()),
+    facts: z.array(zStateFactDto),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true })
+});
+
+export const zStateEntityListDto = z.object({
+    entities: z.array(zStateEntityDto)
+});
+
 export const zStateProposableDto = z.enum([
     'yes',
     'no',
@@ -27,6 +123,27 @@ export const zStateProposableDto = z.enum([
     'not_published',
     'too_large'
 ]);
+
+export const zStateProposalDto = z.object({
+    id: z.string(),
+    entityName: z.string(),
+    kind: zStateEntityKindDto,
+    key: z.string(),
+    value: z.string(),
+    matchedEntity: zStateEntityReferenceDto.nullable(),
+    previousValue: z.string().nullable(),
+    sessionNumber: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    knowledgeStatus: zKnowledgeStatusDto,
+    citation: zStateCitationDto,
+    createdAt: z.iso.datetime({ offset: true })
+});
+
+export const zStateProposalListDto = z.object({
+    proposals: z.array(zStateProposalDto)
+});
 
 export const zStateRunStateDto = z.enum([
     'queued',
@@ -66,6 +183,92 @@ export const zStateSourceListDto = z.object({
     sources: z.array(zStateSourceDto)
 });
 
+export const zAcceptStateProposalBody = zAcceptStateProposalRequest.nullable();
+
+export const zAcceptStateProposalPath = z.object({
+    campaignId: z.string(),
+    proposalId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zAcceptStateProposalResponse = zStateEntityDto;
+
+export const zDeleteStateEntityPath = z.object({
+    campaignId: z.string(),
+    entityId: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zDeleteStateEntityResponse = z.void();
+
+export const zGetStateEntityPath = z.object({
+    campaignId: z.string(),
+    entityId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zGetStateEntityResponse = zStateEntityDto;
+
+export const zEditStateEntityBody = zEditStateEntityRequest.nullable();
+
+export const zEditStateEntityPath = z.object({
+    campaignId: z.string(),
+    entityId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zEditStateEntityResponse = zStateEntityDto;
+
+export const zDeleteStateFactPath = z.object({
+    campaignId: z.string(),
+    factId: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zDeleteStateFactResponse = z.void();
+
+export const zEditStateFactBody = zEditStateFactRequest.nullable();
+
+export const zEditStateFactPath = z.object({
+    campaignId: z.string(),
+    factId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zEditStateFactResponse = zStateFactDto;
+
+export const zKeepStateFactPath = z.object({
+    campaignId: z.string(),
+    factId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zKeepStateFactResponse = zStateFactDto;
+
+export const zRejectStateProposalPath = z.object({
+    campaignId: z.string(),
+    proposalId: z.string()
+});
+
+/**
+ * No Content
+ */
+export const zRejectStateProposalResponse = z.void();
+
 export const zRequestStateProposalRunPath = z.object({
     campaignId: z.string(),
     sourceId: z.string()
@@ -76,6 +279,15 @@ export const zRequestStateProposalRunPath = z.object({
  */
 export const zRequestStateProposalRunResponse = zStateSourceDto;
 
+export const zListStateEntitiesPath = z.object({
+    campaignId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zListStateEntitiesResponse = zStateEntityListDto;
+
 export const zStreamStateEventsPath = z.object({
     campaignId: z.string()
 });
@@ -84,6 +296,15 @@ export const zStreamStateEventsPath = z.object({
  * Server-sent events
  */
 export const zStreamStateEventsResponse = zStateChangedEventDto;
+
+export const zListStateProposalsPath = z.object({
+    campaignId: z.string()
+});
+
+/**
+ * OK
+ */
+export const zListStateProposalsResponse = zStateProposalListDto;
 
 export const zListStateSourcesPath = z.object({
     campaignId: z.string()

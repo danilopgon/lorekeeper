@@ -4,6 +4,25 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AcceptStateProposalRequest = {
+    entity: null | StateEntityChoiceRequest;
+    key: null | string;
+    value: null | string;
+};
+
+export type EditStateEntityRequest = {
+    name: null | string;
+    aliases: null | Array<string>;
+    kind: null | string;
+};
+
+export type EditStateFactRequest = {
+    key: null | string;
+    value: null | string;
+};
+
+export type KnowledgeStatusDto = 'unknown' | 'preparation' | 'occurred' | 'canon';
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -21,7 +40,79 @@ export type StateChangedEventDto = {
     sourceId: null | string;
 };
 
+export type StateCitationDto = {
+    sourceId: string;
+    sourceTitle: string;
+    headingPath: Array<string>;
+    startLine: number | string;
+    endLine: number | string;
+    text: string;
+    sourceState: StateCitationSourceStateDto;
+};
+
+export type StateCitationSourceStateDto = 'available' | 'updated' | 'removed';
+
+export type StateEntityChoiceRequest = {
+    id: null | string;
+    name: null | string;
+    kind: null | string;
+};
+
+export type StateEntityDto = {
+    id: string;
+    kind: StateEntityKindDto;
+    name: string;
+    aliases: Array<string>;
+    facts: Array<StateFactDto>;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type StateEntityKindDto = 'npc' | 'place' | 'faction' | 'item';
+
+export type StateEntityListDto = {
+    entities: Array<StateEntityDto>;
+};
+
+export type StateEntityReferenceDto = {
+    id: string;
+    name: string;
+};
+
+export type StateFactDto = {
+    id: string;
+    key: string;
+    value: string;
+    sessionNumber: number | string;
+    knowledgeStatus: KnowledgeStatusDto;
+    current: boolean;
+    edited: boolean;
+    review: null | StateFactReviewDto;
+    citation: StateCitationDto;
+    acceptedAt: string;
+};
+
+export type StateFactReviewDto = 'source_updated' | 'source_removed';
+
 export type StateProposableDto = 'yes' | 'no' | 'no_session' | 'not_published' | 'too_large';
+
+export type StateProposalDto = {
+    id: string;
+    entityName: string;
+    kind: StateEntityKindDto;
+    key: string;
+    value: string;
+    matchedEntity: null | StateEntityReferenceDto;
+    previousValue: null | string;
+    sessionNumber: number | string;
+    knowledgeStatus: KnowledgeStatusDto;
+    citation: StateCitationDto;
+    createdAt: string;
+};
+
+export type StateProposalListDto = {
+    proposals: Array<StateProposalDto>;
+};
 
 export type StateRunDto = {
     state: StateRunStateDto;
@@ -43,6 +134,278 @@ export type StateSourceDto = {
 export type StateSourceListDto = {
     sources: Array<StateSourceDto>;
 };
+
+export type AcceptStateProposalData = {
+    body?: null | AcceptStateProposalRequest;
+    path: {
+        campaignId: string;
+        proposalId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/proposals/{proposalId}/accept';
+};
+
+export type AcceptStateProposalErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type AcceptStateProposalError = AcceptStateProposalErrors[keyof AcceptStateProposalErrors];
+
+export type AcceptStateProposalResponses = {
+    /**
+     * OK
+     */
+    200: StateEntityDto;
+};
+
+export type AcceptStateProposalResponse = AcceptStateProposalResponses[keyof AcceptStateProposalResponses];
+
+export type DeleteStateEntityData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        entityId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/entities/{entityId}';
+};
+
+export type DeleteStateEntityErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteStateEntityError = DeleteStateEntityErrors[keyof DeleteStateEntityErrors];
+
+export type DeleteStateEntityResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteStateEntityResponse = DeleteStateEntityResponses[keyof DeleteStateEntityResponses];
+
+export type GetStateEntityData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        entityId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/entities/{entityId}';
+};
+
+export type GetStateEntityErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetStateEntityError = GetStateEntityErrors[keyof GetStateEntityErrors];
+
+export type GetStateEntityResponses = {
+    /**
+     * OK
+     */
+    200: StateEntityDto;
+};
+
+export type GetStateEntityResponse = GetStateEntityResponses[keyof GetStateEntityResponses];
+
+export type EditStateEntityData = {
+    body?: null | EditStateEntityRequest;
+    path: {
+        campaignId: string;
+        entityId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/entities/{entityId}';
+};
+
+export type EditStateEntityErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type EditStateEntityError = EditStateEntityErrors[keyof EditStateEntityErrors];
+
+export type EditStateEntityResponses = {
+    /**
+     * OK
+     */
+    200: StateEntityDto;
+};
+
+export type EditStateEntityResponse = EditStateEntityResponses[keyof EditStateEntityResponses];
+
+export type DeleteStateFactData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/facts/{factId}';
+};
+
+export type DeleteStateFactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteStateFactError = DeleteStateFactErrors[keyof DeleteStateFactErrors];
+
+export type DeleteStateFactResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteStateFactResponse = DeleteStateFactResponses[keyof DeleteStateFactResponses];
+
+export type EditStateFactData = {
+    body?: null | EditStateFactRequest;
+    path: {
+        campaignId: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/facts/{factId}';
+};
+
+export type EditStateFactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type EditStateFactError = EditStateFactErrors[keyof EditStateFactErrors];
+
+export type EditStateFactResponses = {
+    /**
+     * OK
+     */
+    200: StateFactDto;
+};
+
+export type EditStateFactResponse = EditStateFactResponses[keyof EditStateFactResponses];
+
+export type KeepStateFactData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/facts/{factId}/keep';
+};
+
+export type KeepStateFactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type KeepStateFactError = KeepStateFactErrors[keyof KeepStateFactErrors];
+
+export type KeepStateFactResponses = {
+    /**
+     * OK
+     */
+    200: StateFactDto;
+};
+
+export type KeepStateFactResponse = KeepStateFactResponses[keyof KeepStateFactResponses];
+
+export type RejectStateProposalData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        proposalId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/proposals/{proposalId}/reject';
+};
+
+export type RejectStateProposalErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type RejectStateProposalError = RejectStateProposalErrors[keyof RejectStateProposalErrors];
+
+export type RejectStateProposalResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type RejectStateProposalResponse = RejectStateProposalResponses[keyof RejectStateProposalResponses];
 
 export type RequestStateProposalRunData = {
     body?: never;
@@ -80,6 +443,37 @@ export type RequestStateProposalRunResponses = {
 
 export type RequestStateProposalRunResponse = RequestStateProposalRunResponses[keyof RequestStateProposalRunResponses];
 
+export type ListStateEntitiesData = {
+    body?: never;
+    path: {
+        campaignId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/entities';
+};
+
+export type ListStateEntitiesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ListStateEntitiesError = ListStateEntitiesErrors[keyof ListStateEntitiesErrors];
+
+export type ListStateEntitiesResponses = {
+    /**
+     * OK
+     */
+    200: StateEntityListDto;
+};
+
+export type ListStateEntitiesResponse = ListStateEntitiesResponses[keyof ListStateEntitiesResponses];
+
 export type StreamStateEventsData = {
     body?: never;
     path: {
@@ -110,6 +504,37 @@ export type StreamStateEventsResponses = {
 };
 
 export type StreamStateEventsResponse = StreamStateEventsResponses[keyof StreamStateEventsResponses];
+
+export type ListStateProposalsData = {
+    body?: never;
+    path: {
+        campaignId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/proposals';
+};
+
+export type ListStateProposalsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ListStateProposalsError = ListStateProposalsErrors[keyof ListStateProposalsErrors];
+
+export type ListStateProposalsResponses = {
+    /**
+     * OK
+     */
+    200: StateProposalListDto;
+};
+
+export type ListStateProposalsResponse = ListStateProposalsResponses[keyof ListStateProposalsResponses];
 
 export type ListStateSourcesData = {
     body?: never;

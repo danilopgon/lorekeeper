@@ -91,6 +91,17 @@ public sealed class StateProposalRepository(StateDbContext dbContext) : IStatePr
         ClaimedProposalRun claim, ProposalSource source, IReadOnlyList<StateProposal> proposals, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // The GM may delete a matched entity while the model reads. Entities are locked before proposals, as in every review action.
+        Guid?[] matched = [.. proposals.Select(proposal => proposal.MatchedEntityId).Distinct()];
+        var existing = await dbContext.Database
+            .SqlQuery<Guid>($"SELECT id FROM state_entities WHERE campaign_id = {source.CampaignId} AND id = ANY ({matched}) ORDER BY id FOR KEY SHARE")
+            .ToListAsync(cancellationToken);
+        foreach (var orphan in proposals.Where(proposal => proposal.MatchedEntityId is { } id && !existing.Contains(id)))
+        {
+            orphan.Unmatch();
+        }
+
         var completed = await Claimed(claim).ExecuteUpdateAsync(
             run => run
                 .SetProperty(row => row.State, StateProposalRunState.Succeeded)
