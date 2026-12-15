@@ -27,6 +27,7 @@ export type ChatCitationDto = {
     startLine: number | string;
     endLine: number | string;
     text: string;
+    fact: null | ChatCitedFactDto;
 };
 
 export type ChatCitationEventDto = {
@@ -45,6 +46,7 @@ export type ChatCitationEventDto = {
         startLine: number | string;
         endLine: number | string;
         text: string;
+        fact: null | ChatCitedFactDto;
     };
 };
 
@@ -63,6 +65,14 @@ export type ChatCitationViewDto = {
     citation: ChatCitationDto;
     sourceState: ChatCitationSourceStateDto;
     current: null | ChatCitationLocationDto;
+};
+
+export type ChatCitedFactDto = {
+    factId: string;
+    entity: string;
+    key: string;
+    value: string;
+    edited: boolean;
 };
 
 export type ChatGroundingDto = 'cited' | 'limitation';
@@ -111,6 +121,7 @@ export type ChatTurnCompletedEventDto = {
             startLine: number | string;
             endLine: number | string;
             text: string;
+            fact: null | ChatCitedFactDto;
         }>;
         errorCode: null | string;
         createdAt: string;
@@ -162,6 +173,7 @@ export type ChatTurnStartedEventDto = {
             startLine: number | string;
             endLine: number | string;
             text: string;
+            fact: null | ChatCitedFactDto;
         }>;
         errorCode: null | string;
         createdAt: string;

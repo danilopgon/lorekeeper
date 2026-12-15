@@ -44,7 +44,11 @@ public sealed record ChatCitationDto(
     IReadOnlyList<string> HeadingPath,
     int StartLine,
     int EndLine,
-    string Text);
+    string Text,
+    ChatCitedFactDto? Fact);
+
+/// <summary>The accepted fact a citation stands for, as it was then (`06`); the rest of the citation is where it was accepted from.</summary>
+public sealed record ChatCitedFactDto(string FactId, string Entity, string Key, string Value, bool Edited);
 
 public sealed record AskChatQuestionRequest(string? Question);
 

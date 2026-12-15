@@ -152,11 +152,17 @@ public sealed class ChatCitation
         StartLine = snapshot.StartLine;
         EndLine = snapshot.EndLine;
         Text = snapshot.Text;
+        Fact = snapshot.Fact;
     }
 
     /// <summary>A cited fragment has its number; a closest fragment has none (`03`, ChatCitation).</summary>
     public static ChatCitation Create(ChatTurn turn, int position, int? number, ChatCitationRole role, ChatCitationSnapshot snapshot)
     {
+        if (role == ChatCitationRole.Closest && snapshot.Fact is not null)
+        {
+            throw new ArgumentException("A fact is never a closest fragment.", nameof(snapshot));
+        }
+
         if ((role == ChatCitationRole.Cited) != number.HasValue)
         {
             throw new ArgumentException("Only a cited fragment has a number.", nameof(number));
@@ -189,7 +195,13 @@ public sealed class ChatCitation
     public int StartLine { get; private set; }
     public int EndLine { get; private set; }
     public string Text { get; private set; }
+
+    /// <summary>The accepted fact the answer used, accepted from this fragment; null when it used the fragment itself.</summary>
+    public ChatCitedFact? Fact { get; private set; }
 }
+
+/// <summary>An accepted fact of the campaign's state as it was when an answer cited it (`03`); the GM may have changed or deleted it since.</summary>
+public sealed record ChatCitedFact(Guid FactId, string Entity, string Key, string Value, bool Edited);
 
 /// <summary>What a citation keeps of the fragment and its source as the answer used them.</summary>
 public sealed record ChatCitationSnapshot(
@@ -202,7 +214,8 @@ public sealed record ChatCitationSnapshot(
     IReadOnlyList<string> HeadingPath,
     int StartLine,
     int EndLine,
-    string Text);
+    string Text,
+    ChatCitedFact? Fact = null);
 
 public static class ChatTurnErrors
 {

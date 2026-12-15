@@ -83,5 +83,8 @@ public static class ChatTurnMapping
         citation.HeadingPath,
         citation.StartLine,
         citation.EndLine,
-        citation.Text);
+        citation.Text,
+        citation.Fact is { } fact
+            ? new ChatCitedFactDto(CanonicalUuid.Format(fact.FactId), fact.Entity, fact.Key, fact.Value, fact.Edited)
+            : null);
 }

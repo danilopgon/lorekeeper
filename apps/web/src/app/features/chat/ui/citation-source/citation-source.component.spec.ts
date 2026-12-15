@@ -184,6 +184,7 @@ function view(
       startLine: 3,
       endLine: 7,
       text: 'Tomás muere en el río.',
+      fact: null,
     },
     sourceState,
     current: current && { sourceId, ...current },

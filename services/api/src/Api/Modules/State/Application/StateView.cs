@@ -1,5 +1,6 @@
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.PublishedSources;
+using Api.Modules.State.Application.FindStateEvidence;
 using Api.Modules.State.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -33,6 +34,27 @@ public sealed class StateView(ISender sender, IStateQueries state)
         var id = CanonicalUuid.Format(factId);
         var entities = await ListEntitiesAsync(campaignId, cancellationToken);
         return entities.SelectMany(entity => entity.Facts).FirstOrDefault(fact => fact.Id == id) is { } found ? found : StateId.Fact.NotFound;
+    }
+
+    /// <summary>
+    /// Each entity with its current facts that need no review. What is current is decided first, so an earlier value never
+    /// stands in for a flagged one (US-08).
+    /// </summary>
+    public async Task<IReadOnlyList<EntityFacts>> ListUsableFactsAsync(Guid campaignId, CancellationToken cancellationToken)
+    {
+        var facts = (await state.GetFactsAsync(campaignId, cancellationToken)).ToLookup(fact => fact.EntityId);
+        if (facts.Count == 0)
+        {
+            return [];
+        }
+
+        var published = await GetPublishedAsync(campaignId, cancellationToken);
+        return (await state.GetEntitiesAsync(campaignId, cancellationToken))
+            .Select(entity => new EntityFacts(entity, [.. facts[entity.Id]
+                .GroupBy(fact => fact.Key, StringComparer.Ordinal)
+                .Select(group => group.MaxBy(Precedence)!)
+                .Where(fact => Review(fact, published) is null)]))
+            .ToList();
     }
 
     /// <summary>The pending proposals that are not stale, by session, then source, then the order the note states them.</summary>
@@ -87,6 +109,9 @@ public sealed class StateView(ISender sender, IStateQueries state)
     private static (int, bool, DateTimeOffset) Precedence(StateFact fact) =>
         StateFact.Precedence(fact.SessionNumber, fact.KnowledgeStatus, fact.AcceptedAt);
 
+    private static StateFactReview? Review(StateFact fact, IReadOnlyDictionary<Guid, PublishedSource> published) =>
+        fact.ReviewAgainst(published.GetValueOrDefault(fact.SourceId)?.VersionId);
+
     private static StateFactDto ToDto(StateFact fact, bool isCurrent, IReadOnlyDictionary<Guid, PublishedSource> published) => new(
         CanonicalUuid.Format(fact.Id),
         fact.Key,
@@ -95,7 +120,7 @@ public sealed class StateView(ISender sender, IStateQueries state)
         ToDto(fact.KnowledgeStatus),
         isCurrent,
         fact.Edited,
-        fact.ReviewAgainst(published.GetValueOrDefault(fact.SourceId)?.VersionId) switch
+        Review(fact, published) switch
         {
             StateFactReview.SourceUpdated => StateFactReviewDto.SourceUpdated,
             StateFactReview.SourceRemoved => StateFactReviewDto.SourceRemoved,
@@ -141,6 +166,6 @@ public sealed class StateView(ISender sender, IStateQueries state)
         _ => StateEntityKindDto.Item
     };
 
-    private static KnowledgeStatusDto ToDto(StateKnowledgeStatus status) =>
+    public static KnowledgeStatusDto ToDto(StateKnowledgeStatus status) =>
         status == StateKnowledgeStatus.Canon ? KnowledgeStatusDto.Canon : KnowledgeStatusDto.Occurred;
 }

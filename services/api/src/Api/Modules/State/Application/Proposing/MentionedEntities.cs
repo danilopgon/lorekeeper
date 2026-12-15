@@ -10,7 +10,7 @@ namespace Api.Modules.State.Application.Proposing;
 public static partial class MentionedEntities
 {
     public const int Limit = 50;
-    private const int SignificantLetters = 4;
+    public const int SignificantLetters = 4;
 
     public static IReadOnlyList<KnownEntity> In(string text, IReadOnlyList<KnownEntity> entities)
     {
@@ -41,7 +41,8 @@ public static partial class MentionedEntities
         Enumerable.Range(0, Math.Max(0, text.Count - name.Count + 1))
             .Count(start => name.Index().All(word => text[start + word.Index] == word.Item));
 
-    private static List<string> Words(string text) => [.. Word().Matches(StateText.MatchForm(text)).Select(match => match.Value)];
+    /// <summary>The words of a text in match form.</summary>
+    public static List<string> Words(string text) => [.. Word().Matches(StateText.MatchForm(text)).Select(match => match.Value)];
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex Word();

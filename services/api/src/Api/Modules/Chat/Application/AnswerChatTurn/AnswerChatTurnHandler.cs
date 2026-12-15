@@ -6,6 +6,8 @@ using Api.Modules.Chat.Domain;
 using ChatTurn = Api.Modules.Chat.Domain.ChatTurn;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.RetrieveEvidence;
+using Api.Modules.Sources.Application.SearchSources;
+using Api.Modules.State.Application.FindStateEvidence;
 using Api.SharedKernel;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -63,8 +65,14 @@ public sealed class AnswerChatTurnHandler(
             return await FailAsync(turn, evidence.Error!.Code, publisher, cancellationToken);
         }
 
+        var facts = await sender.Send(new FindStateEvidenceQuery(work.CampaignId, search, contextOptions.Facts), cancellationToken);
+        if (!facts.IsSuccess)
+        {
+            return await FailAsync(turn, facts.Error!.Code, publisher, cancellationToken);
+        }
+
         var context = AnswerContextBuilder.Build(
-            turn.Question, [.. earlier.Select(previous => new EarlierTurn(previous.Question, previous.Answer ?? ""))], evidence.Value!, contextOptions);
+            turn.Question, [.. earlier.Select(previous => new EarlierTurn(previous.Question, previous.Answer ?? ""))], evidence.Value!, contextOptions, [.. facts.Value!.Select(ToEvidence)]);
         var answer = new AnswerStream(context.Fragments);
         var citations = new List<ChatCitation>();
 
@@ -137,7 +145,26 @@ public sealed class AnswerChatTurnHandler(
         }
     }
 
-    /// <summary>A fragment cut to fit the budget is cited as the prompt showed it: its own end line and text (`05`).</summary>
+    private static FactEvidence ToEvidence(StateEvidence fact) => new(
+        fact.FactId,
+        fact.Entity,
+        fact.Key,
+        fact.Value,
+        fact.Edited,
+        fact.DecidedAt,
+        new RetrievedChunk(
+            fact.Source.ChunkId,
+            fact.Source.SourceId,
+            fact.Source.SourceVersionId,
+            fact.Source.SourceTitle,
+            fact.Source.KnowledgeStatus,
+            fact.Source.SessionNumber,
+            fact.Source.HeadingPath,
+            fact.Source.StartLine,
+            fact.Source.EndLine,
+            fact.Source.Text));
+
+    /// <summary>A fragment cut to fit the budget is cited as the prompt showed it: its own end line and text (`05`). A fact is cited with the fragment it was accepted from.</summary>
     private static ChatCitationSnapshot Snapshot(PackedFragment fragment)
     {
         var chunk = fragment.Chunk;
@@ -151,7 +178,8 @@ public sealed class AnswerChatTurnHandler(
             chunk.HeadingPath,
             chunk.StartLine,
             fragment.EndLine,
-            fragment.Text);
+            fragment.Fact is null ? fragment.Text : chunk.Text,
+            fragment.Fact is { } fact ? new ChatCitedFact(fact.FactId, fact.Entity, fact.Key, fact.Value, fact.Edited) : null);
     }
 
     private sealed class Publisher(ChannelWriter<ChatTurnMessage> events, ChatTurnWork work)
