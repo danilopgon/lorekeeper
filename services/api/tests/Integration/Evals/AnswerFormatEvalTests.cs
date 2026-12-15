@@ -252,7 +252,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         var notLeading = evalCase.Leads.Count > 0 && (FirstOf(evalCase.Leads) == int.MaxValue || FirstOf(evalCase.Trails) < FirstOf(evalCase.Leads));
 
         var planAsFact = evalCase.PreparationAsPlan
-            && claims.Any(sentence => StatusesOf(sentence).SetEquals(["preparation"]) && !NamedAsPlan(sentence));
+            && claims.Any(sentence => StatusesOf(sentence).Contains("preparation") && !PlanWords.Any(word => Normalize(sentence).Contains(word, StringComparison.Ordinal)));
 
         var pass = invalidMarkers.Count == 0 && bareMarkers.Count == 0 && missing.Count == 0 && forbidden.Count == 0
                    && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk
