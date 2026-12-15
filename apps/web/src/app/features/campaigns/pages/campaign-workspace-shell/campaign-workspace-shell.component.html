@@ -25,6 +25,12 @@
             [attr.aria-current]="workspaceKind() === 'sources' ? 'page' : null"
             >Fuentes</a
           >
+          <a
+            class="action-link py-2"
+            [routerLink]="['/campaigns', campaign.id, 'state']"
+            [attr.aria-current]="workspaceKind() === 'state' ? 'page' : null"
+            >Estado</a
+          >
         </nav>
         <a class="action-link mt-4 inline-block py-2 text-base" routerLink="/campaigns"
           >Todas las campañas</a
@@ -34,8 +40,8 @@
         @if (section(); as template) {
           <ng-container *ngTemplateOutlet="template; context: { $implicit: campaign }" />
         } @else {
-          <h2 id="workspace-section-heading" class="mb-3 text-3xl">{{ sectionTitle() }}</h2>
-          <p class="max-w-2xl text-lg text-ink-secondary">{{ unavailableCopy() }}</p>
+          <h2 id="workspace-section-heading" class="mb-3 text-3xl">{{ unavailable().title }}</h2>
+          <p class="max-w-2xl text-lg text-ink-secondary">{{ unavailable().copy }}</p>
         }
       </div>
     </section>

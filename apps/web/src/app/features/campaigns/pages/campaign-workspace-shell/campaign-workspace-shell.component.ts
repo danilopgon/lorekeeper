@@ -9,7 +9,23 @@ import { injectCampaignQuery } from '../../api/campaign.queries';
 import { formatCampaignDate } from '../../models/campaign-date';
 import { parseCampaignId } from '../../routing/campaign-id';
 
-type WorkspaceKind = 'chat' | 'sources';
+type WorkspaceKind = 'chat' | 'sources' | 'state';
+
+/** What the shell says while a section has no content of its own. */
+const unavailable: Readonly<Record<WorkspaceKind, { title: string; copy: string }>> = {
+  chat: {
+    title: 'El chat aún no está disponible',
+    copy: 'Aquí preguntarás por esta campaña y verás de qué notas sale cada respuesta.',
+  },
+  sources: {
+    title: 'Las fuentes aún no están disponibles',
+    copy: 'Aquí añadirás notas en Markdown o texto y verás en qué estado está cada una.',
+  },
+  state: {
+    title: 'El estado aún no está disponible',
+    copy: 'Aquí decidirás qué cambios de cada sesión entran en el estado de la campaña.',
+  },
+};
 
 /**
  * Route shell that loads campaign context. Once the campaign has loaded it renders the projected
@@ -48,16 +64,7 @@ export class CampaignWorkspaceShellComponent {
     return campaign.id === expectedId ? campaign : undefined;
   });
 
-  protected readonly sectionTitle = computed(() =>
-    this.workspaceKind() === 'chat'
-      ? 'El chat aún no está disponible'
-      : 'Las fuentes aún no están disponibles',
-  );
-  protected readonly unavailableCopy = computed(() =>
-    this.workspaceKind() === 'chat'
-      ? 'Aquí preguntarás por esta campaña y verás de qué notas sale cada respuesta.'
-      : 'Aquí añadirás notas en Markdown o texto y verás en qué estado está cada una.',
-  );
+  protected readonly unavailable = computed(() => unavailable[this.workspaceKind()]);
   protected readonly formatDate = formatCampaignDate;
   protected readonly stateHeading = computed(() => {
     switch (this.errorKind()) {

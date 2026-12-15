@@ -1,0 +1,32 @@
+<div class="border-l-2 border-border-strong pl-4">
+  <p class="font-mono text-sm wrap-break-word text-ink-secondary">{{ locator() }}</p>
+  <p
+    class="mt-1 line-clamp-4 font-serif wrap-break-word whitespace-pre-line text-ink-secondary italic"
+  >
+    {{ citation().text }}
+  </p>
+  @switch (citation().sourceState) {
+    @case ('available') {
+      <a
+        class="action-link inline-block py-2 text-sm"
+        [routerLink]="path()"
+        [queryParams]="{ lines: lines(), from: 'state' }"
+        >Abrir el fragmento en «{{ citation().sourceTitle }}»</a
+      >
+    }
+    @case ('updated') {
+      <p class="mt-1 text-ink-secondary">
+        La fuente se ha actualizado desde entonces; este es el texto que se citó.
+      </p>
+      <a
+        class="action-link inline-block py-2 text-sm"
+        [routerLink]="path()"
+        [queryParams]="{ from: 'state' }"
+        >Ver la versión actual de «{{ citation().sourceTitle }}»</a
+      >
+    }
+    @case ('removed') {
+      <p class="mt-1 text-ink-secondary">Esta fuente ya no está disponible.</p>
+    }
+  }
+</div>

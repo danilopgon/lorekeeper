@@ -58,6 +58,16 @@ describe('CampaignWorkspaceShellComponent', () => {
     expect(prohibitedControls()).toEqual([]);
   });
 
+  it('names the State section and links to it from the others', async () => {
+    createShell('state');
+    http.expectOne(`/api/campaigns/${firstId}`).flush(campaign(firstId));
+    await settle();
+
+    expect(text()).toContain('El estado aún no está disponible');
+    expect(currentSection()).toBe('Estado');
+    expect(sectionHref('Estado')).toBe(`/campaigns/${firstId}/state`);
+  });
+
   it('renders malformed campaign route state before calling the API', async () => {
     route.setCampaignId('not-a-campaign-id');
     createShell('chat');
@@ -110,7 +120,7 @@ describe('CampaignWorkspaceShellComponent', () => {
     http.expectOne(`/api/campaigns/${secondId}`).flush(campaign(secondId));
   });
 
-  function createShell(kind: 'chat' | 'sources'): void {
+  function createShell(kind: 'chat' | 'sources' | 'state'): void {
     fixture = TestBed.createComponent(CampaignWorkspaceShellComponent);
     fixture.componentRef.setInput('workspaceKind', kind);
     fixture.detectChanges();

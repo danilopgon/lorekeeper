@@ -1,0 +1,55 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { zProblemDetails } from '../../../shared/api/generated/state/zod.gen';
+
+/** UI-facing error of the State API: its code, and the code of each request field it names. */
+export class StateApiError extends Error {
+  /** Keeps the stable code of the failure and those of the fields at fault. */
+  constructor(
+    readonly code: string,
+    readonly fields: Readonly<Record<string, string>> = {},
+  ) {
+    super(code);
+  }
+}
+
+const messages: Readonly<Record<string, string>> = {
+  state_entity_id_invalid: 'Elige una entidad de la lista.',
+  state_entity_name_invalid: 'Escribe un nombre de entre 1 y 120 caracteres.',
+  state_entity_kind_invalid: 'Elige un tipo de la lista.',
+  state_entity_not_found: 'Esa entidad ya no existe. Elige otra.',
+  state_entity_name_conflict:
+    'Ya hay una entidad con ese nombre o alias. Elígela en la lista o cambia el nombre.',
+  state_fact_key_invalid: 'Escribe una clave de entre 1 y 60 caracteres.',
+  state_fact_value_invalid: 'Escribe un valor de entre 1 y 300 caracteres.',
+  state_proposal_decided: 'Esta propuesta ya estaba decidida.',
+  state_proposal_stale: 'La fuente ha cambiado y esta propuesta ya no vale.',
+  state_proposal_not_found: 'Esta propuesta ya no existe.',
+  campaign_not_found: 'Esta campaña ya no existe.',
+  network_error: 'Sin conexión con el servidor. Vuelve a intentarlo.',
+};
+
+const fallbackMessage = 'Algo ha fallado. Vuelve a intentarlo.';
+
+/** Spanish copy for a stable State error code. */
+export function stateErrorMessage(code: string | null | undefined): string {
+  return (code && messages[code]) || fallbackMessage;
+}
+
+/** Maps transport and Problem Details failures into a `StateApiError`. */
+export function toStateApiError(error: unknown): StateApiError {
+  if (error instanceof StateApiError) {
+    return error;
+  }
+  if (!(error instanceof HttpErrorResponse)) {
+    return new StateApiError('unknown_error');
+  }
+  if (error.status === 0) {
+    return new StateApiError('network_error');
+  }
+
+  const problem = zProblemDetails.safeParse(error.error).data;
+  const fields = Object.entries(problem?.errors ?? {}).flatMap(([field, codes]) =>
+    codes[0] ? [[field, codes[0]] as const] : [],
+  );
+  return new StateApiError(problem?.code ?? 'unknown_error', Object.fromEntries(fields));
+}

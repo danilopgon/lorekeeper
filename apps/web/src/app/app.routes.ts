@@ -3,6 +3,7 @@ import { CampaignSelectionPage } from './features/campaigns/pages/campaign-selec
 import { ChatPage } from './features/chat/pages/chat/chat.page';
 import { SourceInspectPage } from './features/sources/pages/source-inspect/source-inspect.page';
 import { SourcesPage } from './features/sources/pages/sources/sources.page';
+import { StatePage } from './features/state/pages/state/state.page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'campaigns' },
@@ -23,4 +24,5 @@ export const routes: Routes = [
     title: 'Fuente — Lorekeeper',
     component: SourceInspectPage,
   },
+  { path: 'campaigns/:campaignId/state', title: 'Estado — Lorekeeper', component: StatePage },
 ];
