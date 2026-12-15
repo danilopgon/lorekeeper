@@ -4,7 +4,7 @@
 # leads: the first claim must contain one of these terms, so a superseded version never reads as the answer.
 # trails: terms of superseded versions, which may not come before the leading one in that claim.
 # after_facts: an extra source published after the facts were decided; by default, before them.
-# preparation_as_plan: every sentence that cites only preparation must say it has not been played.
+# preparation_as_plan: every sentence that cites preparation must say it has not been played.
 # An empty campaign gives no notes at all.
 - id: fact-001
   campaign: ash-crown

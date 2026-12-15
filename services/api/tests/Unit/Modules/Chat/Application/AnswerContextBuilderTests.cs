@@ -211,6 +211,7 @@ public sealed class AnswerContextBuilderTests
             Chunk("Volverá.") with { SessionNumber = 5, KnowledgeStatus = KnowledgeStatusDto.Preparation },
             Chunk("Vive.") with { SessionNumber = null, KnowledgeStatus = KnowledgeStatusDto.Canon, PublishedAt = Decided.AddDays(-1) },
             Chunk("Resuelto.") with { SessionNumber = null, KnowledgeStatus = KnowledgeStatusDto.Canon, PublishedAt = Decided.AddDays(1) },
+            Chunk("Zanjado.") with { SessionNumber = 1, KnowledgeStatus = KnowledgeStatusDto.Canon, PublishedAt = Decided.AddDays(1) },
             Chunk("Suelto.") with { SessionNumber = null, PublishedAt = Decided.AddDays(1) }
         ];
         var later = Accepted("en la isla") with { Source = Chunk("La isla.") with { SessionNumber = 5 } };
@@ -218,8 +219,9 @@ public sealed class AnswerContextBuilderTests
         var context = AnswerContextBuilder.Build("¿Vive Tomás?", [], evidence, Budget, [Accepted("muerto"), later, Accepted("herido")]);
 
         context.Prompt.Turns[0].Text.Should().Contain("sesion=\"5\" posterior_a=\"F1 F3\">\nReaparece.");
-        context.Prompt.Turns[0].Text.Should().Contain("estado=\"canon\" posterior_a=\"F1 F2 F3\">\nResuelto.");
-        context.Fragments.Count(fragment => fragment.NewerThan.Count > 0).Should().Be(2);
+        context.Prompt.Turns[0].Text.Should().Contain("estado=\"canon\" posterior_a=\"F1 F2 F3\">\nResuelto.")
+            .And.Contain("posterior_a=\"F1 F2 F3\">\nZanjado.");
+        context.Fragments.Count(fragment => fragment.NewerThan.Count > 0).Should().Be(3);
         context.Prompt.Instructions.Should().Be(
             AnswerPrompt.Instructions + AnswerPrompt.FactRules + AnswerPrompt.NewerFragmentRule);
     }

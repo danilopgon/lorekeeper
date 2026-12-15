@@ -159,14 +159,14 @@ public static partial class AnswerContextBuilder
 
     /// <summary>
     /// The server decides what is newer because the model does it poorly (`05`, Accepted facts in Chat): a played note of a
-    /// later session, or canon without a session, such as a resolution, published after the GM last decided the fact.
+    /// later session, or canon published after the GM last decided the fact, such as a resolution, whatever its session.
     /// </summary>
     private static List<int> FactsBefore(RetrievedChunk chunk, IReadOnlyList<PackedFragment> facts)
     {
-        Func<FactEvidence, bool> isOlder = chunk switch
+        Func<FactEvidence, bool> isOlder = chunk.KnowledgeStatus switch
         {
-            { KnowledgeStatus: KnowledgeStatusDto.Occurred or KnowledgeStatusDto.Canon, SessionNumber: { } session } => fact => fact.Source.SessionNumber < session,
-            { KnowledgeStatus: KnowledgeStatusDto.Canon } => fact => fact.DecidedAt < chunk.PublishedAt,
+            KnowledgeStatusDto.Occurred => fact => fact.Source.SessionNumber < chunk.SessionNumber,
+            KnowledgeStatusDto.Canon => fact => fact.Source.SessionNumber < chunk.SessionNumber || fact.DecidedAt < chunk.PublishedAt,
             _ => _ => false
         };
         return [.. facts.Where(packed => isOlder(packed.Fact!)).Select(packed => packed.Number)];
