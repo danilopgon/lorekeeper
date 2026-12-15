@@ -2,6 +2,7 @@ using Api.Common.Persistence;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.GetSourceText;
+using Api.Modules.Sources.Application.PublishedSources;
 using Api.Modules.Sources.Application.ResolveCitedSource;
 using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Domain;
@@ -93,13 +94,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         row.SourceId,
         row.SourceVersionId,
         row.SourceTitle,
-        SnakeCaseEnumConverter<KnowledgeStatus>.Parse(row.KnowledgeStatus) switch
-        {
-            KnowledgeStatus.Preparation => KnowledgeStatusDto.Preparation,
-            KnowledgeStatus.Occurred => KnowledgeStatusDto.Occurred,
-            KnowledgeStatus.Canon => KnowledgeStatusDto.Canon,
-            _ => KnowledgeStatusDto.Unknown
-        },
+        ToStatusDto(row.KnowledgeStatus),
         row.SessionNumber,
         row.HeadingPath,
         row.StartLine,
@@ -192,6 +187,64 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                 rows[0].SourceVersionId,
                 rows.Select(row => new PublishedChunk(row.Id, row.HeadingPath, row.StartLine, row.EndLine)).ToList());
     }
+
+    public async Task<PublishedSource?> GetPublishedSourceAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        // octet_length is the text's size in UTF-8, the database's encoding, read without loading the text.
+        var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
+                SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                FROM sources s
+                JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
+                WHERE s.campaign_id = {campaignId} AND s.id = {sourceId} AND s.removed_at IS NULL
+                """)
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => row.ToPublishedSource()).SingleOrDefault();
+    }
+
+    public async Task<IReadOnlyList<PublishedSource>> ListPublishedSourcesAsync(DateTimeOffset publishedAfter, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
+                SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                FROM sources s
+                JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
+                WHERE s.removed_at IS NULL AND s.last_published_at > {publishedAfter}
+                ORDER BY s.last_published_at, s.id
+                """)
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => row.ToPublishedSource()).ToList();
+    }
+
+    public async Task<IReadOnlyList<RetrievedChunk>> GetPublishedFragmentsAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
+                SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                FROM source_chunks c
+                JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
+                WHERE c.campaign_id = {campaignId} AND s.id = {sourceId} AND s.removed_at IS NULL
+                ORDER BY c.ordinal
+                """)
+            .ToListAsync(cancellationToken);
+        return rows.Select(ToSearchResult).ToList();
+    }
+
+    private sealed record PublishedSourceRow(
+        Guid CampaignId, Guid SourceId, Guid VersionId, DateTimeOffset PublishedAt, string KnowledgeStatus, int? SessionNumber, int Bytes)
+    {
+        public PublishedSource ToPublishedSource() =>
+            new(CampaignId, SourceId, VersionId, PublishedAt, ToStatusDto(KnowledgeStatus), SessionNumber, Bytes);
+    }
+
+    private static KnowledgeStatusDto ToStatusDto(string status) => SnakeCaseEnumConverter<KnowledgeStatus>.Parse(status) switch
+    {
+        KnowledgeStatus.Preparation => KnowledgeStatusDto.Preparation,
+        KnowledgeStatus.Occurred => KnowledgeStatusDto.Occurred,
+        KnowledgeStatus.Canon => KnowledgeStatusDto.Canon,
+        _ => KnowledgeStatusDto.Unknown
+    };
 
     private sealed record SearchRow(
         Guid ChunkId, Guid SourceId, Guid SourceVersionId, string SourceTitle, string KnowledgeStatus, int? SessionNumber,

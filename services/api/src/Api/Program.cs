@@ -1,6 +1,7 @@
 using Api.Modules.Campaigns;
 using Api.Modules.Sources;
 using Api.Modules.Chat;
+using Api.Modules.State;
 using Api.Common.Ai.Infrastructure;
 using Api.Common.Persistence;
 using Api.Common.Presentation.ExceptionHandling;
@@ -23,6 +24,7 @@ builder.Services.AddMediatR(configuration => configuration.RegisterServicesFromA
 builder.Services.AddCampaignsModule(builder.Configuration);
 builder.Services.AddSourcesModule(builder.Configuration);
 builder.Services.AddChatModule(builder.Configuration);
+builder.Services.AddStateModule(builder.Configuration);
 builder.Services.AddAiProvider(builder.Configuration);
 
 var app = builder.Build();

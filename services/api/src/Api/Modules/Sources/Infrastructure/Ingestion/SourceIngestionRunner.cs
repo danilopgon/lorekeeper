@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+using Api.Common;
 using Api.Common.Ai;
 using Api.Modules.Sources.Application;
 using Api.Modules.Sources.Application.EmbedSourceVersion;
@@ -7,7 +7,6 @@ using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using MediatR;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
 namespace Api.Modules.Sources.Infrastructure.Ingestion;
 
@@ -79,7 +78,7 @@ public sealed class SourceIngestionRunner(
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            var outcome = IsTransient(exception)
+            var outcome = TransientFailure.Is(exception)
                 ? options.Value.RetryPolicy.AfterTransientFailure(job.Attempts, timeProvider.GetUtcNow(), job.Kind)
                 : IngestionRetryPolicy.AfterUnexpectedFailure(job.Kind);
             await RecordFailureAsync(job, source, outcome, exception.GetType().FullName!, activity, started, cancellationToken);
@@ -114,12 +113,4 @@ public sealed class SourceIngestionRunner(
             events.Changed(source);
         }
     }
-
-    public static bool IsTransient(Exception exception) => exception switch
-    {
-        NpgsqlException { IsTransient: true } => true,
-        TimeoutException or SocketException or HttpRequestException => true,
-        _ when exception.InnerException is not null => IsTransient(exception.InnerException),
-        _ => false
-    };
 }

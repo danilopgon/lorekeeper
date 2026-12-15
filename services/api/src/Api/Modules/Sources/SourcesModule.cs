@@ -46,6 +46,7 @@ public static class SourcesModule
         services.AddSingleton<SourceEventHub>();
         services.AddSingleton<ISourceEvents>(provider => provider.GetRequiredService<SourceEventHub>());
         services.AddSingleton<ISourceEventStream>(provider => provider.GetRequiredService<SourceEventHub>());
+        services.AddSingleton<ISourceChanges>(provider => provider.GetRequiredService<SourceEventHub>());
 
         services.Configure<SourceIngestionOptions>(configuration.GetSection(SourceIngestionOptions.SectionName));
         services.AddScoped<IngestionJobQueue>();

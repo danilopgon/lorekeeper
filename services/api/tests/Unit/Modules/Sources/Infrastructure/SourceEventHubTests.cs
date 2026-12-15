@@ -84,4 +84,31 @@ public sealed class SourceEventHubTests
         buffered.Should().Be(SourceEventHub.SubscriberCapacity, "buffered signals are delivered, then the stream ends instead of skipping the overflow");
         _hub.SubscriberCount(Campaign).Should().Be(0);
     }
+
+    [Fact]
+    public async Task AFollowerOfEveryCampaignReceivesSignalsFromTheMomentItSubscribes()
+    {
+        using var subscription = _hub.SubscribeToAll();
+        var first = new SourceKey(Campaign, Guid.NewGuid());
+        var second = new SourceKey(OtherCampaign, Guid.NewGuid());
+
+        _hub.Changed(first);
+        _hub.Removed(second);
+
+        (await subscription.Signals.ReadAsync()).Should().Be(new SourceSignal(first, IsRemoval: false));
+        (await subscription.Signals.ReadAsync()).Should().Be(new SourceSignal(second, IsRemoval: true));
+    }
+
+    [Fact]
+    public async Task AFollowerOfEveryCampaignThatFallsBehindIsClosed()
+    {
+        using var subscription = _hub.SubscribeToAll();
+
+        for (var index = 0; index <= SourceEventHub.SubscriberCapacity; index++)
+        {
+            _hub.Changed(new SourceKey(Guid.NewGuid(), Guid.NewGuid()));
+        }
+
+        (await subscription.Signals.ReadAllAsync().CountAsync()).Should().Be(SourceEventHub.SubscriberCapacity);
+    }
 }

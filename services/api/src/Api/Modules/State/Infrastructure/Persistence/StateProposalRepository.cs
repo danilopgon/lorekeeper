@@ -1,0 +1,109 @@
+using Api.Modules.Sources.Application.PublishedSources;
+using Api.Modules.State.Application;
+using Api.Modules.State.Application.Proposing;
+using Api.Modules.State.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Modules.State.Infrastructure.Persistence;
+
+public sealed class StateProposalRepository(StateDbContext dbContext) : IStateProposalRepository
+{
+    public Task<DateTimeOffset> GetEnabledAtAsync(CancellationToken cancellationToken) =>
+        dbContext.Activations.Select(activation => activation.EnabledAt).SingleAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetSeenVersionsAsync(CancellationToken cancellationToken) =>
+        await dbContext.SeenVersions.Select(seen => seen.SourceVersionId).ToHashSetAsync(cancellationToken);
+
+    public async Task<bool> SeeAsync(PublishedSource source, bool propose, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var inserted = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO state_seen_source_versions (source_version_id, campaign_id, source_id, seen_at)
+            VALUES ({source.VersionId}, {source.CampaignId}, {source.SourceId}, {now.ToUniversalTime()})
+            ON CONFLICT (source_version_id) DO NOTHING
+            """,
+            cancellationToken);
+        if (inserted == 0)
+        {
+            return false;
+        }
+
+        if (propose)
+        {
+            dbContext.Runs.Add(StateProposalRun.Create(source.CampaignId, source.SourceId, source.VersionId, now));
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<StateKnowledge> GetKnowledgeAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
+    {
+        var entities = await dbContext.Entities.AsNoTracking()
+            .Where(entity => entity.CampaignId == campaignId)
+            .OrderBy(entity => entity.CreatedAt).ThenBy(entity => entity.Id)
+            .Select(entity => new KnownEntity(entity.Id, entity.Kind, entity.Name, entity.Aliases))
+            .ToListAsync(cancellationToken);
+        var facts = await dbContext.Facts.AsNoTracking()
+            .Where(fact => fact.CampaignId == campaignId)
+            .Select(fact => new KnownFact(
+                fact.EntityId, fact.Key, fact.Value, fact.SessionNumber, fact.KnowledgeStatus, fact.AcceptedAt, fact.SourceId))
+            .ToListAsync(cancellationToken);
+        var proposals = await dbContext.Proposals.AsNoTracking()
+            .Where(proposal => proposal.CampaignId == campaignId && proposal.SourceId == sourceId)
+            .Select(proposal => new EarlierProposal(
+                proposal.EntityName,
+                proposal.MatchedEntityId,
+                proposal.Key,
+                proposal.Value,
+                proposal.State,
+                proposal.SourceVersionId,
+                proposal.SessionNumber,
+                proposal.KnowledgeStatus))
+            .ToListAsync(cancellationToken);
+        return new StateKnowledge(entities, facts, proposals);
+    }
+
+    public async Task<bool> RenewAsync(ClaimedProposalRun claim, DateTimeOffset leaseExpiresAt, CancellationToken cancellationToken) =>
+        await Claimed(claim).ExecuteUpdateAsync(
+            run => run.SetProperty(row => row.LeaseExpiresAt, leaseExpiresAt.ToUniversalTime()), cancellationToken) > 0;
+
+    public async Task<bool> CompleteAsync(
+        ClaimedProposalRun claim, ProposalSource source, IReadOnlyList<StateProposal> proposals, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var completed = await Claimed(claim).ExecuteUpdateAsync(
+            run => run
+                .SetProperty(row => row.State, StateProposalRunState.Succeeded)
+                .SetProperty(row => row.LeaseExpiresAt, (DateTimeOffset?)null)
+                .SetProperty(row => row.ClaimId, (Guid?)null)
+                .SetProperty(row => row.UpdatedAt, now.ToUniversalTime()),
+            cancellationToken);
+        if (completed == 0)
+        {
+            return false;
+        }
+
+        // The stale ones (`03`), which the new proposals replace.
+        await dbContext.Proposals
+            .Where(proposal => proposal.CampaignId == source.CampaignId
+                && proposal.SourceId == source.SourceId
+                && proposal.State == StateProposalState.Pending
+                && (proposal.SourceVersionId != source.VersionId
+                    || proposal.SessionNumber != source.SessionNumber
+                    || proposal.KnowledgeStatus != source.KnowledgeStatus))
+            .ExecuteDeleteAsync(cancellationToken);
+        dbContext.Proposals.AddRange(proposals);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public Task DiscardAsync(ClaimedProposalRun claim, CancellationToken cancellationToken) =>
+        Claimed(claim).ExecuteDeleteAsync(cancellationToken);
+
+    private IQueryable<StateProposalRun> Claimed(ClaimedProposalRun claim) =>
+        dbContext.Runs.Where(run => run.Id == claim.RunId && run.CampaignId == claim.CampaignId && run.ClaimId == claim.ClaimId);
+}

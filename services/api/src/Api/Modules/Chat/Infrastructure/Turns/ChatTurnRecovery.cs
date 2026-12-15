@@ -1,4 +1,4 @@
-using System.Reflection;
+using Api.Common.Hosting;
 using Api.Modules.Chat.Application;
 using Api.Modules.Chat.Domain;
 using Npgsql;
@@ -12,12 +12,9 @@ namespace Api.Modules.Chat.Infrastructure.Turns;
 public sealed class ChatTurnRecovery(IServiceScopeFactory scopeFactory, TimeProvider timeProvider, ILogger<ChatTurnRecovery> logger)
     : IHostedService
 {
-    /// <summary>The build starts the app to write the OpenAPI document; that run must not fail a running API's turns.</summary>
-    private static bool GeneratingOpenApiDocument => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
-
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!GeneratingOpenApiDocument)
+        if (!OpenApiGeneration.IsRunning)
         {
             await RecoverAsync(cancellationToken);
         }

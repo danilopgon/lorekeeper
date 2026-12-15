@@ -226,7 +226,7 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `aliases` | Other names, each 1–120 characters, trimmed. |
 | `createdAt`, `updatedAt` | Server UTC times. |
 
-- **Names are unique per campaign.** No two names or aliases of a campaign's entities compare equal once trimmed, lower-cased and stripped of accents (the *match form*). This is what lets the server resolve a proposal to one entity.
+- **Names are unique per campaign.** No two names or aliases of a campaign's entities compare equal once trimmed, lower-cased and stripped of accents (the *match form*). This is what lets the server resolve a proposal to one entity. A table of match forms, unique per campaign, enforces it.
 - The GM can rename an entity, edit its aliases and change its kind, under the same uniqueness rule, or delete it with its facts.
 
 ### StateFact
@@ -259,21 +259,23 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `matchedEntityId` | The entity whose match form equals the proposal's entity name or the model's `coincide`, or `null` (`05`). |
 | `citation` | A chunk snapshot, as in `StateFact`. |
 | `sessionNumber`, `knowledgeStatus` | The source's values when proposed. |
+| `ordinal` | The proposal's position within its run, in the order the note states it. |
 | `state` | `pending`, `accepted` or `rejected`. |
 | `createdAt`, `decidedAt` | Server UTC times. |
 
 - **Accepting** creates the fact, and the entity when the GM chooses a new one; the GM may edit key, value, entity choice and kind first. When the proposal is merged into an existing entity under a different name, that name becomes an alias of it (US-08.4). The fact takes the proposal's citation, session and status.
 - **Rejecting** keeps the proposal as `rejected`, so it is never proposed again.
-- **Not proposed again** (`02`, US-08, updating a source): a run drops a proposal whose entity (by match form), key and value equal an accepted fact from the same source, current or superseded, or a proposal from the same source the GM rejected or accepted (so a fact the GM edited is not proposed again as first worded). It also drops one equal to the entity's current fact for that key, whatever its source. Another source may propose an earlier, superseded value again, so a later session can restore it.
+- **Not proposed again** (`02`, US-08, updating a source): a run drops a proposal whose entity (by match form), key and value equal an accepted fact from the same source, current or superseded, or a proposal from the same source the GM rejected or accepted (so a fact the GM edited is not proposed again as first worded). It also drops one equal to the entity's current fact for that key, whatever its source. Another source may propose an earlier, superseded value again, so a later session can restore it. Values are equal when their match forms are.
 - **Stale** (derived): a pending proposal is stale when its version is no longer the source's published version, the source is removed, or the source's status or session number now differs from the proposal's (including no longer being occurred or canon with a session number). Accepting therefore always copies the source's current session and status. Stale proposals are not listed and cannot be accepted; a run of a newer version deletes the source's stale ones (US-08: pending proposals of the previous version are discarded).
 
 ### StateProposalRun
 
-One run per source version, owned by State and processed with the ADR-009 mechanism in its own table (decided by the maintainer on 2026-12-14): state `queued` → `processing` → `succeeded` or `failed`, attempts, next attempt time, lease and a public error code (`06`).
+One run per source version, owned by State and processed with the ADR-009 mechanism in its own table (decided by the maintainer on 2026-12-14): state `queued` → `processing` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A worker writes only while its claim id is still the run's, so one that lost its lease stores nothing.
 
 - **Automatic runs** happen only once per version, the first time State sees it published, and only for versions published after State was enabled (US-08: sources published before 06B propose nothing on their own). State stores that cut-off time when its first migration runs, and a row per published version it has seen. Sources raises its in-process source-changed notification (ADR-010) on publication and also on metadata edits; on each one State asks Sources for the source's published version and, if that version is new to it and was published after the cut-off, records it and creates a run when the source is then occurred or canon, has a session number and its published text is at most 50 KB (51,200 bytes as UTF-8). State reconciles the same way over the published versions it has not seen whenever it subscribes to the notifications: at startup and again whenever its subscription ends, as when it falls behind and is dropped (ADR-010). A lost notification is therefore caught up without a restart. A version State has already seen never gets an automatic run later: a metadata edit that makes a source qualify (a session number added, a status changed to occurred) proposes nothing on its own, and the GM uses the action. Larger sources only propose on demand (maintainer, 2026-12-14), because one 1 MiB source can spend more than the daily free allowance that Chat shares (`05`).
 - **On-demand runs** (US-08): the GM's action creates the run for the published version, or requeues it when it already exists, at any size. A `pending` proposal from an earlier run of that version is not duplicated.
 - A source without a session number, or with another status, never gets a run.
+- **Discarded runs.** A run whose version is no longer published, or whose source no longer qualifies, is deleted instead of failing, because nothing is left to retry. The check runs before the model is asked and again before storing, and the proposals take the source's session and status at that last moment. A run stores all its proposals at the end, in one transaction: a failed run stores none.
 
 ### Invariants
 
