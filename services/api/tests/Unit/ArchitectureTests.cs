@@ -75,6 +75,25 @@ public sealed partial class ArchitectureTests
         handlersOutsideMediatR.Concat(controllersInjectingHandlers).Should().BeEmpty();
     }
 
+    /// <summary>Chat reads Sources and State; neither may know of Chat (`05`, Accepted facts in Chat).</summary>
+    [Fact]
+    public void SourcesAndStateDoNotReferenceChat()
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        // As below, signatures, fields and hoisted async locals.
+        var violations = ApiTypes
+            .Where(type => type.Namespace is { } name && (name.StartsWith("Api.Modules.Sources", StringComparison.Ordinal) || name.StartsWith("Api.Modules.State", StringComparison.Ordinal)))
+            .SelectMany(type => type.GetFields(members).Select(field => field.FieldType)
+                .Concat(type.GetMethods(members).SelectMany(method => method.GetParameters().Select(parameter => parameter.ParameterType).Append(method.ReturnType)))
+                .Concat(type.GetConstructors(members).SelectMany(constructor => constructor.GetParameters().Select(parameter => parameter.ParameterType)))
+                .Where(reference => reference.ToString().Contains("Api.Modules.Chat", StringComparison.Ordinal))
+                .Select(reference => $"{type.FullName} references {reference}; only Chat may depend on the other module"))
+            .ToList();
+
+        violations.Should().BeEmpty();
+    }
+
     [Fact]
     public void OnlyInfrastructureTouchesAiProviderSdks()
     {
