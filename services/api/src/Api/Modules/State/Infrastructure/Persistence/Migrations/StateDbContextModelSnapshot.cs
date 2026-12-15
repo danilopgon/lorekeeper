@@ -247,6 +247,10 @@ namespace Api.Modules.State.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AcceptedFactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("accepted_fact_id");
+
                     b.Property<Guid>("CampaignId")
                         .HasColumnType("uuid")
                         .HasColumnName("campaign_id");
@@ -343,12 +347,16 @@ namespace Api.Modules.State.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AcceptedFactId", "CampaignId");
+
                     b.HasIndex("CampaignId", "SourceId");
 
                     b.HasIndex("MatchedEntityId", "CampaignId");
 
                     b.ToTable("state_proposals", null, t =>
                         {
+                            t.HasCheckConstraint("ck_state_proposals_accepted", "(state = 'accepted') = (accepted_fact_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_state_proposals_decided", "(state = 'pending') = (decided_at IS NULL)");
 
                             t.HasCheckConstraint("ck_state_proposals_key_length", "char_length(key) BETWEEN 1 AND 60");
@@ -457,6 +465,13 @@ namespace Api.Modules.State.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Api.Modules.State.Domain.StateProposal", b =>
                 {
+                    b.HasOne("Api.Modules.State.Domain.StateFact", null)
+                        .WithMany()
+                        .HasForeignKey("AcceptedFactId", "CampaignId")
+                        .HasPrincipalKey("Id", "CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_state_proposals_accepted_fact");
+
                     b.HasOne("Api.Modules.State.Domain.StateEntity", null)
                         .WithMany()
                         .HasForeignKey("MatchedEntityId", "CampaignId")

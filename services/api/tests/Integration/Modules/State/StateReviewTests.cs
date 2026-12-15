@@ -146,6 +146,32 @@ public sealed class StateReviewTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeletedFactMayBeProposedAgainWithItsSourcesNewSession(bool withItsEntity)
+    {
+        var entity = await AcceptNewAsync("Mirela Vos", "estado", "muerta");
+        var fact = Facts(entity).Single();
+        var sourceId = fact["citation"]!["sourceId"]!.GetValue<string>();
+        await _api.EditAsync(_campaignId, sourceId, new { sessionNumber = 6 });
+        await RunAgainAsync();
+        (await ProposalsAsync()).Should().BeEmpty("the fact is still accepted");
+
+        await NoContentAsync(HttpMethod.Delete, withItsEntity ? $"entities/{Id(entity)}" : $"facts/{Id(fact)}");
+        await RunAgainAsync();
+
+        var proposal = (await ProposalsAsync()).Should().ContainSingle().Subject;
+        (Text(proposal, "value"), proposal["sessionNumber"]!.GetValue<int>()).Should().Be(("muerta", 6));
+
+        async Task RunAgainAsync()
+        {
+            using var response = await RequestAsync(HttpMethod.Post, $"sources/{sourceId}/runs", null);
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await _api.RunNextAsync()).Should().BeTrue();
+        }
+    }
+
+    [Theory]
     [InlineData("updated")]
     [InlineData("removed")]
     [InlineData("edited")]

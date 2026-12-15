@@ -26,6 +26,7 @@ public interface IStateReviewRepository
     /// <summary>With its facts; its proposals lose their match.</summary>
     void Delete(StateEntity entity);
 
+    /// <summary>With the proposal it was accepted from, so its source may propose it again.</summary>
     void Delete(StateFact fact);
 
     /// <summary>False, saving nothing, when a name or alias belongs to another entity of the campaign.</summary>
