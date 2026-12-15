@@ -34,7 +34,6 @@ export type StateRunStateDto = 'queued' | 'processing' | 'succeeded' | 'failed';
 export type StateSourceDto = {
     sourceId: string;
     proposable: StateProposableDto;
-    automatic: boolean;
     publishedBytes: null | number | string;
     estimatedNeurons: null | number | string;
     run: null | StateRunDto;

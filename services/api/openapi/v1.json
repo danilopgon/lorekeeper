@@ -3347,7 +3347,6 @@
         "required": [
           "sourceId",
           "proposable",
-          "automatic",
           "publishedBytes",
           "estimatedNeurons",
           "run",
@@ -3360,9 +3359,6 @@
           },
           "proposable": {
             "$ref": "#/components/schemas/StateProposableDto"
-          },
-          "automatic": {
-            "type": "boolean"
           },
           "publishedBytes": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

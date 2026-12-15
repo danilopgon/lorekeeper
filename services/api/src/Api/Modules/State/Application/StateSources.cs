@@ -21,32 +21,29 @@ public sealed class StateSources(ISender sender, IStateQueries state)
 
         var published = await sender.Send(new ListCampaignPublishedSourcesQuery(campaignId), cancellationToken);
         var versions = published.Value.ToDictionary(version => CanonicalUuid.Format(version.SourceId));
-        var enabledAt = await state.GetEnabledAtAsync(cancellationToken);
         var runs = await state.GetRunsAsync(campaignId, cancellationToken);
         var pending = await state.CountPendingAsync(campaignId, cancellationToken);
         return sources.Value
-            .Select(source => Describe(source, versions.GetValueOrDefault(source.Id), enabledAt, runs, pending))
+            .Select(source => Describe(source, versions.GetValueOrDefault(source.Id), runs, pending))
             .ToList();
     }
 
     private static StateSource Describe(
         SourceDto source,
         PublishedSource? published,
-        DateTimeOffset enabledAt,
         IReadOnlyDictionary<Guid, StateRun> runs,
         IReadOnlyDictionary<ProposalSource, int> pending)
     {
         if (published is null)
         {
             var proposable = ProposableSource.HasProposableStatus(source.KnowledgeStatus) ? StateProposableDto.NotPublished : StateProposableDto.No;
-            return new StateSource(null, new StateSourceDto(source.Id, proposable, false, null, null, null, 0));
+            return new StateSource(null, new StateSourceDto(source.Id, proposable, null, null, null, 0));
         }
 
         var run = runs.GetValueOrDefault(published.VersionId);
         return new StateSource(published, new StateSourceDto(
             source.Id,
             ProposableSource.Evaluate(published),
-            published.PublishedAt > enabledAt && published.Bytes <= ProposableSource.MaxAutomaticBytes,
             published.Bytes,
             ProposableSource.EstimateNeurons(published.Bytes),
             run is null ? null : new StateRunDto(ToDto(run.State), run.ErrorCode, run.Attempts),

@@ -47,7 +47,6 @@ export const zStateRunDto = z.object({
 export const zStateSourceDto = z.object({
     sourceId: z.string(),
     proposable: zStateProposableDto,
-    automatic: z.boolean(),
     publishedBytes: z.union([
         z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
         z.string().regex(/^-?(?:0|[1-9]\d*)$/)

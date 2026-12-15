@@ -39,7 +39,6 @@ public sealed class StateSourcesEndpointsTests : IAsyncLifetime
         {
             ["sourceId"] = sourceId,
             ["proposable"] = proposable,
-            ["automatic"] = true,
             ["publishedBytes"] = 14,
             ["estimatedNeurons"] = 130,
             ["run"] = null,
@@ -55,7 +54,6 @@ public sealed class StateSourcesEndpointsTests : IAsyncLifetime
 
         (await SourceAsync(largest)).Should().Match<JsonObject>(source =>
             source["proposable"]!.GetValue<string>() == "yes"
-            && !source["automatic"]!.GetValue<bool>()
             && source["estimatedNeurons"]!.GetValue<int>() == 4_940);
         (await SourceAsync(tooLarge))["proposable"]!.GetValue<string>().Should().Be("too_large");
 
@@ -103,6 +101,37 @@ public sealed class StateSourcesEndpointsTests : IAsyncLifetime
         (await SourceAsync(sourceId))["run"]!.ToJsonString().Should().Be("""{"state":"failed","errorCode":"state_proposals_unavailable","attempts":3}""");
 
         (await RequestAsync(sourceId)).Source["run"]!.ToJsonString().Should().Be("""{"state":"queued","errorCode":null,"attempts":0}""");
+    }
+
+    [Fact]
+    public async Task ASourcePublishedBeforeStateWasEnabledProposesOnRequest()
+    {
+        var sourceId = await _api.PublishAsync(_campaignId, "Mirela murió.");
+        await _api.QueryAsync(db => db.Database.ExecuteSqlRawAsync("UPDATE state_activation SET enabled_at = now() + interval '1 hour'"));
+        (await _api.ReconcileAsync()).Should().Be(0);
+
+        (await RequestAsync(sourceId)).Status.Should().Be(HttpStatusCode.Accepted);
+        (await _api.RunNextAsync()).Should().BeTrue();
+
+        (await SourceAsync(sourceId))["pending"]!.GetValue<int>().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AnUnpublishedSourceCannotProposeYet()
+    {
+        var sourceId = await _api.PublishAsync(_campaignId, "Mirela murió.");
+        await _api.QueryAsync(db => db.Database.ExecuteSqlRawAsync("UPDATE sources SET published_version_id = NULL, last_published_at = NULL"));
+
+        (await SourceAsync(sourceId)).ToJsonString().Should().Be(new JsonObject
+        {
+            ["sourceId"] = sourceId,
+            ["proposable"] = "not_published",
+            ["publishedBytes"] = null,
+            ["estimatedNeurons"] = null,
+            ["run"] = null,
+            ["pending"] = 0
+        }.ToJsonString());
+        await ShouldFailAsync(_campaignId, sourceId, HttpStatusCode.Conflict, "state_source_not_proposable");
     }
 
     [Fact]
@@ -169,6 +198,27 @@ public sealed class StateSourcesEndpointsTests : IAsyncLifetime
             message.Name.Should().Be("state-changed");
             message.Data.ToJsonString().Should().Be(new JsonObject { ["campaignId"] = _campaignId, ["sourceId"] = sourceId }.ToJsonString());
         }
+    }
+
+    [Fact]
+    public async Task TheEventStreamAnnouncesAutomaticRunsAndTheOnesThatCrashed()
+    {
+        var observed = await _api.PublishAsync(_campaignId, "Mirela murió.");
+        var reconciled = await _api.PublishAsync(_campaignId, "Bren murió.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var events = await SseStream.OpenAsync(_api.Sources.Client, $"/api/campaigns/{_campaignId}/state/events", timeout.Token);
+
+        (await _api.ObserveAsync(_campaignId, observed)).Should().BeTrue();
+        (await events.ReadUntilAsync(_ => true, timeout.Token)).Data["sourceId"]!.GetValue<string>().Should().Be(observed);
+
+        (await _api.ReconcileAsync()).Should().Be(1);
+        (await events.ReadUntilAsync(_ => true, timeout.Token)).Data["sourceId"]!.GetValue<string>().Should().Be(reconciled);
+
+        await _api.QueryAsync(db => db.Database.ExecuteSqlRawAsync(
+            "UPDATE state_proposal_runs SET state = 'processing', attempts = 3, claim_id = gen_random_uuid(), lease_expires_at = now() - interval '1 hour'"));
+        (await _api.RunNextAsync()).Should().BeFalse();
+        var crashed = new[] { await events.ReadUntilAsync(_ => true, timeout.Token), await events.ReadUntilAsync(_ => true, timeout.Token) };
+        crashed.Select(message => message.Data["sourceId"]!.GetValue<string>()).Should().BeEquivalentTo([observed, reconciled]);
     }
 
     private async Task<JsonArray> ListAsync() =>

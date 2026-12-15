@@ -531,11 +531,11 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 `StateSourceDto`:
 
 ```json
-{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1950, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+{ "sourceId": "opaque-id", "proposable": "yes", "publishedBytes": 80412, "estimatedNeurons": 1950, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
 ```
 
 - `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `too_large` (over 200 KB, which Sources explains), `not_published` or `no` (another status).
-- `automatic`: whether the published version got or would get an automatic run (published after State was enabled and at most 50 KB, `03`). `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
+- `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
 - `run`: the published version's run, or `null` when none exists. `errorCode` is set only when `failed`: `state_proposals_unavailable` (the provider stayed unavailable after the retries, including an exhausted allowance) or `state_proposals_failed` (rejected request, invalid reply or unexpected failure; not retried automatically).
 - `pending`: the source's pending, non-stale proposals.
 
