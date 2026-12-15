@@ -37,7 +37,7 @@ describe('ResolverComponent', () => {
     const conflicts = [...root().querySelectorAll('li button')].map((button) =>
       button.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(conflicts).toEqual(['[2] Orsino · asesino: Kael', '[1] Sesión 4']);
+    expect(conflicts).toEqual(['[2] Orsino · asesino: Kael · editado', '[1] Sesión 4']);
     expect(titleInput().value).toBe('Resolución: ¿Quién mató a Orsino?');
     expect(document.activeElement).toBe(textArea());
     expect(resolveButton()?.getAttribute('aria-expanded')).toBe('true');
@@ -235,7 +235,7 @@ function turn(): ChatTurnDto {
         entity: 'Orsino',
         key: 'asesino',
         value: 'Kael',
-        edited: false,
+        edited: true,
       }),
     ],
     errorCode: null,
