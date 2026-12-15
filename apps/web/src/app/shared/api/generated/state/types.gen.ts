@@ -35,6 +35,11 @@ export type ProblemDetails = {
     };
 };
 
+export type RecitedStateFactDto = {
+    fact: StateFactDto;
+    found: boolean;
+};
+
 export type StateChangedEventDto = {
     campaignId: string;
     sourceId: null | string;
@@ -370,6 +375,46 @@ export type KeepStateFactResponses = {
 };
 
 export type KeepStateFactResponse = KeepStateFactResponses[keyof KeepStateFactResponses];
+
+export type ReciteStateFactData = {
+    body?: never;
+    path: {
+        campaignId: string;
+        factId: string;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaignId}/state/facts/{factId}/recite';
+};
+
+export type ReciteStateFactErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type ReciteStateFactError = ReciteStateFactErrors[keyof ReciteStateFactErrors];
+
+export type ReciteStateFactResponses = {
+    /**
+     * OK
+     */
+    200: RecitedStateFactDto;
+};
+
+export type ReciteStateFactResponse = ReciteStateFactResponses[keyof ReciteStateFactResponses];
 
 export type RejectStateProposalData = {
     body?: never;

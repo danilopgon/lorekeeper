@@ -567,6 +567,86 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/state/facts/{factId}/recite": {
+      "post": {
+        "tags": [
+          "State"
+        ],
+        "summary": "Cite a state fact again in its updated source",
+        "description": "Looks for the fact in the source's current version; when a fragment states it, the citation moves there and the review flag clears.",
+        "operationId": "ReciteStateFact",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "factId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecitedStateFactDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns/{campaignId}/state/proposals/{proposalId}/reject": {
       "post": {
         "tags": [
@@ -3738,6 +3818,21 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "RecitedStateFactDto": {
+        "required": [
+          "fact",
+          "found"
+        ],
+        "type": "object",
+        "properties": {
+          "fact": {
+            "$ref": "#/components/schemas/StateFactDto"
+          },
+          "found": {
+            "type": "boolean"
           }
         }
       },

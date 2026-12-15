@@ -93,6 +93,15 @@ public sealed class StateFact
         : published == SourceVersionId || published == KeptVersionId ? null
         : StateFactReview.SourceUpdated;
 
+    /// <summary>Moves the citation to the fragment of the published version that states the fact (`03`, Re-citar).</summary>
+    public void Recite(Guid versionId, CitedFragment fragment, DateTimeOffset now)
+    {
+        SourceVersionId = versionId;
+        Fragment = fragment;
+        KeptVersionId = null;
+        UpdatedAt = now.ToUniversalTime();
+    }
+
     /// <summary>The GM confirms the fact as it is, until the source changes again (`03`, Mantener).</summary>
     public void Keep(Guid? publishedVersionId, DateTimeOffset now)
     {

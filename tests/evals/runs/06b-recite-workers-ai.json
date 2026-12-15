@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-15",
+  "provider": "workers-ai",
+  "promptVersion": "recite-v1",
+  "passed": 18,
+  "answers": 18,
+  "results": [
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-001",
+      "pass": true,
+      "expected": 2,
+      "named": 2,
+      "reply": "{\"fragmento\":2}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-002",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-003",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-004",
+      "pass": true,
+      "expected": 3,
+      "named": 3,
+      "reply": "{\"fragmento\":3}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-005",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 1,
+      "id": "recite-006",
+      "pass": true,
+      "expected": 1,
+      "named": 1,
+      "reply": "{\"fragmento\":1}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-001",
+      "pass": true,
+      "expected": 2,
+      "named": 2,
+      "reply": "{\"fragmento\":2}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-002",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-003",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-004",
+      "pass": true,
+      "expected": 3,
+      "named": 3,
+      "reply": "{\"fragmento\":3}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-005",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 2,
+      "id": "recite-006",
+      "pass": true,
+      "expected": 1,
+      "named": 1,
+      "reply": "{\"fragmento\":1}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-001",
+      "pass": true,
+      "expected": 2,
+      "named": 2,
+      "reply": "{\"fragmento\":2}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-002",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-003",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-004",
+      "pass": true,
+      "expected": 3,
+      "named": 3,
+      "reply": "{\"fragmento\":3}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-005",
+      "pass": true,
+      "expected": 0,
+      "named": 0,
+      "reply": "{\"fragmento\":0}"
+    },
+    {
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "run": 3,
+      "id": "recite-006",
+      "pass": true,
+      "expected": 1,
+      "named": 1,
+      "reply": "{\"fragmento\":1}"
+    }
+  ]
+}

@@ -18,13 +18,16 @@ public sealed class StateProposalOptions : IValidatableObject
     /// <summary>The pause before following sources again after a failure, such as a database that is not reachable yet.</summary>
     public TimeSpan ResubscribeDelay { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>How long Re-citar may take to read the whole version, as long as a Chat turn (`05`).</summary>
+    public TimeSpan ReciteTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (PollInterval <= TimeSpan.Zero || Lease <= TimeSpan.Zero || ResubscribeDelay <= TimeSpan.Zero)
+        if (PollInterval <= TimeSpan.Zero || Lease <= TimeSpan.Zero || ResubscribeDelay <= TimeSpan.Zero || ReciteTimeout <= TimeSpan.Zero)
         {
             yield return new ValidationResult(
-                "State:Proposals:PollInterval, Lease and ResubscribeDelay must be positive.",
-                [nameof(PollInterval), nameof(Lease), nameof(ResubscribeDelay)]);
+                "State:Proposals:PollInterval, Lease, ResubscribeDelay and ReciteTimeout must be positive.",
+                [nameof(PollInterval), nameof(Lease), nameof(ResubscribeDelay), nameof(ReciteTimeout)]);
         }
 
         if (MaxAttempts < 1 || RetryBaseDelay < TimeSpan.Zero)
