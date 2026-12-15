@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ChatCitationDto, ChatTurnDto } from '../../../../shared/api/generated/chat';
 import { fragmentLocator } from '../../../sources/models/fragment-locator';
 import { knowledgeStatusLabel, sessionLabel } from '../../../sources/models/source-status';
@@ -10,10 +11,11 @@ import { ResolverComponent } from '../resolver/resolver.component';
 
 /**
  * One question and its answer. The answer is shown as text only; each marker links to its cited
- * fragment, listed below with its source, knowledge status and session.
+ * fragment, listed below with its source, knowledge status and session. A cited fact of the state goes
+ * before the note it was accepted from.
  */
 @Component({
-  imports: [CitationSourceComponent, NgTemplateOutlet, ResolverComponent],
+  imports: [CitationSourceComponent, NgTemplateOutlet, ResolverComponent, RouterLink],
   selector: 'app-chat-turn',
   templateUrl: './chat-turn.component.html',
 })
