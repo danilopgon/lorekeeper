@@ -39,7 +39,7 @@ internal sealed class ServerSentEventsOperationTransformer : IOpenApiOperationTr
     /// <summary>
     /// A payload schema inlines the types it contains, and an inlined nullable enum has lost its <c>null</c>
     /// (<see cref="NullableEnumSchemaTransformer"/> removes it from the shared enum), as has a nullable object. Each such
-    /// property becomes <c>oneOf: [null, type]</c>, as it is in the component schemas.
+    /// property becomes <c>oneOf: [null, type]</c>, as it is in the component schemas. It does not look inside the nullable objects it replaces.
     /// </summary>
     private static async Task RestoreNullablesAsync(
         IOpenApiSchema schema, Type type, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)

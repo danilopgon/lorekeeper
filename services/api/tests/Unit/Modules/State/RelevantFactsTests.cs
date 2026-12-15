@@ -19,6 +19,16 @@ public sealed class RelevantFactsTests
         RelevantFacts.In(question, [Tomas, Mirela]).Select(found => found.Fact.Value).Should().Equal(values);
 
     [Fact]
+    public void Named_entities_take_turns_so_none_is_left_out()
+    {
+        var port = Facts("Puerto Gris", ("estado", "sitiado", 5), ("clima", "niebla", 4), ("gobierno", "el gremio", 3));
+        var bren = Facts("Bren", ("ánimo", "cansado", 1));
+
+        RelevantFacts.In("¿Está Bren en Puerto Gris?", [port, bren]).Select(found => found.Fact.Value)
+            .Should().Equal("sitiado", "cansado", "niebla", "el gremio");
+    }
+
+    [Fact]
     public void A_common_word_does_not_bring_a_fact()
     {
         var order = Facts("Orden", ("lema", "todo sigue como desde entonces", 1));
