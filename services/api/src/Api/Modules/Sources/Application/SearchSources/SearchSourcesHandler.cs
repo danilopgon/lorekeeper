@@ -68,7 +68,11 @@ public sealed record RetrievedChunk(
     IReadOnlyList<string> HeadingPath,
     int StartLine,
     int EndLine,
-    string Text);
+    string Text)
+{
+    /// <summary>When the source's current text was published: what orders canon without a session (`05`, Accepted facts in Chat).</summary>
+    public DateTimeOffset PublishedAt { get; init; }
+}
 
 public sealed class SearchSourcesValidator : AbstractValidator<SearchSourcesQuery>
 {

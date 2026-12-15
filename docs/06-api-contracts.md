@@ -379,11 +379,13 @@ Decided on 2026-12-12 (#69, slice 2). Routes live under `/api/campaigns/{campaig
   "headingPath": ["Sesión 2: el río"],
   "startLine": 3,
   "endLine": 7,
-  "text": "Cruzan el río con Tomás el barquero…"
+  "text": "Cruzan el río con Tomás el barquero…",
+  "fact": null
 }
 ```
 
 - `number` is `null` for a `closest` fragment.
+- `fact` is `null` for a fragment of the notes. When the answer cites an accepted fact (US-08.6, from slice 5 of 06B) it is `{ "factId", "entity", "key", "value", "edited" }` as it was then, and the rest is the fact's own citation (`03`). `factId` may no longer exist.
 - `knowledgeStatus` and `sessionNumber` are the source's values when the answer was given (`03`).
 
 ### Threads
