@@ -1,0 +1,213 @@
+@let id = proposal().id;
+<article
+  class="flex flex-col gap-3"
+  [attr.aria-labelledby]="'proposal-entity-' + id + ' proposal-key-' + id"
+>
+  <div class="flex items-baseline justify-between gap-6">
+    <h5
+      data-proposal
+      [id]="'proposal-entity-' + id"
+      class="min-w-0 text-xl wrap-break-word"
+      tabindex="-1"
+    >
+      {{ proposal().entityName }}
+    </h5>
+    <p class="shrink-0 font-mono text-sm text-ink-secondary">{{ kindLabel(proposal().kind) }}</p>
+  </div>
+
+  <dl class="m-0 grid gap-x-6 gap-y-1 sm:grid-cols-[10rem_1fr] sm:items-baseline">
+    <dt
+      [id]="'proposal-key-' + id"
+      class="min-w-0 font-mono text-sm wrap-break-word text-pimenton-deep"
+    >
+      {{ proposal().key }}
+    </dt>
+    <dd class="m-0 min-w-0 text-lg font-semibold wrap-break-word">{{ proposal().value }}</dd>
+    @if (currentValue(); as current) {
+      <dt class="text-ink-secondary max-sm:mt-1">Valor actual</dt>
+      <dd class="m-0 min-w-0 wrap-break-word text-ink-secondary">{{ current }}</dd>
+    }
+  </dl>
+
+  <app-state-citation [campaignId]="campaignId()" [citation]="proposal().citation" />
+
+  @if (editing()) {
+    <form class="flex flex-col gap-4 bg-surface-sunken p-4" (ngSubmit)="accept()" novalidate>
+      <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
+        <div>
+          <label [for]="'proposal-edit-key-' + id" class="mb-2 block">Clave</label>
+          <input
+            data-autofocus
+            type="text"
+            name="key"
+            class="field-input w-full"
+            [id]="'proposal-edit-key-' + id"
+            [(ngModel)]="editKey"
+            [attr.aria-invalid]="fieldErrors().key ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().key ? 'proposal-key-error-' + id : null"
+          />
+          @if (fieldErrors().key; as message) {
+            <p [id]="'proposal-key-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+              {{ message }}
+            </p>
+          }
+        </div>
+        <div>
+          <label [for]="'proposal-edit-value-' + id" class="mb-2 block">Valor</label>
+          <input
+            type="text"
+            name="value"
+            class="field-input w-full"
+            [id]="'proposal-edit-value-' + id"
+            [(ngModel)]="editValue"
+            [attr.aria-invalid]="fieldErrors().value ? 'true' : null"
+            [attr.aria-describedby]="fieldErrors().value ? 'proposal-value-error-' + id : null"
+          />
+          @if (fieldErrors().value; as message) {
+            <p [id]="'proposal-value-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+              {{ message }}
+            </p>
+          }
+        </div>
+      </div>
+      <ng-container [ngTemplateOutlet]="destinationField" />
+      @if (destination() === newEntity) {
+        <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
+          <div>
+            <label [for]="'proposal-name-' + id" class="mb-2 block">Nombre de la entidad</label>
+            <input
+              type="text"
+              name="name"
+              class="field-input w-full"
+              [id]="'proposal-name-' + id"
+              [(ngModel)]="editName"
+              [attr.aria-invalid]="fieldErrors()['entity.name'] ? 'true' : null"
+              [attr.aria-describedby]="
+                fieldErrors()['entity.name'] ? 'proposal-name-error-' + id : null
+              "
+            />
+            @if (fieldErrors()['entity.name']; as message) {
+              <p [id]="'proposal-name-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            }
+          </div>
+          <div>
+            <label [for]="'proposal-kind-' + id" class="mb-2 block">Tipo</label>
+            <select
+              name="kind"
+              class="field-input w-full"
+              [id]="'proposal-kind-' + id"
+              [(ngModel)]="editKind"
+              [attr.aria-invalid]="fieldErrors()['entity.kind'] ? 'true' : null"
+              [attr.aria-describedby]="
+                fieldErrors()['entity.kind'] ? 'proposal-kind-error-' + id : null
+              "
+            >
+              @for (option of kindOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            @if (fieldErrors()['entity.kind']; as message) {
+              <p [id]="'proposal-kind-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            }
+          </div>
+        </div>
+      }
+      <div class="flex flex-wrap gap-x-6">
+        <button
+          type="submit"
+          class="action-link py-2"
+          [attr.aria-disabled]="busy() ? 'true' : null"
+        >
+          Aceptar con cambios
+        </button>
+        <button
+          type="button"
+          class="action-link py-2"
+          [attr.aria-disabled]="busy() ? 'true' : null"
+          (click)="cancel()"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  } @else {
+    <ng-container [ngTemplateOutlet]="destinationField" />
+    <div
+      class="flex flex-wrap gap-x-6"
+      role="group"
+      [attr.aria-label]="'Decidir ' + proposal().key + ' de ' + proposal().entityName"
+    >
+      <button
+        type="button"
+        class="action-link py-2"
+        [attr.aria-disabled]="busy() ? 'true' : null"
+        (click)="accept()"
+      >
+        Aceptar
+      </button>
+      <button type="button" class="action-link py-2" data-action="edit" (click)="edit()">
+        Editar
+      </button>
+      <button
+        type="button"
+        class="action-link py-2"
+        [attr.aria-disabled]="busy() ? 'true' : null"
+        (click)="reject()"
+      >
+        Rechazar
+      </button>
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+  }
+</article>
+
+<ng-template #destinationField>
+  <div>
+    @if (matched(); as entity) {
+      <p class="mb-2 wrap-break-word">
+        Parece <strong class="font-semibold">{{ entity.name }}</strong>.
+      </p>
+    }
+    <label [for]="'proposal-destination-' + id" class="mb-2 block">Guardar en</label>
+    <select
+      class="field-input w-full max-w-md"
+      [id]="'proposal-destination-' + id"
+      [ngModel]="destination()"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="pick($event)"
+      [attr.aria-invalid]="fieldErrors()['entity.id'] ? 'true' : null"
+      [attr.aria-describedby]="
+        fieldErrors()['entity.id'] ? 'proposal-destination-error-' + id : null
+      "
+    >
+      @if (destination() === '') {
+        <option value="">Elige una entidad</option>
+      }
+      @if (matched(); as entity) {
+        <option [value]="entity.id">{{ entity.name }}</option>
+      }
+      <option [value]="newEntity">
+        {{ editing() ? 'Entidad nueva' : 'Entidad nueva: ' + proposal().entityName }}
+      </option>
+      @if (otherEntities().length > 0) {
+        <optgroup [label]="matched() ? 'Otras entidades' : 'Entidades de la campaña'">
+          @for (entity of otherEntities(); track entity.id) {
+            <option [value]="entity.id">{{ entity.name }} ({{ kindLabel(entity.kind) }})</option>
+          }
+        </optgroup>
+      }
+    </select>
+    @if (fieldErrors()['entity.id']; as message) {
+      <p [id]="'proposal-destination-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+        {{ message }}
+      </p>
+    }
+  </div>
+</ng-template>

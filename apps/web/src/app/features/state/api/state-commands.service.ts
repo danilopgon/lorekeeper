@@ -1,0 +1,76 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom, Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import {
+  AcceptStateProposalRequest,
+  StateEntityDto,
+  StateProposalDto,
+} from '../../../shared/api/generated/state';
+import {
+  zAcceptStateProposalResponse,
+  zListStateEntitiesResponse,
+  zListStateProposalsResponse,
+} from '../../../shared/api/generated/state/zod.gen';
+import { toStateApiError } from './state-api-error';
+
+/** State reads and writes for one campaign; failures reject with a `StateApiError`. */
+@Injectable({ providedIn: 'root' })
+export class StateCommands {
+  private readonly http = inject(HttpClient);
+
+  /** The campaign's entities with their facts, by kind and name. */
+  async entities(campaignId: string): Promise<StateEntityDto[]> {
+    const result = await this.send(
+      this.http.get<unknown>(`${stateUrl(campaignId)}/entities`),
+      zListStateEntitiesResponse.parse,
+    );
+    return result.entities;
+  }
+
+  /** The pending proposals, by session, source and fragment. */
+  async proposals(campaignId: string): Promise<StateProposalDto[]> {
+    const result = await this.send(
+      this.http.get<unknown>(`${stateUrl(campaignId)}/proposals`),
+      zListStateProposalsResponse.parse,
+    );
+    return result.proposals;
+  }
+
+  /** Adds the proposed fact, perhaps corrected, to an existing entity or a new one. */
+  accept(
+    campaignId: string,
+    proposalId: string,
+    request: AcceptStateProposalRequest,
+  ): Promise<StateEntityDto> {
+    return this.send(
+      this.http.post<unknown>(`${proposalUrl(campaignId, proposalId)}/accept`, request),
+      zAcceptStateProposalResponse.parse,
+    );
+  }
+
+  /** Drops a proposal; the same fact is not proposed again. */
+  reject(campaignId: string, proposalId: string): Promise<void> {
+    return this.send(
+      this.http.post<unknown>(`${proposalUrl(campaignId, proposalId)}/reject`, null),
+      () => undefined,
+    );
+  }
+
+  private async send<T>(request: Observable<unknown>, parse: (body: unknown) => T): Promise<T> {
+    try {
+      return parse(await firstValueFrom(request));
+    } catch (error) {
+      throw toStateApiError(error);
+    }
+  }
+}
+
+/** Root URL of a campaign's state. */
+export function stateUrl(campaignId: string): string {
+  return `${environment.apiBaseUrl}/api/campaigns/${encodeURIComponent(campaignId)}/state`;
+}
+
+function proposalUrl(campaignId: string, proposalId: string): string {
+  return `${stateUrl(campaignId)}/proposals/${encodeURIComponent(proposalId)}`;
+}

@@ -18,6 +18,7 @@ import { SourceInspectComponent } from './source-inspect.component';
           [chunk]="chunk()"
           [query]="query()"
           [thread]="thread()"
+          [fromState]="fromState()"
         />
       </ng-template>
     </app-campaign-workspace-shell>
@@ -37,4 +38,5 @@ export class SourceInspectPage {
   protected readonly query = computed(() => this.queryParams().get('q'));
   protected readonly chunk = computed(() => this.queryParams().get('chunk'));
   protected readonly thread = computed(() => this.queryParams().get('thread'));
+  protected readonly fromState = computed(() => this.queryParams().get('from') === 'state');
 }

@@ -39,6 +39,8 @@ export class SourceInspectComponent {
   readonly query = input<string | null>(null);
   /** The Chat conversation whose citation led here, to return to it. */
   readonly thread = input<string | null>(null);
+  /** A citation of the campaign's state led here, to return to it. */
+  readonly fromState = input(false);
 
   private readonly commands = inject(SourceCommands);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
