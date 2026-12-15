@@ -197,9 +197,9 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
     /// <summary>
     /// The citation numbers that can be in conflict, or none when they cannot make a contradiction (`03`): beside
     /// fragments that are not preparation, preparation does not count (an unplayed plan is not a contradiction), and
-    /// canon against other statuses supersedes them, so canon needs another canon fragment. An accepted fact is canon
-    /// up to its session: a played fragment of a later session is newer than the fact, and one of the same session or an
-    /// earlier one is superseded by it, so neither contradicts it (`05`, Accepted facts in Chat).
+    /// canon against other statuses supersedes them, so canon needs another canon fragment. An accepted fact is canon, and
+    /// never contradicts a fragment: one is newer than the other, so the older of the two does not count (`05`, Accepted
+    /// facts in Chat).
     /// </summary>
     private List<int> Conflicting(IEnumerable<int> citationNumbers)
     {
@@ -207,18 +207,17 @@ public sealed class AnswerStream(IReadOnlyList<PackedFragment> fragments)
             .Select(number => (Number: number, _cited[number - 1].Fragment))
             .Select(citation => (
                 citation.Number,
-                IsFact: citation.Fragment.Fact is not null,
-                Session: citation.Fragment.Chunk.SessionNumber,
+                citation.Fragment,
                 Status: citation.Fragment.Fact is null ? citation.Fragment.Chunk.KnowledgeStatus : KnowledgeStatusDto.Canon))
             .ToList();
         var played = cited.Where(citation => citation.Status != KnowledgeStatusDto.Preparation).ToList();
-        var latestPlayed = played
-            .Where(citation => !citation.IsFact && citation.Status is KnowledgeStatusDto.Occurred or KnowledgeStatusDto.Canon)
-            .Max(citation => citation.Session);
-        played.RemoveAll(citation => citation.IsFact && citation.Session < latestPlayed);
-        var latestFact = played.Where(citation => citation.IsFact).Max(citation => citation.Session);
-        played.RemoveAll(citation => !citation.IsFact && citation.Session <= latestFact);
-        var candidates = played.Count > 0 ? played : cited;
+        var facts = played.Where(citation => citation.Fragment.Fact is not null).Select(citation => citation.Fragment.Number).ToList();
+        var current = played
+            .Where(citation => citation.Fragment.Fact is not null
+                ? !played.Any(other => other.Fragment.NewerThan.Contains(citation.Fragment.Number))
+                : facts.All(citation.Fragment.NewerThan.Contains))
+            .ToList();
+        var candidates = played.Count > 0 ? current : cited;
         var canon = candidates.Where(citation => citation.Status == KnowledgeStatusDto.Canon).ToList();
         var conflicting = canon.Count > 0 ? canon : candidates;
         return conflicting.Count >= 2 ? [.. conflicting.Select(citation => citation.Number)] : [];

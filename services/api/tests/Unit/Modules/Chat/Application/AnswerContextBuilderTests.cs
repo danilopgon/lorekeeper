@@ -194,7 +194,7 @@ public sealed class AnswerContextBuilderTests
     {
         var context = AnswerContextBuilder.Build("¿Vive Tomás?", [], [Chunk("Cruzan el río.")], Budget, [Accepted("muerto")]);
 
-        context.Prompt.Instructions.Should().Be(AnswerPrompt.Instructions + AnswerPrompt.FactRules);
+        context.Prompt.Instructions.Should().Be(AnswerPrompt.Instructions + AnswerPrompt.FactRules + AnswerPrompt.FactsPrevailRule);
         context.Prompt.Turns[0].Text.Should().StartWith("Fragmentos:\n<fragmento id=\"F2\"").And.EndWith(
             "\nDatos decididos por el director:\n<dato id=\"F1\" entidad=\"Tomás\" clave=\"estado\" estado=\"canon\" sesion=\"1\">muerto</dato>\n\nPregunta: ¿Vive Tomás?");
         context.Fragments.Select(fragment => fragment.Number).Should().Equal(1, 2);
@@ -202,23 +202,26 @@ public sealed class AnswerContextBuilderTests
     }
 
     [Fact]
-    public void A_played_fragment_of_a_later_session_says_which_facts_it_is_newer_than()
+    public void A_later_session_or_a_later_resolution_says_which_facts_it_is_newer_than()
     {
         RetrievedChunk[] evidence =
         [
             Chunk("Reaparece.") with { SessionNumber = 5 },
             Chunk("Muere."),
             Chunk("Volverá.") with { SessionNumber = 5, KnowledgeStatus = KnowledgeStatusDto.Preparation },
-            Chunk("Vive.") with { SessionNumber = null, KnowledgeStatus = KnowledgeStatusDto.Canon }
+            Chunk("Vive.") with { SessionNumber = null, KnowledgeStatus = KnowledgeStatusDto.Canon, PublishedAt = Decided.AddDays(-1) },
+            Chunk("Resuelto.") with { SessionNumber = null, KnowledgeStatus = KnowledgeStatusDto.Canon, PublishedAt = Decided.AddDays(1) },
+            Chunk("Suelto.") with { SessionNumber = null, PublishedAt = Decided.AddDays(1) }
         ];
         var later = Accepted("en la isla") with { Source = Chunk("La isla.") with { SessionNumber = 5 } };
 
         var context = AnswerContextBuilder.Build("¿Vive Tomás?", [], evidence, Budget, [Accepted("muerto"), later, Accepted("herido")]);
 
         context.Prompt.Turns[0].Text.Should().Contain("sesion=\"5\" posterior_a=\"F1 F3\">\nReaparece.");
-        context.Fragments.Where(fragment => fragment.NewerThan.Count > 0).Should().ContainSingle();
+        context.Prompt.Turns[0].Text.Should().Contain("estado=\"canon\" posterior_a=\"F1 F2 F3\">\nResuelto.");
+        context.Fragments.Count(fragment => fragment.NewerThan.Count > 0).Should().Be(2);
         context.Prompt.Instructions.Should().Be(
-            AnswerPrompt.Instructions + AnswerPrompt.FactRules + AnswerPrompt.NewerFragmentRule + AnswerPrompt.UndatedCanonRule);
+            AnswerPrompt.Instructions + AnswerPrompt.FactRules + AnswerPrompt.NewerFragmentRule);
     }
 
     [Fact]
@@ -257,7 +260,9 @@ public sealed class AnswerContextBuilderTests
         context.Fragments.Count(fragment => fragment.Fact is null).Should().BeGreaterThan(1);
     }
 
-    private static FactEvidence Accepted(string value) => new(Guid.NewGuid(), "Tomás", "estado", value, false, Chunk("Tomás muere."));
+    private static readonly DateTimeOffset Decided = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private static FactEvidence Accepted(string value) => new(Guid.NewGuid(), "Tomás", "estado", value, false, Decided, Chunk("Tomás muere."));
 
     private static RetrievedChunk Chunk(string text, string title = "Sesión 1", int startLine = 1, int endLine = 1) =>
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), title, KnowledgeStatusDto.Occurred, 1, [], startLine, endLine, text);

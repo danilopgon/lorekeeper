@@ -12,9 +12,10 @@ public sealed record EarlierTurn(string Question, string Answer);
 
 /// <summary>
 /// An accepted fact of the campaign's state as evidence (`05`, Accepted facts in Chat). <paramref name="Source"/> is the
-/// fragment it was accepted from, as the fact keeps it, with the fact's own session and status.
+/// fragment it was accepted from, as the fact keeps it, with the fact's own session and status; <paramref name="DecidedAt"/>
+/// is when the GM last accepted, corrected or confirmed it.
 /// </summary>
-public sealed record FactEvidence(Guid FactId, string Entity, string Key, string Value, bool Edited, RetrievedChunk Source);
+public sealed record FactEvidence(Guid FactId, string Entity, string Key, string Value, bool Edited, DateTimeOffset DecidedAt, RetrievedChunk Source);
 
 /// <summary>The context budget of `05` (Grounded answers); the defaults are the development values.</summary>
 public sealed record AnswerContextOptions
@@ -39,7 +40,7 @@ public sealed record PackedFragment(int Number, RetrievedChunk Chunk, int EndLin
     /// <summary>Set when this is an accepted fact instead of a fragment of the notes; <see cref="Chunk"/> is then its source.</summary>
     public FactEvidence? Fact { get; init; }
 
-    /// <summary>The numbers of the facts an earlier session than this fragment's gave: it may tell of a change the state does not hold yet.</summary>
+    /// <summary>The numbers of the facts this fragment is newer than: it may tell of a change the state does not hold yet.</summary>
     public IReadOnlyList<int> NewerThan { get; init; } = [];
 }
 
@@ -63,8 +64,7 @@ public static partial class AnswerContextBuilder
         // Chosen from all the evidence, before packing: the rules take part in the budget that decides what fits.
         var instructions = AnswerPrompt.For(
             accepted.Count > 0,
-            evidence.Any(chunk => FactsBefore(chunk, accepted).Count > 0),
-            evidence.Any(chunk => chunk is { KnowledgeStatus: KnowledgeStatusDto.Canon, SessionNumber: null }));
+            evidence.Any(chunk => FactsBefore(chunk, accepted).Count > 0));
         var fixedTokens = Estimate(instructions, options) + Estimate(QuestionMessage("", accepted, question.Trim()), options);
         var turns = LastTurns(earlier, options);
         PackedFragment Whole(int number, RetrievedChunk chunk) =>
@@ -157,11 +157,20 @@ public static partial class AnswerContextBuilder
     private static string QuestionMessage(string fragments, IReadOnlyList<PackedFragment> facts, string question) =>
         $"Fragmentos:\n{fragments}{(facts.Count > 0 ? $"\nDatos decididos por el director:\n{string.Concat(facts.Select(Format))}" : "")}\nPregunta: {question}";
 
-    /// <summary>The server compares sessions because the model does it poorly (`05`, Accepted facts in Chat). Only played notes can tell of a change.</summary>
-    private static List<int> FactsBefore(RetrievedChunk chunk, IReadOnlyList<PackedFragment> facts) =>
-        chunk.KnowledgeStatus is KnowledgeStatusDto.Occurred or KnowledgeStatusDto.Canon
-            ? [.. facts.Where(fact => fact.Chunk.SessionNumber < chunk.SessionNumber).Select(fact => fact.Number)]
-            : [];
+    /// <summary>
+    /// The server decides what is newer because the model does it poorly (`05`, Accepted facts in Chat): a played note of a
+    /// later session, or canon without a session, such as a resolution, published after the GM last decided the fact.
+    /// </summary>
+    private static List<int> FactsBefore(RetrievedChunk chunk, IReadOnlyList<PackedFragment> facts)
+    {
+        Func<FactEvidence, bool> isOlder = chunk switch
+        {
+            { KnowledgeStatus: KnowledgeStatusDto.Occurred or KnowledgeStatusDto.Canon, SessionNumber: { } session } => fact => fact.Source.SessionNumber < session,
+            { KnowledgeStatus: KnowledgeStatusDto.Canon } => fact => fact.DecidedAt < chunk.PublishedAt,
+            _ => _ => false
+        };
+        return [.. facts.Where(packed => isOlder(packed.Fact!)).Select(packed => packed.Number)];
+    }
 
     /// <summary>The first facts that fit their share, numbered from 1; one that does not fit is left out.</summary>
     private static List<PackedFragment> PackFacts(IReadOnlyList<FactEvidence> facts, AnswerContextOptions options)

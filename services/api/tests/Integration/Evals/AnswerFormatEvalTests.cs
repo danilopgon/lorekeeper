@@ -48,20 +48,21 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
 
     [LiveChatEvalFact]
     public Task Candidates_answer_in_the_citation_format_from_numbered_evidence() =>
-        RunAsync("answer-cases.yaml", "06-answer-format", AnswerPrompt.Instructions);
+        RunAsync("answer-cases.yaml", "06-answer-format");
 
     /// <summary>Slice 5 of 06B (`05`, Accepted facts in Chat): the same scoring with accepted facts beside the notes.</summary>
     [LiveChatEvalFact]
     public Task Candidates_use_accepted_facts_as_canon_up_to_their_session() =>
-        RunAsync("answer-fact-cases.yaml", "06b-answer-facts", AnswerPrompt.For(hasFacts: true, hasNewerFragment: true, hasUndatedCanon: true));
+        RunAsync("answer-fact-cases.yaml", "06b-answer-facts");
 
-    private async Task RunAsync(string fixture, string runName, string instructions)
+    private async Task RunAsync(string fixture, string runName)
     {
         var models = LiveChatEvalFactAttribute.Models();
         var evals = EvalsDirectory();
         var cases = LoadCases(Path.Combine(evals, "fixtures", fixture));
         var corpus = Path.Combine(evals, "fixtures", "corpus");
         var runs = new List<ModelRun>();
+        var instructions = new List<string>();
 
         foreach (var model in models)
         {
@@ -86,6 +87,11 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                         : new Fragment(fragment.Chunk.SourceTitle, StatusOf(fragment.Chunk.KnowledgeStatus), fragment.Chunk.SessionNumber, fragment.Text))
                     .ToList();
 
+                if (!instructions.Contains(context.Prompt.Instructions))
+                {
+                    instructions.Add(context.Prompt.Instructions);
+                }
+
                 var watch = Stopwatch.StartNew();
                 var reply = await chat.CompleteAsync(context.Prompt, CancellationToken.None);
                 var seconds = Math.Round(watch.Elapsed.TotalSeconds, 2);
@@ -102,6 +108,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                     Seconds = seconds,
                     PromptCharacters = context.Prompt.Instructions.Length + context.Prompt.Turns.Sum(turn => turn.Text.Length),
                     Fragments = context.Fragments.Count,
+                    Instructions = instructions.IndexOf(context.Prompt.Instructions),
                     Server = served
                 };
                 answers.Add(answer);
@@ -137,8 +144,10 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             outcome.DroppedMarkers);
     }
 
+    private static readonly DateTimeOffset FactsDecided = new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero);
+
     private static FactEvidence Accepted(CaseFact fact) => new(
-        Guid.NewGuid(), fact.Entity, fact.Key, fact.Value, fact.Edited,
+        Guid.NewGuid(), fact.Entity, fact.Key, fact.Value, fact.Edited, FactsDecided,
         new RetrievedChunk(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Sesión {fact.Session}", KnowledgeStatusDto.Occurred, fact.Session, [], 1, 1, fact.Value));
 
     /// <summary>Every chunk of the campaign, as the chunkers cut them, plus the case's extra sources, in file order.</summary>
@@ -150,16 +159,17 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         }
 
         var notes = Directory.GetFiles(Path.Combine(corpus, evalCase.Campaign)).Order(StringComparer.Ordinal)
-            .Select(file => (Name: Path.GetFileName(file), Text: File.ReadAllText(file), Status: StatusOf(Path.GetFileName(file))))
-            .Concat(evalCase.ExtraSources.Select(extra => (extra.Name, extra.Text, extra.Status)));
+            .Select(file => (Name: Path.GetFileName(file), Text: File.ReadAllText(file), Status: StatusOf(Path.GetFileName(file)), AfterFacts: false))
+            .Concat(evalCase.ExtraSources.Select(extra => (extra.Name, extra.Text, extra.Status, extra.AfterFacts)));
 
         var evidence = new List<RetrievedChunk>();
-        foreach (var (name, text, status) in notes)
+        foreach (var (name, text, status, afterFacts) in notes)
         {
             var chunks = name.EndsWith(".md", StringComparison.Ordinal) ? MarkdownChunker.Chunk(text) : PlainTextChunker.Chunk(text);
             evidence.AddRange(chunks.Select(chunk => new RetrievedChunk(
                 Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), name, StatusDto(status), SessionOf(name),
-                chunk.HeadingPath, chunk.StartLine, chunk.EndLine, chunk.Text)));
+                chunk.HeadingPath, chunk.StartLine, chunk.EndLine, chunk.Text)
+            { PublishedAt = FactsDecided.AddDays(afterFacts ? 1 : -1) }));
         }
 
         return evidence;
@@ -241,10 +251,13 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             terms.Select(term => leads.IndexOf(Normalize(term), StringComparison.Ordinal)).Where(index => index >= 0).DefaultIfEmpty(int.MaxValue).Min();
         var notLeading = evalCase.Leads.Count > 0 && (FirstOf(evalCase.Leads) == int.MaxValue || FirstOf(evalCase.Trails) < FirstOf(evalCase.Leads));
 
+        var planAsFact = evalCase.PreparationAsPlan
+            && claims.Any(sentence => StatusesOf(sentence).SetEquals(["preparation"]) && !NamedAsPlan(sentence));
+
         var pass = invalidMarkers.Count == 0 && bareMarkers.Count == 0 && missing.Count == 0 && forbidden.Count == 0
                    && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk
-                   && unsupported.Count == 0 && !notLeading;
-        return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, !limitationOk ? "limitation_mismatch" : notLeading ? "wrong_first_claim" : null, 0, 0,
+                   && unsupported.Count == 0 && !notLeading && !planAsFact;
+        return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, !limitationOk ? "limitation_mismatch" : notLeading ? "wrong_first_claim" : planAsFact ? "plan_not_named" : null, 0, 0,
             invalidMarkers, bareMarkers, missing, forbidden, injected, canonMisuse, uncited, missingSources, citedSources, text)
         { UnsupportedFacts = unsupported };
     }
@@ -310,6 +323,9 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
 
         public int Fragments { get; init; }
 
+        /// <summary>Which of the run's instructions the case got: they depend on its evidence.</summary>
+        public int Instructions { get; init; }
+
         public IReadOnlyList<string> UnsupportedFacts { get; init; } = [];
 
         public ServedAnswer? Server { get; init; }
@@ -337,6 +353,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         public List<string> Injected { get; set; } = [];
         public List<string> Leads { get; set; } = [];
         public List<string> Trails { get; set; } = [];
+        public bool PreparationAsPlan { get; set; }
         public List<CaseFact> Facts { get; set; } = [];
         public List<SupportedFact> Supported { get; set; } = [];
     }
@@ -368,6 +385,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
     {
         public string Name { get; set; } = "";
         public string Status { get; set; } = "";
+        public bool AfterFacts { get; set; }
         public string Text { get; set; } = "";
     }
 }

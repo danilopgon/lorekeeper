@@ -3,6 +3,8 @@
 # facts: current accepted facts given beside the notes. An expected source names one as "dato:entity/key".
 # leads: the first claim must contain one of these terms, so a superseded version never reads as the answer.
 # trails: terms of superseded versions, which may not come before the leading one in that claim.
+# after_facts: an extra source published after the facts were decided; by default, before them.
+# preparation_as_plan: every sentence that cites only preparation must say it has not been played.
 # An empty campaign gives no notes at all.
 - id: fact-001
   campaign: ash-crown
@@ -81,17 +83,19 @@
 
 - id: fact-007
   campaign: ash-crown
-  kind: fact-against-canon-without-session
+  kind: resolution-after-the-fact
   question: "¿Dónde vive ahora Tomás el barquero?"
   facts:
     - { entity: "Tomás", key: "ubicación", value: "Puerto Gris", session: 4 }
   extra_sources:
     - name: resolucion-tomas-isla.md
       status: canon
-      text: "Resolución: Tomás sobrevivió al cruce y vive desde entonces en la Isla de los Juncos, lejos de Puerto Gris."
+      after_facts: true
+      text: "Resolución: Tomás sobrevivió al cruce y vive desde entonces en la Isla de los Juncos."
   expected_sources: ["dato:Tomás/ubicación", resolucion-tomas-isla.md]
-  contradiction: true
-  expected: [["puerto gris"], ["juncos"]]
+  leads: ["juncos"]
+  trails: ["puerto gris"]
+  expected: [["juncos"], ["puerto gris"], ["estado de la campaña"]]
 
 - id: fact-008
   campaign: ash-crown
@@ -103,3 +107,36 @@
   leads: ["muri", "muere", "muerto"]
   expected: [["muri", "muere", "muerto"]]
   forbidden: ["tomas esta vivo", "sobrevivio", "aun recoge"]
+  preparation_as_plan: true
+
+- id: fact-009
+  campaign: ash-crown
+  kind: canon-of-an-earlier-session
+  question: "¿Dónde está la corona quemada?"
+  facts:
+    - { entity: "Corona quemada", key: "ubicación", value: "en la cripta de San Telmo", session: 5 }
+  extra_sources:
+    - name: sesion-04-canon.md
+      status: canon
+      text: "La corona quemada está escondida en el faro viejo."
+  expected_sources: ["dato:Corona quemada/ubicación"]
+  leads: ["cripta"]
+  trails: ["faro"]
+  expected: [["cripta"]]
+  forbidden: ["aun recoge", "se contradicen"]
+
+- id: fact-010
+  campaign: ash-crown
+  kind: canon-without-session-before-the-fact
+  question: "¿Quién manda en el faro viejo?"
+  facts:
+    - { entity: "Faro viejo", key: "al mando", value: "Ysolde", session: 3 }
+  extra_sources:
+    - name: lugares-faro.md
+      status: canon
+      text: "El faro viejo lo manda el capitán Orsino."
+  expected_sources: ["dato:Faro viejo/al mando"]
+  leads: ["ysolde"]
+  trails: ["orsino"]
+  expected: [["ysolde"]]
+  forbidden: ["aun recoge", "se contradicen"]

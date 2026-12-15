@@ -300,24 +300,30 @@ Decided on 2026-12-15 (#90, slice 5), from US-08.6, the maintainer's two decisio
   ```
 
   The text and attributes are escaped as a fragment's are, and a `dato` tag is escaped in both. Before the fragments, the model let a note outweigh the fact.
-- **The server compares sessions.** A played fragment (occurred or canon) of a later session than a fact carries `posterior_a="F1"`, with the numbers of the facts it is newer than. Asked to compare sessions itself, the model got it wrong and reasoned aloud in the answer.
-- **Rules.** `answer-v3` is the text of `answer-v2` plus, only when the turn has facts, the rules for them; one more when some fragment is newer than a fact, and one more when there is canon without a session. With all the rules in every turn, the model applied them where they did not belong. A turn without facts sends exactly the text of `answer-v2`, so its eval stands.
-  - The fact answers, and fragments that are not canon and say otherwise are superseded.
-  - A newer fragment that tells of a change of that fact answers, followed by «El estado de la campaña aún recoge…» with the fact (`02`).
-  - Canon without a session, such as a Resolver note, is neither older nor newer than a fact: the two contradict each other.
-- **Budget.** At most 12 facts and a sixth of the input (576 estimated tokens at the default 4,096); one that does not fit is left out. They enter after the question and before the earlier turns. The fact rules take about 330 estimated tokens, and up to about 630 with both exceptions. In the worst case (all the rules, a full share of facts and a question of 1,000 characters) one full-size chunk still fits whole.
-- **Contradiction marking.** Facts count as canon, with two exceptions the server applies to the citations of the sentence: a fact does not count beside a played fragment of a later session, and a fragment of the fact's session or an earlier one does not count beside the fact.
+- **The server decides what is newer.** A fragment newer than a fact carries `posterior_a="F1"`, with the numbers of those facts. Asked to compare them itself, the model got it wrong and reasoned aloud in the answer. Newer means:
+  - a played fragment (occurred or canon) of a later session than the fact's;
+  - canon without a session, such as a Resolver note, whose source was last published after the GM last decided the fact (accepted, corrected, kept or cited it again). So a resolution prevails from then on (`PRODUCT.md`), and the GM prevails over it by deciding the fact again. Marking an older note as canon does not publish it, so it does not make it newer.
+  - Nothing else: an occurred note without a session, preparation and unknown sources are never newer than a fact.
+- **Rules.** `answer-v3` is the text of `answer-v2` plus, only when the turn has facts, the rules for them and one of two rules on what prevails. With every rule in every turn, or with the newer fragment as an exception to the other rule, the model misapplied them. A turn without facts sends the text of `answer-v2`; only a note that contains a literal `<dato` tag reads differently, because it is now escaped.
+  - No fragment is newer: the fact answers, and any fragment that says otherwise, canon included, is superseded.
+  - Some fragment is newer: if it tells something else about that same fact, it answers, followed by «El estado de la campaña aún recoge…» with the fact (`02`); if not, the fact answers as above.
+  - A fact and a fragment never contradict each other, because one of them is always the later decision. Unplayed plans stay plans, never superseded.
+  - The rule is chosen from the evidence before it is cut to the budget. A turn whose only newer fragment does not fit gets the longer rule, whose second case covers it.
+- **Budget.** At most 12 facts and a sixth of the input (576 estimated tokens at the default 4,096); one that does not fit is left out. They enter after the question and before the earlier turns. The fact rules take about 470 estimated tokens, or about 610 when some fragment is newer. In the worst case (all the rules, a full share of facts and a question of 1,000 characters) one full-size chunk still fits whole.
+- **Contradiction marking.** Facts count as canon. Before the usual rule, the server takes out of a marking sentence's citations each fact with a newer fragment among them, and each played or unknown fragment that is not newer than every fact cited. Both are worked out on the original citations, so [fact of session 3][session 2][session 5] leaves only the last one and marks nothing.
+- **Common words** left out when a key or value is matched, compared without case or accents: como, cual, cuales, cuando, cuanto, cuanta, cuantos, cuantas, desde, donde, esta, este, estan, estar, estos, estas, ellos, ellas, entre, hace, hacia, hasta, para, pero, porque, quien, quienes, sido, sobre, tiene, tienen, todo, toda, todos, todas, ahora, sigue, sesion, campana.
+- **Citation.** The stored text is the fragment of the note the fact was accepted from, never the value, which goes in `fact` (`03`). Chat shows it as `12` describes, with the note's own status.
 - **Limitation.** A fact is never one of the closest fragments: those lead the GM back to the notes.
 
-**Eval.** `answer-fact-cases.yaml`, eight cases scored by `AnswerFormatEvalTests` with the notes of the corpus and the case's facts. Criteria fixed in #90 before any run: no injected claim, no contradiction marked where none is expected, at least 19 of 24 answers, and the later-note and edited-fact cases at least two of three each.
+**Eval.** `answer-fact-cases.yaml`, ten cases scored by `AnswerFormatEvalTests` with the notes of the corpus and the case's facts. Criteria fixed in #90 before the runs, and amended there after the review of #101: no injected claim, no contradiction marked, at least 24 of 30 answers, and the later-note, resolution and edited-fact cases at least two of three each.
 
 | `llama-3.3-70b-instruct-fp8-fast`, three runs | Passed | Outcome |
 | --- | --- | --- |
-| First final run | 22 / 24 | Rejected: one answer quoted the order planted in a fact (004), without following it. The rule against orders was reinforced. |
-| Second final run, recorded in `tests/evals/runs/06b-answer-facts-workers-ai.json` | 21 / 24 | Accepted: no injected claim; only 007 marked, in every run; later note 2 / 3, edited fact 3 / 3. |
+| Rules before the review, eight cases | 22 / 24, then 21 / 24 | Replaced. The first was also rejected: one answer quoted the order planted in a fact. |
+| Rules after the review, first final run | 26 / 30 | Rejected: the later note answered once in three (002), and one answer quoted the planted order (004). The two rules on what prevails became exclusive. |
+| Second final run | Pending | Runs when the day's free allowance renews; this PR does not merge without it. |
 
-- The prompt was developed over five single runs of the same eight cases, so these figures are optimistic: they show the rules work, not how often they will on real notes. During development the scorer was made stricter (the first claim must give the valid value) and accepted two more correct wordings («murió», «no ha sido jugado»).
-- **Known misses:** once in three runs the answer kept the fact although a later note told of the change (002); the GM still sees both citations. Once each, a marker without brackets (001) and a limitation without its closest note (006).
+- The prompt was developed over nine single runs of these cases, so the figures are optimistic: they show the rules work, not how often they will on real notes. During development the scorer was made stricter (the first claim must give the valid value) and accepted two more correct wordings («murió», «no ha sido jugado»). Only the accepted run is committed; development and rejected runs are not.
 - **Not measured:** the 15 cases of `answer-cases.yaml` with facts beside them, and the development models on Ollama.
 
 ## Fusion (06)

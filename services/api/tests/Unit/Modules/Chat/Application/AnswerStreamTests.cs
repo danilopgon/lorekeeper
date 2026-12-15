@@ -307,19 +307,21 @@ public sealed class AnswerStreamTests
     }
 
     [Theory]
-    [InlineData("[F1][F3]", new int[0], "the note is of an earlier session")]
-    [InlineData("[F1][F4]", new int[0], "the note is newer than the fact")]
-    [InlineData("[F1][F5]", new int[0], "canon of an earlier session is superseded too")]
-    [InlineData("[F1][F6]", new int[0], "canon supersedes a note of unknown status")]
-    [InlineData("[F1][F7]", new[] { 1, 2 }, "canon without a session is neither older nor newer")]
+    [InlineData("[F1][F3]", new int[0], "the fact supersedes a note that is not newer")]
+    [InlineData("[F1][F4]", new int[0], "a newer note supersedes the fact")]
+    [InlineData("[F1][F5]", new int[0], "the fact supersedes canon that is not newer")]
+    [InlineData("[F1][F6]", new int[0], "the fact supersedes a note of unknown status")]
+    [InlineData("[F1][F3][F4]", new int[0], "only the newer note is left")]
+    [InlineData("[F1][F4][F7]", new[] { 2, 3 }, "two newer notes disagree")]
     [InlineData("[F1][F2]", new[] { 1, 2 }, "two current facts disagree")]
-    [InlineData("[F1][F4][F8]", new[] { 2, 3 }, "two later notes disagree")]
-    public void A_fact_is_canon_up_to_its_session_when_marking(string markers, int[] contradiction, string because)
+    [InlineData("[F1][F2][F4]", new int[0], "the note is newer than one fact and older than the other")]
+    [InlineData("[F1][F8]", new int[0], "an unplayed plan never contradicts")]
+    public void A_fact_and_a_fragment_never_contradict_each_other(string markers, int[] contradiction, string because)
     {
         IReadOnlyList<PackedFragment> evidence =
         [
-            Fact(1, session: 3), Fact(2, session: 3), Fragment(3, session: 2), Fragment(4, session: 5),
-            Fragment(5, KnowledgeStatusDto.Canon, 2), Fragment(6, KnowledgeStatusDto.Unknown), Fragment(7, KnowledgeStatusDto.Canon), Fragment(8, session: 5)
+            Fact(1), Fact(2), Fragment(3), Fragment(4) with { NewerThan = [1] }, Fragment(5, KnowledgeStatusDto.Canon),
+            Fragment(6, KnowledgeStatusDto.Unknown), Fragment(7) with { NewerThan = [1] }, Fragment(8, KnowledgeStatusDto.Preparation)
         ];
         var stream = new AnswerStream(evidence);
         stream.Push($"Las notas se contradicen sobre el río {markers}.");
@@ -330,7 +332,7 @@ public sealed class AnswerStreamTests
     [Fact]
     public void A_fact_is_never_one_of_the_closest_fragments()
     {
-        var stream = new AnswerStream([Fact(1, session: 3), Fragment(2)]);
+        var stream = new AnswerStream([Fact(1), Fragment(2)]);
         stream.Push("Las notas no lo dicen.");
 
         stream.Complete().Outcome.Citations.Select(citation => citation.Fragment.Number).Should().Equal(2);
@@ -372,16 +374,16 @@ public sealed class AnswerStreamTests
         _ => answerEvent.ToString()!
     };
 
-    private static PackedFragment Fact(int number, int session)
+    private static PackedFragment Fact(int number)
     {
-        var source = Fragment(number, session: session).Chunk;
-        return new PackedFragment(number, source, 2, "muerto", false) { Fact = new FactEvidence(Guid.NewGuid(), "Tomás", "estado", "muerto", false, source) };
+        var source = Fragment(number).Chunk;
+        return new PackedFragment(number, source, 2, "muerto", false) { Fact = new FactEvidence(Guid.NewGuid(), "Tomás", "estado", "muerto", false, default, source) };
     }
 
-    private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred, int? session = null)
+    private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred)
     {
         var chunk = new RetrievedChunk(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", status, session,
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", status, null,
             ["Sección"], 1, 2, $"Texto {number}.");
         return new PackedFragment(number, chunk, 2, chunk.Text, false);
     }

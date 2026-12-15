@@ -53,7 +53,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
                 SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
                        s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
-                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text", s.last_published_at AS "PublishedAt"
                 FROM source_chunks c
                 JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
                 CROSS JOIN LATERAL (
@@ -76,7 +76,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
                 SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
                        s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
-                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text", s.last_published_at AS "PublishedAt"
                 FROM source_chunks c
                 JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
                 WHERE c.campaign_id = {campaignId} AND s.campaign_id = {campaignId} AND s.removed_at IS NULL
@@ -99,7 +99,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         row.HeadingPath,
         row.StartLine,
         row.EndLine,
-        row.Text);
+        row.Text)
+    { PublishedAt = row.PublishedAt };
 
     /// <summary>Extra nearest rows read so that chunks tied at the last distance, such as copies of one text, are ranked by the tie-breakers.</summary>
     private const int TieSlack = 32;
@@ -118,7 +119,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                 WITH candidates AS NOT MATERIALIZED (
                     SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
                            s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
-                           c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text",
+                           c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text", s.last_published_at AS "PublishedAt",
                            e.embedding <=> {vector} AS distance, s.created_at, c.ordinal
                     FROM source_chunk_embeddings e
                     JOIN source_chunks c ON c.id = e.chunk_id AND c.campaign_id = e.campaign_id
@@ -131,7 +132,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
                 )
                 SELECT chosen."ChunkId", chosen."SourceId", chosen."SourceVersionId", chosen."SourceTitle",
                        chosen."KnowledgeStatus", chosen."SessionNumber", chosen."HeadingPath",
-                       chosen."StartLine", chosen."EndLine", chosen."Text"
+                       chosen."StartLine", chosen."EndLine", chosen."Text", chosen."PublishedAt"
                 FROM nearest chosen
                 ORDER BY chosen.distance, chosen.created_at DESC, chosen."SourceId", chosen.ordinal
                 LIMIT {limit}
@@ -234,7 +235,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""
                 SELECT c.id AS "ChunkId", s.id AS "SourceId", c.source_version_id AS "SourceVersionId", s.title AS "SourceTitle",
                        s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", c.heading_path AS "HeadingPath",
-                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text"
+                       c.start_line AS "StartLine", c.end_line AS "EndLine", c.text AS "Text", s.last_published_at AS "PublishedAt"
                 FROM source_chunks c
                 JOIN sources s ON s.published_version_id = c.source_version_id AND s.campaign_id = c.campaign_id
                 WHERE c.campaign_id = {campaignId} AND s.id = {sourceId} AND s.removed_at IS NULL
@@ -261,7 +262,7 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
 
     private sealed record SearchRow(
         Guid ChunkId, Guid SourceId, Guid SourceVersionId, string SourceTitle, string KnowledgeStatus, int? SessionNumber,
-        string[] HeadingPath, int StartLine, int EndLine, string Text);
+        string[] HeadingPath, int StartLine, int EndLine, string Text, DateTimeOffset PublishedAt);
 
     private IQueryable<Source> Live(Guid campaignId) =>
         dbContext.Sources.AsNoTracking().Where(source => source.CampaignId == campaignId && source.RemovedAt == null);
