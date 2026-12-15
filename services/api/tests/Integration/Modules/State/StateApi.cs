@@ -34,12 +34,17 @@ internal sealed class StateApi : IAsyncDisposable
     public Func<ChatPrompt, Result<ChatReply>> Reply { get; set; } = _ => Proposes(Change("Mirela Vos", "estado", "muerta"));
 
     /// <param name="automatic">Whether State's own worker and observer run; otherwise the test drives each step.</param>
-    public static async Task<StateApi> StartAsync(bool automatic = false)
+    public static async Task<StateApi> StartAsync(bool automatic = false, Action<IServiceCollection>? configureServices = null)
     {
         StateApi? api = null;
         var chat = new FakeChatModel(prompt => api!.Reply(prompt));
         var sources = await SourcesApi.StartAsync(
-            configureServices: services => services.Replace(ServiceDescriptor.Singleton<IChatModel>(chat)), proposeState: automatic);
+            configureServices: services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<IChatModel>(chat));
+                configureServices?.Invoke(services);
+            },
+            proposeState: automatic);
         api = new StateApi(sources, chat);
 
         // The database's clock writes the cut-off and the API's clock stamps publications; a wide gap keeps skew out of the tests.

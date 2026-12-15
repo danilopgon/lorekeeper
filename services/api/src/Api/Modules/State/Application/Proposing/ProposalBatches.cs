@@ -4,8 +4,8 @@ using Api.Modules.State.Domain;
 
 namespace Api.Modules.State.Application.Proposing;
 
-/// <summary>One request of a run: its prompt and the fragments it numbers, <c>[F1]</c> being the first.</summary>
-public sealed record ProposalBatch(ChatPrompt Prompt, IReadOnlyList<CitedFragment> Fragments);
+/// <summary>One request of a run: its prompt, the fragments it numbers, <c>[F1]</c> being the first, and the entities it lists.</summary>
+public sealed record ProposalBatch(ChatPrompt Prompt, IReadOnlyList<CitedFragment> Fragments, IReadOnlyList<KnownEntity> OfferedEntities);
 
 /// <summary>
 /// Splits a published version into prompts that fit the context (`05`, State proposals, Input). A chunk that fits is
@@ -61,22 +61,21 @@ public static class ProposalBatches
             {
                 MaxOutputTokens = ProposalPrompt.MaxOutputTokens
             },
-            fragments))];
+            fragments,
+            offeredEntities))];
     }
 
-    /// <summary>The first items of a ranked list that fit in <paramref name="limit"/> characters.</summary>
+    /// <summary>The items of a ranked list that fit in <paramref name="limit"/> characters, skipping one too long for what is left.</summary>
     private static List<T> Fitting<T>(IReadOnlyList<T> ranked, Func<T, int> length, int limit)
     {
         var fitting = new List<T>();
         foreach (var item in ranked)
         {
-            limit -= length(item);
-            if (limit < 0)
+            if (length(item) <= limit)
             {
-                break;
+                limit -= length(item);
+                fitting.Add(item);
             }
-
-            fitting.Add(item);
         }
 
         return fitting;

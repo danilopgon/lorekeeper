@@ -87,6 +87,17 @@ public sealed class ProposalBatchesTests
         var message = batch.Prompt.Turns[0].Text;
         message.Should().Contain("E00").And.NotContain("E49").And.Contain("00k").And.NotContain("49k");
         Characters(batch).Should().BeLessThanOrEqualTo(ProposalBatches.PromptCharacters(Context));
+        batch.OfferedEntities.Should().OnlyContain(entity => message.Contains(entity.Name)).And.HaveCountLessThan(50);
+    }
+
+    [Fact]
+    public void AnEntityTooLongForTheListIsSkippedAndTheRestAreOffered()
+    {
+        var endless = new KnownEntity(Guid.NewGuid(), StateEntityKind.Npc, "Mirela", [.. Enumerable.Range(0, 30).Select(index => $"{index}{new string('a', 110)}")]);
+        var bren = new KnownEntity(Guid.NewGuid(), StateEntityKind.Npc, "Bren", []);
+
+        ProposalBatches.Build([Chunk(1, "Uno.")], Source, [endless, bren], [], Context)
+            .Should().ContainSingle().Which.OfferedEntities.Should().Equal(bren);
     }
 
     [Fact]

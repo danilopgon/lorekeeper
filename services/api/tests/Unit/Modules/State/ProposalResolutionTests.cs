@@ -119,6 +119,20 @@ public sealed class ProposalResolutionTests
         Resolve([Change("Mirela Vos", "estado", "herido")], proposals: [earlier]).Proposals.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "Mirela Vos")]
+    public void ADecidedProposalStillCountsWhenTheModelMatchesItDifferently(bool wasMatched, string? coincide)
+    {
+        var earlier = Earlier("Mirela", StateProposalState.Rejected) with { MatchedEntityId = wasMatched ? Mirela.Id : null };
+
+        Resolve([Change("Mirela", "estado", "herido", coincide)], proposals: [earlier]).Proposals.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ARepeatWithinTheRunIsDroppedWhenOnlyOneOfThemIsMatched() =>
+        Resolve([Change("Mirela", "estado", "herida", "Mirela Vos"), Change("Mirela", "estado", "herida")]).Proposals.Should().ContainSingle();
+
     [Fact]
     public void APendingProposalIsNotDuplicatedUnlessItIsStale()
     {

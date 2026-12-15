@@ -1,10 +1,11 @@
 using System.Diagnostics;
-using Api.Modules.Sources.Application;
-using Api.Modules.Sources.Infrastructure.Events;
+using System.Threading.Channels;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.State.Application.Proposing;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Integration.Modules.State;
 
@@ -39,26 +40,23 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnObserverThatFellBehindCatchesUpWithWhatItMissed()
+    public async Task APublicationWhoseSignalWasLostIsCaughtUpWhenTheSubscriptionEnds()
     {
-        var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
-        var hub = _api.Sources.Services.GetRequiredService<SourceEventHub>();
+        var changes = new SilentSourceChanges();
+        await using var api = await StateApi.StartAsync(
+            automatic: true, services => services.Replace(ServiceDescriptor.Singleton<ISourceChanges>(changes)));
+        var campaignId = await api.CreateCampaignAsync("Corona de Ceniza");
+        await api.PublishAsync(campaignId, "Mirela murió.");
 
-        // Many signals at once overflow the observer's buffer, so the hub drops its subscription.
-        for (var index = 0; index < SourceEventHub.SubscriberCapacity * 4; index++)
-        {
-            hub.Changed(new SourceKey(Guid.Parse(campaignId), Guid.NewGuid()));
-        }
+        changes.DropSubscriber();
 
-        await _api.PublishAsync(campaignId, "Mirela murió.");
-
-        await WaitForProposalsAsync(1);
+        await WaitForProposalsAsync(1, api);
     }
 
-    private async Task WaitForProposalsAsync(int count)
+    private async Task WaitForProposalsAsync(int count, StateApi? api = null)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-        while (await _api.QueryAsync(db => db.Proposals.CountAsync()) < count)
+        while (await (api ?? _api).QueryAsync(db => db.Proposals.CountAsync()) < count)
         {
             if (DateTime.UtcNow > deadline)
             {
@@ -66,6 +64,28 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
             }
 
             await Task.Delay(50);
+        }
+    }
+
+    /// <summary>Subscriptions that never carry a signal, so only reading the published sources again can find one.</summary>
+    private sealed class SilentSourceChanges : ISourceChanges
+    {
+        private volatile Channel<SourceSignal>? _current;
+
+        public ISourceSubscription SubscribeToAll()
+        {
+            var channel = Channel.CreateUnbounded<SourceSignal>();
+            _current = channel;
+            return new Subscription(channel.Reader);
+        }
+
+        public void DropSubscriber() => _current?.Writer.TryComplete();
+
+        private sealed record Subscription(ChannelReader<SourceSignal> Signals) : ISourceSubscription
+        {
+            public void Dispose()
+            {
+            }
         }
     }
 }

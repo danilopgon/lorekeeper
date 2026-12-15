@@ -5,7 +5,7 @@ namespace Api.Modules.State.Application.Proposing;
 /// <summary>The new proposals of a run, and how many changes were left out as already known or already proposed.</summary>
 public sealed record ProposalResolution(IReadOnlyList<StateProposal> Proposals, int Repeated)
 {
-    /// <param name="offered">The mentioned entities: the only ones the model's <c>coincide</c> may name (`05`, Matching).</param>
+    /// <param name="offered">The entities the prompt listed: the only ones the model's <c>coincide</c> may name (`05`, Matching).</param>
     public static ProposalResolution Resolve(
         IReadOnlyList<ProposedChange> changes, IReadOnlyList<KnownEntity> offered, StateKnowledge knowledge, ProposalSource source, DateTimeOffset now)
     {
@@ -21,8 +21,12 @@ public sealed record ProposalResolution(IReadOnlyList<StateProposal> Proposals, 
                 && knowledge.CurrentFact(matched.Id, change.Key) is { } current
                 && StateText.MatchForm(current.Value) == StateText.MatchForm(change.Value);
 
-            // Adding it also makes a later repeat within the run known.
-            if (known.Add(new Statement(Subject(matched, change.EntityName), change.Key, StateText.MatchForm(change.Value))) && !isCurrent)
+            var statements = Statements(change.EntityName, matched?.Id, change.Key, change.Value);
+            var isRepeated = statements.Any(known.Contains);
+
+            // A later repeat within the run is then known too.
+            known.UnionWith(statements);
+            if (!isRepeated && !isCurrent)
             {
                 proposals.Add(StateProposal.Create(source, change, matched?.Id, proposals.Count, now));
             }
@@ -37,19 +41,16 @@ public sealed record ProposalResolution(IReadOnlyList<StateProposal> Proposals, 
     /// </summary>
     private static HashSet<Statement> AlreadyStated(StateKnowledge knowledge, ProposalSource source)
     {
-        var entities = knowledge.Entities.ToDictionary(entity => entity.Id);
         var facts = knowledge.Facts
             .Where(fact => fact.SourceId == source.SourceId)
-            .Select(fact => new Statement(fact.EntityId.ToString(), fact.Key, StateText.MatchForm(fact.Value)));
+            .Select(fact => new Statement(Subject(fact.EntityId), fact.Key, StateText.MatchForm(fact.Value)));
         var proposals = knowledge.Proposals
             .Where(proposal => !proposal.IsStale(source))
-            .Select(proposal => new Statement(
-                Subject(
-                    Named(knowledge.Entities, proposal.EntityName)
-                        ?? (proposal.MatchedEntityId is { } id ? entities.GetValueOrDefault(id) : null),
-                    proposal.EntityName),
+            .SelectMany(proposal => Statements(
+                proposal.EntityName,
+                Named(knowledge.Entities, proposal.EntityName)?.Id ?? proposal.MatchedEntityId,
                 proposal.Key,
-                StateText.MatchForm(proposal.Value)));
+                proposal.Value));
         return [.. facts, .. proposals];
     }
 
@@ -59,7 +60,18 @@ public sealed record ProposalResolution(IReadOnlyList<StateProposal> Proposals, 
         return entities.FirstOrDefault(entity => entity.IsNamed(form));
     }
 
-    private static string Subject(KnownEntity? entity, string name) => entity?.Id.ToString() ?? $"name:{StateText.MatchForm(name)}";
+    /// <summary>
+    /// The same change under its written name and under its entity: the model may name the entity in <c>coincide</c> in
+    /// one run and not in the next, so either one makes a repeat.
+    /// </summary>
+    private static IReadOnlyList<Statement> Statements(string name, Guid? entityId, string key, string value)
+    {
+        var form = StateText.MatchForm(value);
+        var byName = new Statement($"name:{StateText.MatchForm(name)}", key, form);
+        return entityId is { } id ? [byName, new Statement(Subject(id), key, form)] : [byName];
+    }
+
+    private static string Subject(Guid entityId) => entityId.ToString();
 
     /// <summary>A fact as the state compares it: whom it is about, its key and its value in match form.</summary>
     private sealed record Statement(string Subject, string Key, string Value);

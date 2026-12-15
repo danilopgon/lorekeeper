@@ -40,7 +40,8 @@ public sealed class ProposeStateChangesHandler(
 
         var changes = new List<ProposedChange>();
         var invalid = 0;
-        foreach (var batch in ProposalBatches.Build(fragments, source, mentioned, keys, aiOptions.Value.ChatContextTokens))
+        var batches = ProposalBatches.Build(fragments, source, mentioned, keys, aiOptions.Value.ChatContextTokens);
+        foreach (var batch in batches)
         {
             if (!await proposals.RenewAsync(claim, timeProvider.GetUtcNow() + options.Value.Lease, cancellationToken))
             {
@@ -70,7 +71,7 @@ public sealed class ProposeStateChangesHandler(
 
         knowledge = await proposals.GetKnowledgeAsync(claim.CampaignId, claim.SourceId, cancellationToken);
         var now = timeProvider.GetUtcNow();
-        var resolution = ProposalResolution.Resolve(changes, mentioned, knowledge, current, now);
+        var resolution = ProposalResolution.Resolve(changes, batches[0].OfferedEntities, knowledge, current, now);
         if (!await proposals.CompleteAsync(claim, current, resolution.Proposals, now, cancellationToken))
         {
             return ProposeStateChangesOutcome.Discarded;

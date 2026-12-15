@@ -85,7 +85,7 @@ public sealed class StateProposalRunTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ClaimingSkipsRunsLockedByAnotherWorkerAndReclaimsExpiredLeases()
+    public async Task AClaimedRunIsClaimedAgainOnlyOnceItsLeaseExpires()
     {
         await QueueRunAsync("Mirela murió.");
         var now = DateTimeOffset.UtcNow;
@@ -100,6 +100,43 @@ public sealed class StateProposalRunTests : IAsyncLifetime
         reclaimed.ClaimId.Should().NotBe(first.ClaimId);
         (await _api.QueryAsync(db => new Api.Modules.State.Infrastructure.Persistence.StateProposalRepository(db)
             .RenewAsync(first, now, CancellationToken.None))).Should().BeFalse("the first claim was taken over");
+    }
+
+    [Fact]
+    public async Task ClaimingSkipsARunLockedByAnotherWorkerInsteadOfWaiting()
+    {
+        await QueueRunAsync("Uno murió.");
+        await QueueRunAsync("Dos murió.");
+
+        var (first, second, third) = await _api.QueryAsync(async db =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var locked = await db.Runs.FromSqlRaw("SELECT * FROM state_proposal_runs ORDER BY created_at LIMIT 1 FOR UPDATE").AsNoTracking().SingleAsync();
+            var claimed = (await ClaimAsync(DateTimeOffset.UtcNow).WaitAsync(TimeSpan.FromSeconds(10))).Run;
+            var none = (await ClaimAsync(DateTimeOffset.UtcNow).WaitAsync(TimeSpan.FromSeconds(10))).Run;
+            return (locked, claimed, none);
+        });
+
+        second!.RunId.Should().NotBe(first.Id);
+        third.Should().BeNull("the only other run is locked");
+    }
+
+    [Fact]
+    public async Task TheLeaseIsRenewedBeforeEachRequest()
+    {
+        await QueueRunAsync(string.Join("\n\n", Enumerable.Repeat(string.Concat(Enumerable.Repeat("La marea sube. ", 120)), 8)));
+        var leases = new List<bool>();
+        _api.Reply = _ =>
+        {
+            leases.Add(_api.QueryAsync(db => db.Runs.AllAsync(run => run.LeaseExpiresAt > DateTimeOffset.UtcNow)).GetAwaiter().GetResult());
+            _api.QueryAsync(db => db.Database.ExecuteSqlRawAsync(
+                "UPDATE state_proposal_runs SET lease_expires_at = now() - interval '1 minute'")).GetAwaiter().GetResult();
+            return Proposes();
+        };
+
+        (await _api.RunNextAsync()).Should().BeTrue();
+
+        leases.Should().HaveCountGreaterThan(1).And.OnlyContain(valid => valid);
     }
 
     [Fact]
