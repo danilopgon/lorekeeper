@@ -80,14 +80,14 @@ describe('ChatThreadComponent', () => {
     );
     await settle();
 
-    const [edited, accepted] = [...root().querySelectorAll('ol li')].map((item) =>
-      item.textContent?.replace(/\s+/g, ' ').trim(),
-    );
+    const [edited, accepted] = [
+      ...root().querySelectorAll('ol[aria-label="Fragmentos citados"] li'),
+    ].map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
     expect(edited).toMatch(/^\[1\] ?Dato aceptado Tomás · estado: muerto · editado/);
     expect(edited).toContain('Aceptado de Sesión 2');
     expect(edited).toContain('Tomás muere en el río.');
     expect(accepted).not.toContain('editado');
-    const link = element<HTMLAnchorElement>('ol li a');
+    const link = element<HTMLAnchorElement>('ol[aria-label="Fragmentos citados"] a');
     expect(link.getAttribute('href')).toBe(`/campaigns/${campaignId}/state`);
     expect(link.getAttribute('aria-label')).toBe('Ver en Estado: Tomás, estado');
   });
