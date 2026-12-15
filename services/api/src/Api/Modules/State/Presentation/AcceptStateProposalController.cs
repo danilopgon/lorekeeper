@@ -31,8 +31,8 @@ public sealed class AcceptStateProposalController(ISender sender) : ControllerBa
         return result.Match<ActionResult<StateEntityDto>>(found => Ok(found), error => error.ToProblem());
     }
 
-    public sealed record AcceptStateProposalRequest(StateEntityChoiceRequest? Entity, string? Key, string? Value);
+    public sealed record AcceptStateProposalRequest(StateEntityChoiceRequest? Entity, string? Key = null, string? Value = null);
 
     /// <summary>The id of an existing entity, or the name and kind of a new one.</summary>
-    public sealed record StateEntityChoiceRequest(string? Id, string? Name, string? Kind);
+    public sealed record StateEntityChoiceRequest(string? Id = null, string? Name = null, string? Kind = null);
 }

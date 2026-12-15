@@ -23,5 +23,5 @@ public sealed class EditStateFactController(ISender sender) : ControllerBase
         return result.Match<ActionResult<StateFactDto>>(found => Ok(found), error => error.ToProblem());
     }
 
-    public sealed record EditStateFactRequest(string? Key, string? Value);
+    public sealed record EditStateFactRequest(string? Key = null, string? Value = null);
 }

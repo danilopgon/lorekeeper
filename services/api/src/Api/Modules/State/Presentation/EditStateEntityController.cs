@@ -24,5 +24,5 @@ public sealed class EditStateEntityController(ISender sender) : ControllerBase
         return result.Match<ActionResult<StateEntityDto>>(found => Ok(found), error => error.ToProblem());
     }
 
-    public sealed record EditStateEntityRequest(string? Name, IReadOnlyList<string?>? Aliases, string? Kind);
+    public sealed record EditStateEntityRequest(string? Name = null, IReadOnlyList<string?>? Aliases = null, string? Kind = null);
 }

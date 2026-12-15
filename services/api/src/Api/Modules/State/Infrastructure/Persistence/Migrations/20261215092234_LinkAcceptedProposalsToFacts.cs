@@ -27,6 +27,16 @@ namespace Api.Modules.State.Infrastructure.Persistence.Migrations
                 table: "state_proposals",
                 columns: new[] { "accepted_fact_id", "campaign_id" });
 
+            // Both times were one clock reading on acceptance. What stays unlinked lost its fact already, so it goes with it (`03`).
+            migrationBuilder.Sql(
+                """
+                UPDATE state_proposals p SET accepted_fact_id = f.id
+                FROM state_facts f
+                WHERE p.state = 'accepted' AND f.campaign_id = p.campaign_id AND f.source_id = p.source_id
+                    AND f.accepted_at = p.decided_at AND f.chunk_id = p.chunk_id;
+                DELETE FROM state_proposals WHERE state = 'accepted' AND accepted_fact_id IS NULL;
+                """);
+
             migrationBuilder.AddCheckConstraint(
                 name: "ck_state_proposals_accepted",
                 table: "state_proposals",
