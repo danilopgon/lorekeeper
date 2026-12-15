@@ -53,8 +53,9 @@ public sealed class AcceptStateProposalHandler(
             entity.Edit(name: null, [.. entity.Aliases, proposal.EntityName], kind: null, now);
         }
 
-        state.Add(StateFact.Accept(entity, proposal, now, factKey.Value, value.Value));
-        proposal.Decide(StateProposalState.Accepted, now);
+        var fact = StateFact.Accept(entity, proposal, now, factKey.Value, value.Value);
+        state.Add(fact);
+        proposal.Accept(fact, now);
         if (!await state.SaveAsync(cancellationToken))
         {
             return StateErrors.NameConflict;

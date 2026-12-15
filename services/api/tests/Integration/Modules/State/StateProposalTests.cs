@@ -75,7 +75,7 @@ public sealed class StateProposalTests : IAsyncLifetime
         await ReconcileAndRunAsync();
         await _api.QueryAsync(async db =>
         {
-            (await db.Proposals.SingleAsync(proposal => proposal.EntityName == "Bren")).Decide(StateProposalState.Rejected, Now);
+            (await db.Proposals.SingleAsync(proposal => proposal.EntityName == "Bren")).Reject(Now);
             return await db.SaveChangesAsync();
         });
 
@@ -100,8 +100,9 @@ public sealed class StateProposalTests : IAsyncLifetime
         await _api.QueryAsync(async db =>
         {
             var proposal = await db.Proposals.SingleAsync();
-            proposal.Decide(StateProposalState.Accepted, Now);
-            db.Facts.Add(StateFact.Accept(mirela, proposal, Now));
+            var fact = StateFact.Accept(mirela, proposal, Now);
+            db.Facts.Add(fact);
+            proposal.Accept(fact, Now);
             return await db.SaveChangesAsync();
         });
 

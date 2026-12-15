@@ -41,6 +41,9 @@ public sealed class StateProposal
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
 
+    /// <summary>The fact it became. Deleting that fact deletes the proposal, so its source may propose it again (`03`).</summary>
+    public Guid? AcceptedFactId { get; private set; }
+
     public static StateProposal Create(
         ProposalSource source, ProposedChange change, Guid? matchedEntityId, int ordinal, DateTimeOffset now) => new()
         {
@@ -71,9 +74,17 @@ public sealed class StateProposal
     /// <summary>Its entity was deleted before the proposal was stored.</summary>
     public void Unmatch() => MatchedEntityId = null;
 
-    public void Decide(StateProposalState decision, DateTimeOffset now)
+    public void Accept(StateFact fact, DateTimeOffset now)
     {
-        if (State != StateProposalState.Pending || decision == StateProposalState.Pending)
+        Decide(StateProposalState.Accepted, now);
+        AcceptedFactId = fact.Id;
+    }
+
+    public void Reject(DateTimeOffset now) => Decide(StateProposalState.Rejected, now);
+
+    private void Decide(StateProposalState decision, DateTimeOffset now)
+    {
+        if (State != StateProposalState.Pending)
         {
             throw new InvalidOperationException("Only a pending proposal can be accepted or rejected, once.");
         }

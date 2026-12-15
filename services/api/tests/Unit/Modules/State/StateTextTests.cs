@@ -14,7 +14,7 @@ public sealed class StateTextTests
 
     [Fact]
     public void TheMatchFormSkipsCharactersThatCannotBeNormalised() =>
-        StateText.MatchForm("Mirela\uFFFE Vos\uFFFF").Should().Be("mirela vos");
+        StateText.MatchForm("Mirela\uFFFE Vos \uFFFF").Should().Be("mirela vos");
 
     [Theory]
     [InlineData("  Última   Ubicación ", "última ubicación")]

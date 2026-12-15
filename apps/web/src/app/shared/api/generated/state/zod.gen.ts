@@ -3,14 +3,14 @@
 import * as z from 'zod';
 
 export const zEditStateEntityRequest = z.object({
-    name: z.string().nullable(),
-    aliases: z.array(z.string()).nullable(),
-    kind: z.string().nullable()
+    name: z.string().nullish(),
+    aliases: z.array(z.string()).nullish(),
+    kind: z.string().nullish()
 });
 
 export const zEditStateFactRequest = z.object({
-    key: z.string().nullable(),
-    value: z.string().nullable()
+    key: z.string().nullish(),
+    value: z.string().nullish()
 });
 
 export const zKnowledgeStatusDto = z.enum([
@@ -61,15 +61,15 @@ export const zStateCitationDto = z.object({
 });
 
 export const zStateEntityChoiceRequest = z.object({
-    id: z.string().nullable(),
-    name: z.string().nullable(),
-    kind: z.string().nullable()
+    id: z.string().nullish(),
+    name: z.string().nullish(),
+    kind: z.string().nullish()
 });
 
 export const zAcceptStateProposalRequest = z.object({
     entity: zStateEntityChoiceRequest.nullable(),
-    key: z.string().nullable(),
-    value: z.string().nullable()
+    key: z.string().nullish(),
+    value: z.string().nullish()
 });
 
 export const zStateEntityKindDto = z.enum([

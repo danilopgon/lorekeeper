@@ -35,8 +35,8 @@ public static partial class StateText
     public static string MatchForm(string text)
     {
         // Noncharacters and lone surrogates, which a note may contain, would make Normalize throw.
-        var valid = string.Concat(text.Trim().EnumerateRunes().Where(rune => (rune.Value & 0xFFFE) != 0xFFFE));
-        var letters = valid.Normalize(NormalizationForm.FormD)
+        var valid = string.Concat(text.EnumerateRunes().Where(rune => (rune.Value & 0xFFFE) != 0xFFFE));
+        var letters = valid.Trim().Normalize(NormalizationForm.FormD)
             .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark);
         return string.Concat(letters).Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }

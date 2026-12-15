@@ -5,6 +5,8 @@ using Api.Modules.State.Domain;
 using FluentAssertions;
 using Integration.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using static Integration.Modules.State.StateApi;
 
 namespace Integration.Modules.State;
@@ -143,6 +145,51 @@ public sealed class StateReviewTests : IAsyncLifetime
 
         (await ProposalsAsync()).Should().BeEmpty();
         (await EntitiesAsync()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeletedFactMayBeProposedAgainWithItsSourcesNewSession(bool withItsEntity)
+    {
+        var entity = await AcceptNewAsync("Mirela Vos", "oficio", "posadera");
+        var sourceId = await ProposeAsync("Mirela murió.", Change("Mirela Vos", "estado", "muerta"));
+        entity = await AcceptAsync((await ProposalsAsync()).Single(), new { entity = new { id = Id(entity) } });
+        var fact = Facts(entity).Single(candidate => Text(candidate, "key") == "estado");
+        await _api.EditAsync(_campaignId, sourceId, new { sessionNumber = 6 });
+        await RunAgainAsync();
+        (await ProposalsAsync()).Should().BeEmpty("the fact is still accepted");
+
+        await NoContentAsync(HttpMethod.Delete, withItsEntity ? $"entities/{Id(entity)}" : $"facts/{Id(fact)}");
+        await RunAgainAsync();
+
+        var proposal = (await ProposalsAsync()).Should().ContainSingle().Subject;
+        (Text(proposal, "value"), proposal["sessionNumber"]!.GetValue<int>()).Should().Be(("muerta", 6));
+
+        async Task RunAgainAsync()
+        {
+            using var response = await RequestAsync(HttpMethod.Post, $"sources/{sourceId}/runs", null);
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await _api.RunNextAsync()).Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task ProposalsAcceptedBeforeTheLinkExistedAreLinkedByTheMigration()
+    {
+        var kept = await AcceptNewAsync("Mirela Vos", "estado", "muerta");
+        var deleted = await AcceptNewAsync("Bren", "estado", "huido");
+        await _api.QueryAsync(async db =>
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("InitialState");
+            await db.Database.ExecuteSqlAsync($"DELETE FROM state_facts WHERE id = {Guid.Parse(Id(Facts(deleted).Single()))}");
+            await migrator.MigrateAsync();
+            return true;
+        });
+
+        var proposal = (await _api.QueryAsync(db => db.Proposals.AsNoTracking().ToListAsync())).Should().ContainSingle().Subject;
+        proposal.AcceptedFactId.Should().Be(Guid.Parse(Id(Facts(kept).Single())));
     }
 
     [Theory]

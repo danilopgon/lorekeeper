@@ -28,7 +28,7 @@ public sealed class RejectStateProposalHandler(
             return refused ?? StateId.Proposal.NotFound;
         }
 
-        proposal.Decide(StateProposalState.Rejected, timeProvider.GetUtcNow());
+        proposal.Reject(timeProvider.GetUtcNow());
         await state.SaveAsync(cancellationToken);
         events.Changed(proposal.CampaignId, proposal.SourceId);
         return Unit.Value;

@@ -65,6 +65,7 @@ internal sealed class StateFactConfiguration : IEntityTypeConfiguration<StateFac
         });
 
         builder.HasKey(fact => fact.Id);
+        builder.HasAlternateKey(fact => new { fact.Id, fact.CampaignId });
         builder.HasIndex(fact => new { fact.EntityId, fact.Key });
         builder.HasIndex(fact => new { fact.CampaignId, fact.SourceId });
 
@@ -108,6 +109,7 @@ internal sealed class StateProposalConfiguration : IEntityTypeConfiguration<Stat
             table.HasCheckConstraint("ck_state_proposals_knowledge_status", $"knowledge_status IN ({SnakeCaseEnumConverter<StateKnowledgeStatus>.SqlList})");
             table.HasCheckConstraint("ck_state_proposals_state", $"state IN ({SnakeCaseEnumConverter<StateProposalState>.SqlList})");
             table.HasCheckConstraint("ck_state_proposals_decided", "(state = 'pending') = (decided_at IS NULL)");
+            table.HasCheckConstraint("ck_state_proposals_accepted", "(state = 'accepted') = (accepted_fact_id IS NOT NULL)");
         });
 
         builder.HasKey(proposal => proposal.Id);
@@ -132,6 +134,14 @@ internal sealed class StateProposalConfiguration : IEntityTypeConfiguration<Stat
             .HasConversion(new SnakeCaseEnumConverter<StateProposalState>());
         builder.Property(proposal => proposal.CreatedAt).HasColumnName("created_at");
         builder.Property(proposal => proposal.DecidedAt).HasColumnName("decided_at");
+        builder.Property(proposal => proposal.AcceptedFactId).HasColumnName("accepted_fact_id");
+
+        builder.HasOne<StateFact>()
+            .WithMany()
+            .HasForeignKey(proposal => new { proposal.AcceptedFactId, proposal.CampaignId })
+            .HasPrincipalKey(fact => new { fact.Id, fact.CampaignId })
+            .HasConstraintName("fk_state_proposals_accepted_fact")
+            .OnDelete(DeleteBehavior.Cascade);
 
         // The migration creates it as ON DELETE SET NULL (matched_entity_id), which EF cannot express: deleting an entity
         // leaves its proposals unmatched, in their campaign.

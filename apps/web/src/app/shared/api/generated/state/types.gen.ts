@@ -6,19 +6,19 @@ export type ClientOptions = {
 
 export type AcceptStateProposalRequest = {
     entity: null | StateEntityChoiceRequest;
-    key: null | string;
-    value: null | string;
+    key?: null | string;
+    value?: null | string;
 };
 
 export type EditStateEntityRequest = {
-    name: null | string;
-    aliases: null | Array<string>;
-    kind: null | string;
+    name?: null | string;
+    aliases?: null | Array<string>;
+    kind?: null | string;
 };
 
 export type EditStateFactRequest = {
-    key: null | string;
-    value: null | string;
+    key?: null | string;
+    value?: null | string;
 };
 
 export type KnowledgeStatusDto = 'unknown' | 'preparation' | 'occurred' | 'canon';
@@ -53,9 +53,9 @@ export type StateCitationDto = {
 export type StateCitationSourceStateDto = 'available' | 'updated' | 'removed';
 
 export type StateEntityChoiceRequest = {
-    id: null | string;
-    name: null | string;
-    kind: null | string;
+    id?: null | string;
+    name?: null | string;
+    kind?: null | string;
 };
 
 export type StateEntityDto = {

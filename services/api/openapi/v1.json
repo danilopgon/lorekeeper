@@ -2516,9 +2516,7 @@
     "schemas": {
       "AcceptStateProposalRequest": {
         "required": [
-          "entity",
-          "key",
-          "value"
+          "entity"
         ],
         "type": "object",
         "properties": {
@@ -3535,11 +3533,6 @@
         }
       },
       "EditStateEntityRequest": {
-        "required": [
-          "name",
-          "aliases",
-          "kind"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -3566,10 +3559,6 @@
         }
       },
       "EditStateFactRequest": {
-        "required": [
-          "key",
-          "value"
-        ],
         "type": "object",
         "properties": {
           "key": {
@@ -4156,11 +4145,6 @@
         ]
       },
       "StateEntityChoiceRequest": {
-        "required": [
-          "id",
-          "name",
-          "kind"
-        ],
         "type": "object",
         "properties": {
           "id": {
