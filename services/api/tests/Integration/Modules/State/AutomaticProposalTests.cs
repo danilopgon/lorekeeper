@@ -21,12 +21,13 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
     [Fact]
     public async Task PublishingAPlayedSourceProposesOnItsOwnAndATraceCarriesNoContent()
     {
-        var activities = new List<Activity>();
+        // The run's span ends after its proposals are committed, so the test waits for the span itself.
+        var stopped = Channel.CreateUnbounded<Activity>();
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == StateProposalTelemetry.Name,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStopped = activities.Add
+            ActivityStopped = activity => stopped.Writer.TryWrite(activity)
         };
         ActivitySource.AddActivityListener(listener);
         var campaignId = await _api.CreateCampaignAsync("Corona de Ceniza");
@@ -34,7 +35,9 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
         await _api.PublishAsync(campaignId, "Mirela murió.");
 
         await WaitForProposalsAsync(1);
-        var run = activities.Single(activity => (Guid)activity.GetTagItem("lorekeeper.campaign.id")! == Guid.Parse(campaignId));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var run = await stopped.Reader.ReadAllAsync(timeout.Token)
+            .FirstAsync(activity => (Guid)activity.GetTagItem("lorekeeper.campaign.id")! == Guid.Parse(campaignId), timeout.Token);
         run.GetTagItem("lorekeeper.run.outcome").Should().Be("completed");
         run.Tags.Select(tag => tag.Value).Should().NotContain(value => value != null && value.Contains("Mirela", StringComparison.Ordinal));
     }
