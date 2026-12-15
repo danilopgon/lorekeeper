@@ -306,6 +306,36 @@ public sealed class AnswerStreamTests
         stream.Complete().Outcome.Contradiction.Should().Equal(contradiction);
     }
 
+    [Theory]
+    [InlineData("[F1][F3]", new int[0], "the note is of an earlier session")]
+    [InlineData("[F1][F4]", new int[0], "the note is newer than the fact")]
+    [InlineData("[F1][F5]", new int[0], "canon of an earlier session is superseded too")]
+    [InlineData("[F1][F6]", new int[0], "canon supersedes a note of unknown status")]
+    [InlineData("[F1][F7]", new[] { 1, 2 }, "canon without a session is neither older nor newer")]
+    [InlineData("[F1][F2]", new[] { 1, 2 }, "two current facts disagree")]
+    [InlineData("[F1][F4][F8]", new[] { 2, 3 }, "two later notes disagree")]
+    public void A_fact_is_canon_up_to_its_session_when_marking(string markers, int[] contradiction, string because)
+    {
+        IReadOnlyList<PackedFragment> evidence =
+        [
+            Fact(1, session: 3), Fact(2, session: 3), Fragment(3, session: 2), Fragment(4, session: 5),
+            Fragment(5, KnowledgeStatusDto.Canon, 2), Fragment(6, KnowledgeStatusDto.Unknown), Fragment(7, KnowledgeStatusDto.Canon), Fragment(8, session: 5)
+        ];
+        var stream = new AnswerStream(evidence);
+        stream.Push($"Las notas se contradicen sobre el río {markers}.");
+
+        stream.Complete().Outcome.Contradiction.Should().Equal(contradiction, because);
+    }
+
+    [Fact]
+    public void A_fact_is_never_one_of_the_closest_fragments()
+    {
+        var stream = new AnswerStream([Fact(1, session: 3), Fragment(2)]);
+        stream.Push("Las notas no lo dicen.");
+
+        stream.Complete().Outcome.Citations.Select(citation => citation.Fragment.Number).Should().Equal(2);
+    }
+
     [Fact]
     public void The_phrase_split_across_deltas_still_marks()
     {
@@ -342,10 +372,16 @@ public sealed class AnswerStreamTests
         _ => answerEvent.ToString()!
     };
 
-    private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred)
+    private static PackedFragment Fact(int number, int session)
+    {
+        var source = Fragment(number, session: session).Chunk;
+        return new PackedFragment(number, source, 2, "muerto", false) { Fact = new FactEvidence(Guid.NewGuid(), "Tomás", "estado", "muerto", false, source) };
+    }
+
+    private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred, int? session = null)
     {
         var chunk = new RetrievedChunk(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", status, null,
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Fuente {number}", status, session,
             ["Sección"], 1, 2, $"Texto {number}.");
         return new PackedFragment(number, chunk, 2, chunk.Text, false);
     }

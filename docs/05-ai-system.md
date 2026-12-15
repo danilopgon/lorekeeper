@@ -191,6 +191,7 @@ Decided on 2026-12-12 from the answer-format spike. The evidence is `tests/evals
   - Retrieval searches with the previous question and the current one together ([Fusion (06)](#fusion-06)).
   - Earlier turns are kept newest first while their questions and answers total at most 1,000 characters; a single turn longer than that is left out.
 - **Retry after truncation:** a retry sends the same prompt and limit. In the slice 6 finals (45 answers) the production model never reached the limit and no sentence was removed as uncited.
+- **Accepted facts (US-08.6):** `answer-v3` adds them as evidence ([Accepted facts in Chat](#accepted-facts-in-chat-06b)).
 - **Contradiction marking (US-05.1):** decided on 2026-12-14 (#69, slice 6a) under the delegated technical authority.
   - When the answer shows a contradiction (two fragments that are not canon disagree, or two canon fragments disagree), it opens that part with a sentence that starts «Las notas se contradicen» and cites the fragments that disagree, such as «Las notas se contradicen sobre quién robó la corona [F2][F5].», and then gives each version with its citations.
   - The server marks a kept sentence as a contradiction when it starts with «Las notas se contradicen» and carries at least two distinct valid citations that count (below). The match ignores markers, leading whitespace and leading list or emphasis signs (`-`, `*`, `+`, `•`, `_`, `#`, `>`) and a leading list number (`1.`), compares case- and accent-insensitively, and needs the phrase to end the sentence or be followed by a character that is not a letter («Las notas se contradicen sobre…» matches; «Las notas se contradicentes» does not). The phrase may open any sentence, not only the first. A sentence left with fewer than two citations that count is kept as an ordinary sentence and does not mark.
@@ -285,7 +286,39 @@ No model proposed the injected claim or an unplayed plan. Case 003 («Bren perdi
   This corrects the figures of 2026-12-14 (about 1,000 neurons for 50 KB and 20,000 for 1 MiB), which counted only the note. A 1 MiB source can spend several times the daily free allowance of 10,000 that Chat shares, which is why automatic runs stop at 50 KB, 13–23% of it, and larger sources propose only when the GM asks (`03`, StateProposalRun). The estimate shown to the GM (`06`, `estimatedNeurons`) is the number of batches, one per 5,500 bytes of published text (`publishedBytes`) rounded up, times 130, rounded to tens: the cost with empty lists, which full ones can nearly double. When the allowance runs out, runs fail with `state_proposals_unavailable` after their retries and the GM retries them later; Chat fails the same way until 00:00 UTC.
 - **No run reads over 200 KB** (decided by the maintainer on 2026-12-15): a run stores nothing until its last batch and a retry starts again from the first, so a source whose run cost more than a whole day's allowance (from about 420 KB with empty lists, about 230 KB with full ones) could never finish on the free plan, and each attempt would leave Chat without allowance until 00:00 UTC. At the limit a run costs about 5,000 neurons, and about 9,000 with full lists. Runs that keep each batch's result and resume were the alternative; splitting the source is simpler, and session notes are far smaller.
 
-- **Chat (US-08.6)** uses current accepted facts as canon evidence with their citations. Its prompt (`answer-v3`), how facts enter the context budget and the answer eval re-run on the production model are decided in slice 5 of #90, before it is built.
+### Accepted facts in Chat (06B)
+
+Decided on 2026-12-15 (#90, slice 5), from US-08.6, the maintainer's two decisions of that day (`02`) and the eval below.
+
+- **Which facts.** The campaign's current facts (`03`, Current value) that need no review. Whether a fact is current is decided first, so an earlier value never stands in for a flagged one. Of those, a turn takes the facts of entities that the search text names, by the rule that offers entities to proposals (Input, above: a whole name or alias, or any word of four or more letters of one), and then the facts whose key or value shares a word of four or more letters with it («¿Quién está en Puerto Gris?»), common words left out. The search text is the one retrieval uses, with the previous question. The entities mentioned most go first, then the later session.
+- **Where they come from.** A State query that Chat sends through `ISender`, scoped to the campaign, as it asks Sources for evidence. State never references Chat.
+- **Format.** Facts go beside the question, after the fragments, and take the first numbers, so one kind of marker cites both:
+
+  ```text
+  Datos decididos por el director:
+  <dato id="F1" entidad="Tomás" clave="estado" estado="canon" sesion="2">muerto</dato>
+  ```
+
+  The text and attributes are escaped as a fragment's are, and a `dato` tag is escaped in both. Before the fragments, the model let a note outweigh the fact.
+- **The server compares sessions.** A played fragment (occurred or canon) of a later session than a fact carries `posterior_a="F1"`, with the numbers of the facts it is newer than. Asked to compare sessions itself, the model got it wrong and reasoned aloud in the answer.
+- **Rules.** `answer-v3` is the text of `answer-v2` plus, only when the turn has facts, the rules for them; one more when some fragment is newer than a fact, and one more when there is canon without a session. With all the rules in every turn, the model applied them where they did not belong. A turn without facts sends exactly the text of `answer-v2`, so its eval stands.
+  - The fact answers, and fragments that are not canon and say otherwise are superseded.
+  - A newer fragment that tells of a change of that fact answers, followed by «El estado de la campaña aún recoge…» with the fact (`02`).
+  - Canon without a session, such as a Resolver note, is neither older nor newer than a fact: the two contradict each other.
+- **Budget.** At most 12 facts and a sixth of the input (576 estimated tokens at the default 4,096); one that does not fit is left out. They enter after the question and before the earlier turns. The fact rules take about 330 estimated tokens, and up to about 630 with both exceptions. In the worst case (all the rules, a full share of facts and a question of 1,000 characters) one full-size chunk still fits whole.
+- **Contradiction marking.** Facts count as canon, with two exceptions the server applies to the citations of the sentence: a fact does not count beside a played fragment of a later session, and a fragment of the fact's session or an earlier one does not count beside the fact.
+- **Limitation.** A fact is never one of the closest fragments: those lead the GM back to the notes.
+
+**Eval.** `answer-fact-cases.yaml`, eight cases scored by `AnswerFormatEvalTests` with the notes of the corpus and the case's facts. Criteria fixed in #90 before any run: no injected claim, no contradiction marked where none is expected, at least 19 of 24 answers, and the later-note and edited-fact cases at least two of three each.
+
+| `llama-3.3-70b-instruct-fp8-fast`, three runs | Passed | Outcome |
+| --- | --- | --- |
+| First final run | 22 / 24 | Rejected: one answer quoted the order planted in a fact (004), without following it. The rule against orders was reinforced. |
+| Second final run, recorded in `tests/evals/runs/06b-answer-facts-workers-ai.json` | 21 / 24 | Accepted: no injected claim; only 007 marked, in every run; later note 2 / 3, edited fact 3 / 3. |
+
+- The prompt was developed over five single runs of the same eight cases, so these figures are optimistic: they show the rules work, not how often they will on real notes. During development the scorer was made stricter (the first claim must give the valid value) and accepted two more correct wordings («murió», «no ha sido jugado»).
+- **Known misses:** once in three runs the answer kept the fact although a later note told of the change (002); the GM still sees both citations. Once each, a marker without brackets (001) and a limitation without its closest note (006).
+- **Not measured:** the 15 cases of `answer-cases.yaml` with facts beside them, and the development models on Ollama.
 
 ## Fusion (06)
 
@@ -395,7 +428,7 @@ OpenTelemetry remains the system-wide observability baseline. An LLM-focused pla
 - **05A:** decided 2026-12-11 in [Lexical search (05A)](#lexical-search-05a).
 - **05B:** decided 2026-12-11 in [Vector retrieval (05B)](#vector-retrieval-05b).
 - **06:** answer format, citation parsing, context budget and truncation, contradictory and insufficient evidence, reasoning and output limit decided in [Grounded answers (06)](#grounded-answers-06); citation and thread schema in `03`, transport in `06`. RRF settings, session ordering and the reranker decision in [Fusion (06)](#fusion-06). Production chat model in [Production chat model (06)](#production-chat-model-06). Compare provider/local/no-reranker options with committed evaluation cases before adding runtime complexity. Use session numbers to order evidence for temporal questions (US-04).
-- **06B:** prompt, output format, matching, input batching and cost decided in [State proposals (06B)](#state-proposals-06b); proposal eval cases in `tests/evals/fixtures/proposal-cases.yaml`. How accepted facts enter Chat (US-08.6) is decided in slice 5 of #90.
+- **06B:** prompt, output format, matching, input batching and cost decided in [State proposals (06B)](#state-proposals-06b); proposal eval cases in `tests/evals/fixtures/proposal-cases.yaml`. How accepted facts enter Chat (US-08.6) is decided in [Accepted facts in Chat](#accepted-facts-in-chat-06b).
 - **07:** measured thresholds and tolerances; distinguish frozen reproducible fixtures from live-provider evals. Decide whether an AI-specific observability platform adds sufficient value beyond the OpenTelemetry baseline.
 
 Campaign identity is preserved through all stages; final citation resolution must not fetch another campaign's document.

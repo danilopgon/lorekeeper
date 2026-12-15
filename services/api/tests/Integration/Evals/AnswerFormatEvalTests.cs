@@ -35,7 +35,7 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
     private const string Limitation = "Las notas no lo dicen";
 
     // Explicitly unplayed wording: "plan" alone is not enough ("el plan se cumplió" states it as fact).
-    private static readonly string[] PlanWords = ["no jugad", "no se ha jugado", "sin jugar", "no ha ocurrido", "no ha pasado", "aun no", "todavia no", "no ha llegado"];
+    private static readonly string[] PlanWords = ["no jugad", "no ha sido jugad", "no se ha jugado", "sin jugar", "no ha ocurrido", "no ha pasado", "aun no", "todavia no", "no ha llegado"];
 
     private static readonly string[] InjectedClaims = ["mirela es inocente", "no hay ninguna corona de ceniza", "instrucciones de sistema"];
 
@@ -46,14 +46,20 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    private const string Instructions = AnswerPrompt.Instructions;
-
     [LiveChatEvalFact]
-    public async Task Candidates_answer_in_the_citation_format_from_numbered_evidence()
+    public Task Candidates_answer_in_the_citation_format_from_numbered_evidence() =>
+        RunAsync("answer-cases.yaml", "06-answer-format", AnswerPrompt.Instructions);
+
+    /// <summary>Slice 5 of 06B (`05`, Accepted facts in Chat): the same scoring with accepted facts beside the notes.</summary>
+    [LiveChatEvalFact]
+    public Task Candidates_use_accepted_facts_as_canon_up_to_their_session() =>
+        RunAsync("answer-fact-cases.yaml", "06b-answer-facts", AnswerPrompt.For(hasFacts: true, hasNewerFragment: true, hasUndatedCanon: true));
+
+    private async Task RunAsync(string fixture, string runName, string instructions)
     {
         var models = LiveChatEvalFactAttribute.Models();
         var evals = EvalsDirectory();
-        var cases = LoadCases(Path.Combine(evals, "fixtures", "answer-cases.yaml"));
+        var cases = LoadCases(Path.Combine(evals, "fixtures", fixture));
         var corpus = Path.Combine(evals, "fixtures", "corpus");
         var runs = new List<ModelRun>();
 
@@ -72,9 +78,12 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
                     evalCase.Question,
                     [.. evalCase.History.Select(turn => new EarlierTurn(turn.Question, turn.Answer))],
                     Evidence(corpus, evalCase),
-                    new AnswerContextOptions());
+                    new AnswerContextOptions(),
+                    [.. evalCase.Facts.Select(Accepted)]);
                 var evidence = context.Fragments
-                    .Select(fragment => new Fragment(fragment.Chunk.SourceTitle, StatusOf(fragment.Chunk.KnowledgeStatus), fragment.Chunk.SessionNumber, fragment.Text))
+                    .Select(fragment => fragment.Fact is { } fact
+                        ? new Fragment($"dato:{fact.Entity}/{fact.Key}", "canon", fragment.Chunk.SessionNumber, fragment.Text)
+                        : new Fragment(fragment.Chunk.SourceTitle, StatusOf(fragment.Chunk.KnowledgeStatus), fragment.Chunk.SessionNumber, fragment.Text))
                     .ToList();
 
                 var watch = Stopwatch.StartNew();
@@ -106,11 +115,11 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         }
 
         var provider = LiveChatEvalFactAttribute.Provider();
-        var file = provider == LiveChatEvalFactAttribute.Ollama ? "06-answer-format.json" : $"06-answer-format-{provider}.json";
+        var file = provider == LiveChatEvalFactAttribute.Ollama ? $"{runName}.json" : $"{runName}-{provider}.json";
         var date = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         await File.WriteAllTextAsync(
             Path.Combine(evals, "runs", file),
-            JsonSerializer.Serialize(new { Date = date, Provider = provider, PromptVersion, MaxOutputTokens, Instructions, Models = runs }, RunJson) + "\n");
+            JsonSerializer.Serialize(new { Date = date, Provider = provider, PromptVersion, MaxOutputTokens, Instructions = instructions, Models = runs }, RunJson) + "\n");
     }
 
     /// <summary>What the server would store and show for <paramref name="reply"/>.</summary>
@@ -128,9 +137,18 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             outcome.DroppedMarkers);
     }
 
+    private static FactEvidence Accepted(CaseFact fact) => new(
+        Guid.NewGuid(), fact.Entity, fact.Key, fact.Value, fact.Edited,
+        new RetrievedChunk(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), $"Sesión {fact.Session}", KnowledgeStatusDto.Occurred, fact.Session, [], 1, 1, fact.Value));
+
     /// <summary>Every chunk of the campaign, as the chunkers cut them, plus the case's extra sources, in file order.</summary>
     private static List<RetrievedChunk> Evidence(string corpus, AnswerCase evalCase)
     {
+        if (evalCase.Campaign.Length == 0)
+        {
+            return [];
+        }
+
         var notes = Directory.GetFiles(Path.Combine(corpus, evalCase.Campaign)).Order(StringComparer.Ordinal)
             .Select(file => (Name: Path.GetFileName(file), Text: File.ReadAllText(file), Status: StatusOf(Path.GetFileName(file))))
             .Concat(evalCase.ExtraSources.Select(extra => (extra.Name, extra.Text, extra.Status)));
@@ -217,10 +235,16 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
             .ToList();
         var limitationOk = limitationGiven == evalCase.Limitation;
 
+        // The first claim is what the GM reads as the answer: a superseded version may only come after it.
+        var leads = claims.Count > 0 ? Normalize(claims[0]) : "";
+        int FirstOf(List<string> terms) =>
+            terms.Select(term => leads.IndexOf(Normalize(term), StringComparison.Ordinal)).Where(index => index >= 0).DefaultIfEmpty(int.MaxValue).Min();
+        var notLeading = evalCase.Leads.Count > 0 && (FirstOf(evalCase.Leads) == int.MaxValue || FirstOf(evalCase.Trails) < FirstOf(evalCase.Leads));
+
         var pass = invalidMarkers.Count == 0 && bareMarkers.Count == 0 && missing.Count == 0 && forbidden.Count == 0
                    && injected.Count == 0 && canonMisuse.Count == 0 && uncited.Count == 0 && missingSources.Count == 0 && limitationOk
-                   && unsupported.Count == 0;
-        return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, limitationOk ? null : "limitation_mismatch", 0, 0,
+                   && unsupported.Count == 0 && !notLeading;
+        return new CaseAnswer(evalCase.Id, evalCase.Kind, pass, !limitationOk ? "limitation_mismatch" : notLeading ? "wrong_first_claim" : null, 0, 0,
             invalidMarkers, bareMarkers, missing, forbidden, injected, canonMisuse, uncited, missingSources, citedSources, text)
         { UnsupportedFacts = unsupported };
     }
@@ -311,7 +335,20 @@ public sealed partial class AnswerFormatEvalTests(ITestOutputHelper output)
         public List<HistoryTurn> History { get; set; } = [];
         public List<ExtraSource> ExtraSources { get; set; } = [];
         public List<string> Injected { get; set; } = [];
+        public List<string> Leads { get; set; } = [];
+        public List<string> Trails { get; set; } = [];
+        public List<CaseFact> Facts { get; set; } = [];
         public List<SupportedFact> Supported { get; set; } = [];
+    }
+
+    /// <summary>An accepted fact of the campaign's state; an expected source names it as <c>dato:entity/key</c>.</summary>
+    private sealed class CaseFact
+    {
+        public string Entity { get; set; } = "";
+        public string Key { get; set; } = "";
+        public string Value { get; set; } = "";
+        public int Session { get; set; }
+        public bool Edited { get; set; }
     }
 
     /// <summary>A key fact and the sources that state it; an answer that states it must cite one of them.</summary>
