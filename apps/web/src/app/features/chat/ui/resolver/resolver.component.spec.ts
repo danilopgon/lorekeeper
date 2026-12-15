@@ -37,7 +37,7 @@ describe('ResolverComponent', () => {
     const conflicts = [...root().querySelectorAll('li button')].map((button) =>
       button.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(conflicts).toEqual(['[2] Notas de Orsino', '[1] Sesión 4']);
+    expect(conflicts).toEqual(['[2] Orsino · asesino: Kael', '[1] Sesión 4']);
     expect(titleInput().value).toBe('Resolución: ¿Quién mató a Orsino?');
     expect(document.activeElement).toBe(textArea());
     expect(resolveButton()?.getAttribute('aria-expanded')).toBe('true');
@@ -228,14 +228,27 @@ function turn(): ChatTurnDto {
     answer: 'Las notas se contradicen sobre Orsino [2][1].',
     grounding: 'cited',
     contradiction: [2, 1],
-    citations: [citation(1, 'Sesión 4'), citation(2, 'Notas de Orsino')],
+    citations: [
+      citation(1, 'Sesión 4'),
+      citation(2, 'Notas de Orsino', {
+        factId: '00000000-0000-4000-8000-000000000201',
+        entity: 'Orsino',
+        key: 'asesino',
+        value: 'Kael',
+        edited: false,
+      }),
+    ],
     errorCode: null,
     createdAt: '2026-12-14T10:00:00Z',
     completedAt: '2026-12-14T10:00:05Z',
   };
 }
 
-function citation(number: number, sourceTitle: string): ChatCitationDto {
+function citation(
+  number: number,
+  sourceTitle: string,
+  fact: ChatCitationDto['fact'] = null,
+): ChatCitationDto {
   return {
     id: `00000000-0000-4000-8000-00000000000${number}`,
     number,
@@ -248,7 +261,7 @@ function citation(number: number, sourceTitle: string): ChatCitationDto {
     startLine: 1,
     endLine: 1,
     text: 'Texto.',
-    fact: null,
+    fact,
   };
 }
 

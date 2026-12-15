@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ChatTurnDto } from '../../../../shared/api/generated/chat';
+import { ChatCitationDto, ChatTurnDto } from '../../../../shared/api/generated/chat';
 import { SourceDto } from '../../../../shared/api/generated/sources';
 import {
   SourceField,
@@ -73,6 +73,11 @@ export class ResolverComponent {
     const named = `Resolución guardada como fuente canon «${source.title}»${session ? `, ${session}` : ''}.`;
     return `${named} Las nuevas respuestas la seguirán cuando termine de procesarse.`;
   });
+
+  /** A fact is named by what it says: the note it was accepted from may say otherwise. */
+  protected citationName({ fact, sourceTitle }: ChatCitationDto): string {
+    return fact ? `${fact.entity} · ${fact.key}: ${fact.value}` : sourceTitle;
+  }
 
   protected toggle(): void {
     if (this.open()) {

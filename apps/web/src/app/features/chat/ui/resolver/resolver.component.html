@@ -31,7 +31,7 @@
               (click)="citationRequested.emit(+citation.number!)"
             >
               <span class="font-mono text-sm">[{{ citation.number }}]</span>
-              {{ citation.sourceTitle }}
+              {{ citationName(citation) }}
             </button>
           </li>
         }
