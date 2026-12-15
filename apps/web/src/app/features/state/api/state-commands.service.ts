@@ -6,11 +6,14 @@ import {
   AcceptStateProposalRequest,
   StateEntityDto,
   StateProposalDto,
+  StateSourceDto,
 } from '../../../shared/api/generated/state';
 import {
   zAcceptStateProposalResponse,
   zListStateEntitiesResponse,
   zListStateProposalsResponse,
+  zListStateSourcesResponse,
+  zRequestStateProposalRunResponse,
 } from '../../../shared/api/generated/state/zod.gen';
 import { toStateApiError } from './state-api-error';
 
@@ -54,6 +57,26 @@ export class StateCommands {
     return this.send(
       this.http.post<unknown>(`${proposalUrl(campaignId, proposalId)}/reject`, null),
       () => undefined,
+    );
+  }
+
+  /** What each non-removed source can propose, with its run and pending proposals. */
+  async sources(campaignId: string): Promise<StateSourceDto[]> {
+    const result = await this.send(
+      this.http.get<unknown>(`${stateUrl(campaignId)}/sources`),
+      zListStateSourcesResponse.parse,
+    );
+    return result.sources;
+  }
+
+  /** Queues a proposal run of the source's published version. */
+  propose(campaignId: string, sourceId: string): Promise<StateSourceDto> {
+    return this.send(
+      this.http.post<unknown>(
+        `${stateUrl(campaignId)}/sources/${encodeURIComponent(sourceId)}/runs`,
+        null,
+      ),
+      zRequestStateProposalRunResponse.parse,
     );
   }
 

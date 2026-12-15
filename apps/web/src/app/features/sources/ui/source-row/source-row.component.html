@@ -32,6 +32,12 @@
     <p class="text-ink-secondary" role="status">{{ message }}</p>
   }
 
+  <app-source-proposals
+    [campaignId]="campaignId()"
+    [sourceId]="source().id"
+    [sourceTitle]="source().title"
+  />
+
   @switch (mode()) {
     @case ('edit') {
       <form

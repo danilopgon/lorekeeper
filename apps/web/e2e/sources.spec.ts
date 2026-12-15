@@ -172,3 +172,72 @@ async function openNewCampaignSources(page: Page, name: string): Promise<void> {
     .click();
   await expect(page.getByRole('heading', { level: 2, name: 'Fuentes' })).toBeVisible();
 }
+
+test('proposes state changes from an occurred note and explains a failed run', async ({
+  page,
+}, testInfo) => {
+  await openNewCampaignSources(page, `State sources ${crypto.randomUUID()}`);
+  await page.getByText('Pegar texto').click();
+  await page.getByLabel('Título').fill('La posada');
+  await page.getByLabel('Texto', { exact: true }).fill('La posadera se muda a Puerto Gris.');
+  await page.getByLabel('Estado de conocimiento').selectOption({ label: 'Ocurrido' });
+  await page.getByRole('button', { name: 'Añadir texto' }).click();
+
+  const row = page.getByRole('article', { name: 'La posada' });
+  await expect(row.getByText(/necesita un número de sesión/)).toBeVisible({ timeout: 15_000 });
+  await expectAccessibleState(page, testInfo, 'source without a session');
+
+  await row.getByRole('button', { name: 'Editar datos' }).click();
+  await row.getByLabel('Sesión').fill('5');
+  await row.getByRole('button', { name: 'Guardar datos' }).click();
+  await row.getByRole('button', { name: 'Proponer cambios de estado' }).click();
+
+  // E2E has no AI provider, so the run fails once its attempts are spent.
+  await expect(
+    row.getByText(/No se pudieron buscar cambios de estado: el servicio de IA no está disponible/),
+  ).toHaveCount(2, { timeout: 20_000 });
+  await expect(row.getByRole('button', { name: 'Reintentar las propuestas' })).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'failed state proposals');
+});
+
+test('shows what each source can propose and leads to the pending proposals', async ({
+  page,
+}, testInfo) => {
+  // Sizes, costs and pending proposals need an AI provider or very large notes, so they are served here.
+  const proposable: object[] = [];
+  await page.route('**/api/campaigns/*/state/sources', async (route) => {
+    const listUrl = route.request().url().replace('/state/sources', '/sources');
+    const sources = (await (await page.request.get(listUrl)).json()) as { id: string }[];
+    await route.fulfill({
+      json: {
+        sources: sources.map(({ id }, index) => ({ sourceId: id, ...proposable[index] })),
+      },
+    });
+  });
+  const base = { publishedBytes: 2_000, estimatedNeurons: 150, run: null, pending: 0 };
+  proposable.push(
+    { ...base, proposable: 'yes', publishedBytes: 80_412, estimatedNeurons: 2_250 },
+    {
+      ...base,
+      proposable: 'yes',
+      run: { state: 'succeeded', errorCode: null, attempts: 1 },
+      pending: 3,
+    },
+    { ...base, proposable: 'too_large', publishedBytes: 300_000, estimatedNeurons: 8_250 },
+  );
+
+  await openNewCampaignSources(page, `State sources ${crypto.randomUUID()}`);
+  await page.getByText('Pegar texto').click();
+  for (const title of ['Sesión 1', 'Sesión 2', 'Sesión 3']) {
+    await page.getByLabel('Título').fill(title);
+    await page.getByLabel('Texto', { exact: true }).fill(`Notas de ${title}.`);
+    await page.getByRole('button', { name: 'Añadir texto' }).click();
+    await expect(page.getByRole('article', { name: title })).toBeVisible();
+  }
+
+  await expect(page.getByText('Coste aproximado: 2250 neuronas')).toBeVisible();
+  await expect(page.getByText(/Divídela en varias fuentes/)).toBeVisible();
+  await expectAccessibleState(page, testInfo, 'what sources can propose');
+  await page.getByRole('link', { name: '3 propuestas pendientes' }).click();
+  await expect(page).toHaveURL(/\/state$/);
+});

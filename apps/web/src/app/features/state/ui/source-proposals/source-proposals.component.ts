@@ -1,0 +1,116 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { StateRunStateDto } from '../../../../shared/api/generated/state';
+import { stateErrorMessage, toStateApiError } from '../../api/state-api-error';
+import { StateSourcesStore } from '../../state/state-sources.store';
+
+/** Above this a source does not propose on its own, and the action shows its cost (`03`). */
+const automaticLimitBytes = 50 * 1024;
+
+const neurons = new Intl.NumberFormat('es');
+
+/** What one source can do for the campaign's state: propose changes, its run and what is pending. */
+@Component({
+  imports: [RouterLink],
+  selector: 'app-source-proposals',
+  templateUrl: './source-proposals.component.html',
+})
+export class SourceProposalsComponent {
+  readonly campaignId = input.required<string>();
+  readonly sourceId = input.required<string>();
+  readonly sourceTitle = input.required<string>();
+
+  private readonly store = inject(StateSourcesStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  protected readonly source = computed(() => this.store.sources().get(this.sourceId()));
+  protected readonly runState = computed(() => this.source()?.run?.state);
+  protected readonly running = computed(
+    () => this.runState() === 'queued' || this.runState() === 'processing',
+  );
+  protected readonly runError = computed(() => {
+    const run = this.source()?.run;
+    return run?.state === 'failed' ? stateErrorMessage(run.errorCode) : null;
+  });
+  protected readonly pending = computed(() => {
+    const count = Number(this.source()?.pending ?? 0);
+    if (count === 0) {
+      return null;
+    }
+    return count === 1 ? '1 propuesta pendiente' : `${count} propuestas pendientes`;
+  });
+  /** The approximate cost, only for a source the GM must decide to spend on. */
+  protected readonly cost = computed(() => {
+    const source = this.source();
+    if (!source?.estimatedNeurons || Number(source.publishedBytes) <= automaticLimitBytes) {
+      return null;
+    }
+    return neurons.format(Number(source.estimatedNeurons));
+  });
+
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  /** Set only when a run ends, so loading the page announces nothing. */
+  protected readonly announcement = signal('');
+  private previousRun: StateRunStateDto | undefined;
+
+  constructor() {
+    effect(() => {
+      const state = this.runState();
+      untracked(() => {
+        const wasRunning = this.previousRun === 'queued' || this.previousRun === 'processing';
+        if (wasRunning && state === 'succeeded') {
+          this.announcement.set(
+            `«${this.sourceTitle()}»: ${this.pending() ?? 'sin propuestas pendientes'}.`,
+          );
+        } else if (wasRunning && state === 'failed') {
+          this.announcement.set(`«${this.sourceTitle()}»: ${this.runError()}`);
+        }
+        this.previousRun = state;
+      });
+    });
+  }
+
+  protected async propose(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    this.announcement.set('');
+    try {
+      await this.store.propose(this.campaignId(), this.sourceId());
+      this.focusRun();
+    } catch (error) {
+      const { code } = toStateApiError(error);
+      void this.store.reload();
+      if (code === 'state_run_in_progress') {
+        this.focusRun();
+      } else {
+        this.error.set(stateErrorMessage(code));
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** The action gives way to the run's progress, so focus moves there. */
+  private focusRun(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-run]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+}

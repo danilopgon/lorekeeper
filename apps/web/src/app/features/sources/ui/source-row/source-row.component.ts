@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { formatCampaignDate } from '../../../campaigns/models/campaign-date';
+import { SourceProposalsComponent } from '../../../state/ui/source-proposals/source-proposals.component';
 import {
   KnowledgeStatusDto,
   SourceCategoryDto,
@@ -32,7 +33,7 @@ type Mode = 'view' | 'edit' | 'update' | 'remove';
 
 /** One source: its state and the actions to retry, edit, update or remove it. */
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, SourceProposalsComponent],
   selector: 'app-source-row',
   templateUrl: './source-row.component.html',
 })

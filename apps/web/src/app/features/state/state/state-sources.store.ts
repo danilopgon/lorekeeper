@@ -1,0 +1,87 @@
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { StateSourceDto } from '../../../shared/api/generated/state';
+import { StateCommands } from '../api/state-commands.service';
+import { connectStateEvents, STATE_EVENT_SOURCE_FACTORY } from '../api/state-events';
+
+/**
+ * What each source of one campaign can propose: whether it may, its run and its pending proposals.
+ * It complements the source list, so a failed load shows nothing here and the list still works.
+ * Provide it per page so it ends with the page.
+ */
+@Injectable()
+export class StateSourcesStore {
+  private readonly commands = inject(StateCommands);
+  private readonly eventSourceFactory = inject(STATE_EVENT_SOURCE_FACTORY);
+
+  private campaignId: string | undefined;
+  private disconnect: (() => void) | undefined;
+  /** The running request; `start` drops it so a new campaign loads at once. */
+  private inflight: symbol | undefined;
+  private reloadAgain = false;
+
+  /** By source id; empty until loaded. */
+  readonly sources = signal<ReadonlyMap<string, StateSourceDto>>(new Map());
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.disconnect?.());
+  }
+
+  /** Loads the campaign's sources and follows their runs and proposals. */
+  start(campaignId: string): void {
+    this.disconnect?.();
+    this.campaignId = campaignId;
+    this.inflight = undefined;
+    this.reloadAgain = false;
+    this.sources.set(new Map());
+    void this.reload();
+    this.disconnect = connectStateEvents(this.eventSourceFactory, campaignId, (message) => {
+      if (message !== 'disconnected') {
+        void this.reload();
+      }
+    });
+  }
+
+  /** Reloads every source; a request made while one is running reloads once more afterwards. */
+  async reload(): Promise<void> {
+    const campaignId = this.campaignId;
+    if (!campaignId) {
+      return;
+    }
+    if (this.inflight) {
+      this.reloadAgain = true;
+      return;
+    }
+
+    const request = Symbol('reload');
+    this.inflight = request;
+    try {
+      const sources = await this.commands.sources(campaignId);
+      if (this.inflight === request) {
+        this.sources.set(new Map(sources.map((source) => [source.sourceId, source])));
+      }
+    } catch {
+      // What was loaded stays; the next event or source change loads it again.
+    }
+    if (this.inflight !== request) {
+      return;
+    }
+    this.inflight = undefined;
+    if (this.reloadAgain) {
+      this.reloadAgain = false;
+      await this.reload();
+    }
+  }
+
+  /** Starts a proposal run of the source's published version and shows it at once. */
+  async propose(campaignId: string, sourceId: string): Promise<void> {
+    const source = await this.commands.propose(campaignId, sourceId);
+    if (campaignId !== this.campaignId) {
+      return;
+    }
+    this.sources.update((current) => new Map(current).set(sourceId, source));
+    if (this.inflight) {
+      // The running reload may have read the source before its run was queued.
+      this.reloadAgain = true;
+    }
+  }
+}

@@ -1,0 +1,55 @@
+<p class="sr-only" role="status">{{ announcement() }}</p>
+@if (source(); as source) {
+  @switch (source.proposable) {
+    @case ('no_session') {
+      <p class="text-ink-secondary">
+        Para proponer cambios de estado necesita un número de sesión; ponlo en Editar datos.
+      </p>
+    }
+    @case ('too_large') {
+      <p class="text-ink-secondary">
+        Pasa de 200 KB y no puede proponer cambios de estado. Divídela en varias fuentes.
+      </p>
+    }
+    @case ('yes') {
+      @if (runError(); as reason) {
+        <p class="font-semibold text-pimenton-deep">{{ reason }}</p>
+      }
+      <div class="flex flex-wrap items-baseline gap-x-6">
+        @if (running()) {
+          <p data-run class="py-2 text-ink-secondary" tabindex="-1">
+            {{
+              runState() === 'queued'
+                ? 'Cambios de estado en cola'
+                : 'Buscando cambios de estado en la nota…'
+            }}
+          </p>
+        } @else {
+          <button
+            type="button"
+            class="action-link py-2"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="propose()"
+          >
+            {{ runError() ? 'Reintentar las propuestas' : 'Proponer cambios de estado' }}
+          </button>
+          @if (cost(); as cost) {
+            <p class="text-ink-secondary">
+              Coste aproximado: <span class="font-mono text-sm">{{ cost }}</span> neuronas
+            </p>
+          }
+        }
+        @if (pending(); as pending) {
+          <a class="action-link py-2" [routerLink]="['/campaigns', campaignId(), 'state']">{{
+            pending
+          }}</a>
+        } @else if (runState() === 'succeeded') {
+          <p class="text-ink-secondary">Sin propuestas pendientes</p>
+        }
+      </div>
+    }
+  }
+}
+@if (error(); as message) {
+  <p class="font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+}

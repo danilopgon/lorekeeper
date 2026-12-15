@@ -14,6 +14,7 @@ import { KnowledgeStatusDto, SourceCategoryDto } from '../../../../shared/api/ge
 import { sourceErrorMessage, SourceField, toSourceApiError } from '../../api/source-api-error';
 import { SourceCommands } from '../../api/source-commands.service';
 import { categoryOptions, knowledgeStatusOptions } from '../../models/source-status';
+import { StateSourcesStore } from '../../../state/state/state-sources.store';
 import { SourceListStore } from '../../state/source-list.store';
 import { FileImportComponent } from '../../ui/file-import/file-import.component';
 import { SourceRowComponent } from '../../ui/source-row/source-row.component';
@@ -22,7 +23,7 @@ import { SourceSearchComponent } from '../../ui/source-search/source-search.comp
 /** Sources section of one campaign: import files or pasted text and follow every source live. */
 @Component({
   imports: [FileImportComponent, FormsModule, SourceRowComponent, SourceSearchComponent],
-  providers: [SourceListStore],
+  providers: [SourceListStore, StateSourcesStore],
   selector: 'app-source-workspace',
   templateUrl: './source-workspace.component.html',
 })
@@ -31,6 +32,7 @@ export class SourceWorkspaceComponent {
   readonly campaignName = input.required<string>();
 
   protected readonly store = inject(SourceListStore);
+  private readonly stateSources = inject(StateSourcesStore);
   private readonly commands = inject(SourceCommands);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -68,7 +70,14 @@ export class SourceWorkspaceComponent {
         this.importOpen.set(false);
         this.pasteOpen.set(false);
         this.store.start(campaignId);
+        this.stateSources.start(campaignId);
       });
+    });
+    effect(() => {
+      // Publishing, editing or removing a source changes what it can propose.
+      if (this.store.sources().length > 0) {
+        untracked(() => void this.stateSources.reload());
+      }
     });
     effect(() => {
       const q = this.searchQuery().trim();
