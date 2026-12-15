@@ -32,4 +32,10 @@ export class StateWorkspaceComponent {
       untracked(() => this.store.start(campaignId));
     });
   }
+
+  /** The button goes away while it loads, so focus moves to the section heading. */
+  protected retry(): void {
+    document.getElementById('workspace-section-heading')?.focus();
+    this.store.retry();
+  }
 }

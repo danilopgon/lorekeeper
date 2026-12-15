@@ -99,11 +99,20 @@
               class="field-input w-full"
               [id]="'proposal-kind-' + id"
               [(ngModel)]="editKind"
+              [attr.aria-invalid]="fieldErrors()['entity.kind'] ? 'true' : null"
+              [attr.aria-describedby]="
+                fieldErrors()['entity.kind'] ? 'proposal-kind-error-' + id : null
+              "
             >
               @for (option of kindOptions; track option.value) {
                 <option [value]="option.value">{{ option.label }}</option>
               }
             </select>
+            @if (fieldErrors()['entity.kind']; as message) {
+              <p [id]="'proposal-kind-error-' + id" class="mt-2 font-semibold text-pimenton-deep">
+                {{ message }}
+              </p>
+            }
           </div>
         </div>
       }
@@ -115,7 +124,14 @@
         >
           Aceptar con cambios
         </button>
-        <button type="button" class="action-link py-2" (click)="cancel()">Cancelar</button>
+        <button
+          type="button"
+          class="action-link py-2"
+          [attr.aria-disabled]="busy() ? 'true' : null"
+          (click)="cancel()"
+        >
+          Cancelar
+        </button>
       </div>
     </form>
   } @else {
@@ -171,6 +187,9 @@
         fieldErrors()['entity.id'] ? 'proposal-destination-error-' + id : null
       "
     >
+      @if (destination() === '') {
+        <option value="">Elige una entidad</option>
+      }
       @if (matched(); as entity) {
         <option [value]="entity.id">{{ entity.name }}</option>
       }

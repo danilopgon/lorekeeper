@@ -44,7 +44,10 @@ export class CampaignStateStore {
   readonly announcement = signal('');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.disconnect());
+    inject(DestroyRef).onDestroy(() => {
+      this.disconnect();
+      this.campaignId = undefined;
+    });
   }
 
   /** Loads the campaign's state and follows its changes. */
@@ -117,9 +120,30 @@ export class CampaignStateStore {
     }
   }
 
-  /** Takes a proposal that is no longer pending off the list and reloads what it may have changed. */
+  /** Reloads on the GM's request, saying so again if it fails again. */
+  retry(): void {
+    this.stale.set(false);
+    if (this.loadState() === 'error') {
+      this.loadState.set('loading');
+    }
+    void this.reload();
+  }
+
+  /** Whether the page still shows this campaign, for an answer that arrives late. */
+  isShowing(campaignId: string): boolean {
+    return this.campaignId === campaignId;
+  }
+
+  /** Takes a decided proposal off the list for good and reloads what it may have changed. */
   settle(proposalId: string, announcement: string): void {
     this.decided.update((decided) => new Set(decided).add(proposalId));
+    this.announcement.set(announcement);
+    void this.reload();
+  }
+
+  /** Takes a stale proposal off the list; a reload shows it again if its source makes it valid. */
+  drop(proposalId: string, announcement: string): void {
+    this.loadedProposals.update((proposals) => proposals.filter(({ id }) => id !== proposalId));
     this.announcement.set(announcement);
     void this.reload();
   }
@@ -142,7 +166,8 @@ export class CampaignStateStore {
     const known = new Set(this.loadedProposals().map((proposal) => proposal.id));
     const added = proposals.filter((proposal) => !known.has(proposal.id)).length;
     if (added > 0) {
-      this.announcement.set(added === 1 ? '1 propuesta nueva.' : `${added} propuestas nuevas.`);
+      const label = added === 1 ? '1 propuesta nueva' : `${added} propuestas nuevas`;
+      this.announcement.set(`${label}; ${proposals.length} en total.`);
     }
   }
 

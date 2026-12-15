@@ -26,14 +26,18 @@ import { StateCitationComponent } from '../state-citation/state-citation.compone
 const newEntity = 'new';
 
 /** Codes after which the proposal cannot be decided any more, so its row goes away. */
-const settledCodes = new Set([
-  'state_proposal_decided',
-  'state_proposal_stale',
-  'state_proposal_not_found',
-]);
+const settledCodes = new Set(['state_proposal_decided', 'state_proposal_not_found']);
 
 /** Request fields as the API names them. */
 type Field = 'entity.id' | 'entity.name' | 'entity.kind' | 'key' | 'value';
+
+const formFields: ReadonlySet<string> = new Set<Field>([
+  'entity.id',
+  'entity.name',
+  'entity.kind',
+  'key',
+  'value',
+]);
 
 /** One pending proposal: what it changes, the entity it goes to and the fragment it comes from. */
 @Component({
@@ -58,12 +62,16 @@ export class ProposalRowComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly fieldErrors = signal<Partial<Record<Field, string>>>({});
 
-  /** What the GM picked; until then the matched entity is offered, or a new one without a match. */
+  /**
+   * What the GM picked, or had on screen when they began to edit; until then the matched entity is
+   * offered, or a new one without a match.
+   */
   private readonly picked = signal<string | null>(null);
   protected readonly matched = computed(() => this.proposal().matchedEntity);
   protected readonly otherEntities = computed(() =>
     this.store.entities().filter((entity) => entity.id !== this.matched()?.id),
   );
+  /** Empty when the picked entity no longer exists: the GM must pick again. */
   protected readonly destination = computed(() => {
     const matchedId = this.matched()?.id;
     const picked = this.picked();
@@ -71,7 +79,10 @@ export class ProposalRowComponent {
       picked === newEntity ||
       picked === matchedId ||
       this.otherEntities().some((entity) => entity.id === picked);
-    return picked !== null && exists ? picked : (matchedId ?? newEntity);
+    if (picked !== null) {
+      return exists ? picked : '';
+    }
+    return matchedId ?? newEntity;
   });
   /** The value the destination has now for this key. */
   protected readonly currentValue = computed(() => {
@@ -100,29 +111,38 @@ export class ProposalRowComponent {
     this.editValue = proposal.value;
     this.editName = proposal.entityName;
     this.editKind = proposal.kind;
+    // A reload may match an entity meanwhile; it must not change where this edit goes.
+    this.picked.set(this.destination());
     this.clearErrors();
     this.editing.set(true);
     this.focusAfterRender('[data-autofocus]');
   }
 
   protected cancel(): void {
+    if (this.busy()) {
+      return;
+    }
     this.clearErrors();
     this.editing.set(false);
     this.focusAfterRender('[data-action="edit"]');
   }
 
   protected accept(): Promise<void> {
+    if (this.destination() === '') {
+      this.showFieldErrors({ 'entity.id': 'state_entity_not_found' });
+      return Promise.resolve();
+    }
     const request = this.request();
-    return this.run(async () => {
-      const entity = await this.commands.accept(this.campaignId(), this.proposal().id, request);
-      this.leave(`Propuesta aceptada en «${entity.name}».`);
+    return this.run(async (campaignId, { id, key }) => {
+      const entity = await this.commands.accept(campaignId, id, request);
+      return `Aceptada: ${request.key ?? key} en «${entity.name}».`;
     });
   }
 
   protected reject(): Promise<void> {
-    return this.run(async () => {
-      await this.commands.reject(this.campaignId(), this.proposal().id);
-      this.leave('Propuesta rechazada.');
+    return this.run(async (campaignId, { id, key, entityName }) => {
+      await this.commands.reject(campaignId, id);
+      return `Rechazada: ${key} de «${entityName}».`;
     });
   }
 
@@ -137,24 +157,41 @@ export class ProposalRowComponent {
     return this.editing() ? { entity, key: this.editKey, value: this.editValue } : { entity };
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  /** Sends a decision; its result announces it once the row leaves the list. */
+  private async run(
+    decide: (campaignId: string, proposal: StateProposalDto) => Promise<string>,
+  ): Promise<void> {
     if (this.busy()) {
       return;
     }
+    const campaignId = this.campaignId();
+    const proposal = this.proposal();
     this.busy.set(true);
     this.clearErrors();
     try {
-      await action();
+      const announcement = await decide(campaignId, proposal);
+      if (this.store.isShowing(campaignId)) {
+        this.moveFocusOut();
+        this.store.settle(proposal.id, announcement);
+      }
     } catch (error) {
-      this.fail(toStateApiError(error));
+      if (this.store.isShowing(campaignId)) {
+        this.fail(proposal.id, toStateApiError(error));
+      }
     } finally {
       this.busy.set(false);
     }
   }
 
-  private fail({ code, fields }: StateApiError): void {
+  private fail(proposalId: string, { code, fields }: StateApiError): void {
     if (settledCodes.has(code)) {
-      this.leave(stateErrorMessage(code));
+      this.moveFocusOut();
+      this.store.settle(proposalId, stateErrorMessage(code));
+      return;
+    }
+    if (code === 'state_proposal_stale') {
+      this.moveFocusOut();
+      this.store.drop(proposalId, stateErrorMessage(code));
       return;
     }
     if (code === 'state_entity_not_found') {
@@ -170,7 +207,8 @@ export class ProposalRowComponent {
       this.showFieldErrors({ 'entity.name': code });
       return;
     }
-    if (this.editing() && Object.keys(fields).length > 0) {
+    const names = Object.keys(fields);
+    if (this.editing() && names.length > 0 && names.every((name) => formFields.has(name))) {
       this.showFieldErrors(fields);
       return;
     }
@@ -183,17 +221,27 @@ export class ProposalRowComponent {
         Object.entries(codes).map(([field, code]) => [field, stateErrorMessage(code)]),
       ),
     );
-    this.focusAfterRender('[aria-invalid="true"]');
+    if (this.holdsFocus()) {
+      this.focusAfterRender('[aria-invalid="true"]');
+    }
   }
 
-  /** Takes the row off the list, moving focus to a neighbouring proposal before it disappears. */
-  private leave(announcement: string): void {
+  /** Moves focus to a neighbouring proposal before the row disappears, unless it is elsewhere. */
+  private moveFocusOut(): void {
+    if (!this.holdsFocus()) {
+      return;
+    }
     const own = this.host.nativeElement.querySelector<HTMLElement>('[data-proposal]');
     const all = [...document.querySelectorAll<HTMLElement>('[data-proposal]')];
     const index = own ? all.indexOf(own) : -1;
-    const neighbour = all[index + 1] ?? all[index - 1];
+    const neighbour = index < 0 ? undefined : (all[index + 1] ?? all[index - 1]);
     (neighbour ?? document.getElementById('workspace-section-heading'))?.focus();
-    this.store.settle(this.proposal().id, announcement);
+  }
+
+  /** Whether focus is in the row, or nowhere because the row or its control went away. */
+  private holdsFocus(): boolean {
+    const active = document.activeElement;
+    return !active || active === document.body || this.host.nativeElement.contains(active);
   }
 
   private clearErrors(): void {

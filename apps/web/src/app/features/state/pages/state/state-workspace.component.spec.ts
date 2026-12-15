@@ -62,6 +62,9 @@ describe('StateWorkspaceComponent', () => {
 
     expect(text()).toContain('No se pudo cargar el estado.');
     button('Volver a cargar').click();
+    fixture.detectChanges();
+    expect(text()).toContain('Cargando el estado…');
+    expect(document.activeElement?.id).toBe('workspace-section-heading');
     await flushState([proposal({ id: 'p1' })]);
     expect(text()).toContain('1 pendiente');
   });
@@ -114,7 +117,7 @@ describe('StateWorkspaceComponent', () => {
 
     expect(host().querySelectorAll('article')).toHaveLength(1);
     expect(document.activeElement?.textContent?.trim()).toBe('Tomás');
-    expect(announcement()).toBe('Propuesta aceptada en «Mirela Vos».');
+    expect(announcement()).toBe('Aceptada: ubicación en «Mirela Vos».');
     await flushState([proposal({ id: 'p2', entityName: 'Tomás' })]);
   });
 
@@ -194,7 +197,7 @@ describe('StateWorkspaceComponent', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
     await settle();
 
-    expect(announcement()).toBe('Propuesta rechazada.');
+    expect(announcement()).toBe('Rechazada: ubicación de «La posadera».');
     await flushState([]);
   });
 
@@ -223,7 +226,122 @@ describe('StateWorkspaceComponent', () => {
     await flushAfterDecision([proposal({ id: 'p1' })]);
 
     expect(text()).toContain('Esa entidad ya no existe. Elige otra.');
-    expect(element<HTMLSelectElement>('select').value).toBe('new');
+    expect(element<HTMLSelectElement>('select').value).toBe('');
+    button('Aceptar').click();
+    http.expectNone(`${stateUrl}/proposals/p1/accept`);
+  });
+
+  it('keeps the destination of an edit when a reload matches the proposal', async () => {
+    await flushState([proposal({ id: 'p1' })]);
+    button('Editar').click();
+    await settle();
+    type('input[name="name"]', 'La posadera vieja');
+
+    stateStream.emit('state-changed', { campaignId, sourceId: null });
+    await flushState(
+      [proposal({ id: 'p1', matchedEntity: { id: 'e1', name: 'La posadera' } })],
+      [entity({ id: 'e1', name: 'La posadera' })],
+    );
+    submit();
+
+    const request = http.expectOne(`${stateUrl}/proposals/p1/accept`);
+    expect(request.request.body).toMatchObject({
+      entity: { name: 'La posadera vieja', kind: 'npc' },
+    });
+    request.flush(entity({ id: 'e2', name: 'La posadera vieja' }));
+    await flushAfterDecision();
+  });
+
+  it('asks to pick again when the picked entity disappears', async () => {
+    await flushState(
+      [proposal({ id: 'p1', matchedEntity: { id: 'e1', name: 'Mirela Vos' } })],
+      [entity({ id: 'e9', name: 'Tomás' })],
+    );
+    choose('e9');
+
+    stateStream.emit('state-changed', { campaignId, sourceId: null });
+    await flushState([proposal({ id: 'p1', matchedEntity: { id: 'e1', name: 'Mirela Vos' } })]);
+    button('Aceptar').click();
+    await settle();
+
+    http.expectNone(`${stateUrl}/proposals/p1/accept`);
+    expect(text()).toContain('Esa entidad ya no existe. Elige otra.');
+    expect(document.activeElement).toBe(element('select'));
+  });
+
+  it('leaves focus where the GM moved it while the decision was sent', async () => {
+    await flushState([proposal({ id: 'p1' }), proposal({ id: 'p2', entityName: 'Tomás' })]);
+    button('Aceptar').click();
+    const accept = http.expectOne(`${stateUrl}/proposals/p1/accept`);
+    const other = host().querySelectorAll('select')[1];
+    other.focus();
+
+    accept.flush(entity({ id: 'e1', name: 'La posadera' }));
+    await flushAfterDecision([proposal({ id: 'p2', entityName: 'Tomás' })]);
+
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('does nothing when a decision arrives after the page is gone', async () => {
+    await flushState([proposal({ id: 'p1' })]);
+    button('Aceptar').click();
+    const accept = http.expectOne(`${stateUrl}/proposals/p1/accept`);
+    fixture.destroy();
+    const heading = document.createElement('h2');
+    heading.id = 'workspace-section-heading';
+    heading.tabIndex = -1;
+    document.body.append(heading);
+
+    accept.flush(entity({ id: 'e1', name: 'La posadera' }));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    http.expectNone(`${stateUrl}/proposals`);
+    expect(document.activeElement).not.toBe(heading);
+    heading.remove();
+  });
+
+  it('shows a stale proposal again when its source makes it valid', async () => {
+    await flushState([proposal({ id: 'p1' })]);
+    button('Aceptar').click();
+    http
+      .expectOne(`${stateUrl}/proposals/p1/accept`)
+      .flush({ code: 'state_proposal_stale' }, { status: 409, statusText: 'Conflict' });
+    await flushAfterDecision();
+
+    sourceStream.emit('source-removed', { id: 's9', campaignId });
+    await flushState([proposal({ id: 'p1' })]);
+    expect(host().querySelectorAll('article')).toHaveLength(1);
+  });
+
+  it('keeps the form while its corrections are being sent', async () => {
+    await flushState([proposal({ id: 'p1' })]);
+    button('Editar').click();
+    await settle();
+    submit();
+    const accept = http.expectOne(`${stateUrl}/proposals/p1/accept`);
+
+    button('Cancelar').click();
+    fixture.detectChanges();
+    expect(host().querySelector('form')).not.toBeNull();
+
+    accept.flush(entity({ id: 'e1', name: 'La posadera' }));
+    await flushAfterDecision();
+  });
+
+  it('drops a late answer of the campaign it left', async () => {
+    const oldProposals = http.expectOne(`${stateUrl}/proposals`);
+    const oldEntities = http.expectOne(`${stateUrl}/entities`);
+    const nextUrl = stateUrl.replace(campaignId, 'next');
+    fixture.componentRef.setInput('campaignId', 'next');
+    fixture.detectChanges();
+    http.expectOne(`${nextUrl}/proposals`).flush({ proposals: [] });
+    http.expectOne(`${nextUrl}/entities`).flush({ entities: [] });
+    await settle();
+
+    oldProposals.flush({ proposals: [proposal({ id: 'p1' })] });
+    oldEntities.flush({ entities: [] });
+    await settle();
+    expect(text()).toContain('No hay propuestas pendientes.');
   });
 
   it('keeps the row after a failure that can be retried', async () => {
@@ -243,7 +361,7 @@ describe('StateWorkspaceComponent', () => {
 
     stateStream.emit('state-changed', { campaignId, sourceId: null });
     await flushState([proposal({ id: 'p1' }), proposal({ id: 'p2' })]);
-    expect(announcement()).toBe('2 propuestas nuevas.');
+    expect(announcement()).toBe('2 propuestas nuevas; 2 en total.');
 
     sourceStream.emit('source-removed', { id: 's1', campaignId });
     await flushState([]);
