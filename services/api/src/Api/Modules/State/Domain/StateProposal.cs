@@ -61,6 +61,16 @@ public sealed class StateProposal
             CreatedAt = now.ToUniversalTime()
         };
 
+    /// <summary>Whether its source still is as it was read: same version, session and status. Otherwise a pending proposal is stale (`03`).</summary>
+    public bool IsReadFrom(ProposalSource? source) =>
+        source is not null
+        && SourceVersionId == source.VersionId
+        && SessionNumber == source.SessionNumber
+        && KnowledgeStatus == source.KnowledgeStatus;
+
+    /// <summary>Its entity was deleted before the proposal was stored.</summary>
+    public void Unmatch() => MatchedEntityId = null;
+
     public void Decide(StateProposalState decision, DateTimeOffset now)
     {
         if (State != StateProposalState.Pending || decision == StateProposalState.Pending)

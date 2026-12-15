@@ -25,4 +25,16 @@ public sealed class StateQueries(StateDbContext dbContext) : IStateQueries
             row => new ProposalSource(campaignId, row.Key.SourceId, row.Key.SourceVersionId, row.Key.SessionNumber, row.Key.KnowledgeStatus),
             row => row.Count);
     }
+
+    public async Task<IReadOnlyList<StateEntity>> GetEntitiesAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        await dbContext.Entities.AsNoTracking().Where(entity => entity.CampaignId == campaignId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StateFact>> GetFactsAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        await dbContext.Facts.AsNoTracking().Where(fact => fact.CampaignId == campaignId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StateProposal>> GetPendingProposalsAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        await dbContext.Proposals.AsNoTracking()
+            .Where(proposal => proposal.CampaignId == campaignId && proposal.State == StateProposalState.Pending)
+            .OrderBy(proposal => proposal.CreatedAt).ThenBy(proposal => proposal.Ordinal)
+            .ToListAsync(cancellationToken);
 }

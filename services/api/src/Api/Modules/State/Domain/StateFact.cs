@@ -23,13 +23,14 @@ public sealed class StateFact
         Fragment = null!;
     }
 
-    private StateFact(StateEntity entity, StateProposal proposal, DateTimeOffset now)
+    private StateFact(StateEntity entity, StateProposal proposal, string key, string value, DateTimeOffset now)
     {
         Id = Guid.NewGuid();
         EntityId = entity.Id;
         CampaignId = entity.CampaignId;
-        Key = proposal.Key;
-        Value = proposal.Value;
+        Key = key;
+        Value = value;
+        Edited = key != proposal.Key || value != proposal.Value;
         SessionNumber = proposal.SessionNumber;
         KnowledgeStatus = proposal.KnowledgeStatus;
         SourceId = proposal.SourceId;
@@ -55,14 +56,61 @@ public sealed class StateFact
     public DateTimeOffset AcceptedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>The fact as proposed, with the proposal's session, status and citation.</summary>
-    public static StateFact Accept(StateEntity entity, StateProposal proposal, DateTimeOffset now)
+    /// <summary>Among an entity's facts with one key, the highest is current: latest session, then canon, then last accepted (`03`).</summary>
+    public static (int Session, bool IsCanon, DateTimeOffset AcceptedAt) Precedence(
+        int sessionNumber, StateKnowledgeStatus status, DateTimeOffset acceptedAt) =>
+        (sessionNumber, status == StateKnowledgeStatus.Canon, acceptedAt);
+
+    /// <summary>The fact with the proposal's session, status and citation, as proposed or as the GM corrected it.</summary>
+    public static StateFact Accept(StateEntity entity, StateProposal proposal, DateTimeOffset now, string? key = null, string? value = null)
     {
         if (entity.CampaignId != proposal.CampaignId)
         {
             throw new InvalidOperationException("A fact's entity and proposal must belong to one campaign.");
         }
 
-        return new StateFact(entity, proposal, now.ToUniversalTime());
+        return new StateFact(entity, proposal, key ?? proposal.Key, value ?? proposal.Value, now.ToUniversalTime());
     }
+
+    /// <summary>Corrects the fact; its citation stays (US-08).</summary>
+    public void Edit(string? key, string? value, DateTimeOffset now)
+    {
+        if ((key ?? Key) == Key && (value ?? Value) == Value)
+        {
+            return;
+        }
+
+        Key = key ?? Key;
+        Value = value ?? Value;
+        Edited = true;
+        UpdatedAt = now.ToUniversalTime();
+    }
+
+    /// <summary>Why the fact needs review, derived from its source as it is now (`03`, Review).</summary>
+    /// <param name="publishedVersionId">The source's published version, or null when the source is removed.</param>
+    public StateFactReview? ReviewAgainst(Guid? publishedVersionId) =>
+        publishedVersionId is not { } published ? KeptRemoval ? null : StateFactReview.SourceRemoved
+        : published == SourceVersionId || published == KeptVersionId ? null
+        : StateFactReview.SourceUpdated;
+
+    /// <summary>The GM confirms the fact as it is, until the source changes again (`03`, Mantener).</summary>
+    public void Keep(Guid? publishedVersionId, DateTimeOffset now)
+    {
+        if (publishedVersionId is { } published)
+        {
+            KeptVersionId = published;
+        }
+        else
+        {
+            KeptRemoval = true;
+        }
+
+        UpdatedAt = now.ToUniversalTime();
+    }
+}
+
+public enum StateFactReview
+{
+    SourceUpdated,
+    SourceRemoved
 }

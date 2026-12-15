@@ -9,10 +9,7 @@ public sealed record StateKnowledge(
     /// <summary>The fact in force for an entity's key: latest session, then canon, then latest accepted (`03`, Current value).</summary>
     public KnownFact? CurrentFact(Guid entityId, string key) => Facts
         .Where(fact => fact.EntityId == entityId && fact.Key == key)
-        .OrderByDescending(fact => fact.SessionNumber)
-        .ThenByDescending(fact => fact.KnowledgeStatus == StateKnowledgeStatus.Canon)
-        .ThenByDescending(fact => fact.AcceptedAt)
-        .FirstOrDefault();
+        .MaxBy(fact => StateFact.Precedence(fact.SessionNumber, fact.KnowledgeStatus, fact.AcceptedAt));
 
     /// <summary>The campaign's fact keys, most used first.</summary>
     public IReadOnlyList<string> KeysByUse() =>

@@ -51,21 +51,12 @@ public sealed record ProposalReply(IReadOnlyList<ProposedChange> Changes, int In
         var key = StateText.ParseKey(Text(item, "clave"));
         var value = StateText.ParseValue(Text(item, "valor"));
         var fragment = FragmentNumber(item);
-        return name is not null && Kind(Text(item, "tipo")) is { } kind && key is not null && value is not null
+        return name is not null && StateText.ParseKind(Text(item, "tipo")) is { } kind && key is not null && value is not null
             && !Placeholders.Contains(StateText.MatchForm(value))
             && fragment >= 1 && fragment <= fragments.Count
                 ? new ProposedChange(name, kind, key, value, StateText.ParseName(Text(item, "coincide")), fragments[fragment - 1])
                 : null;
     }
-
-    private static StateEntityKind? Kind(string? kind) => kind?.Trim().ToLowerInvariant() switch
-    {
-        "npc" => StateEntityKind.Npc,
-        "place" => StateEntityKind.Place,
-        "faction" => StateEntityKind.Faction,
-        "item" => StateEntityKind.Item,
-        _ => null
-    };
 
     /// <summary>The cited fragment as a JSON number or numeric string; 0 when missing or not a whole number.</summary>
     private static int FragmentNumber(JsonElement item) =>

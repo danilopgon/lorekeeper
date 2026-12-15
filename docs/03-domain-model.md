@@ -227,7 +227,7 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `createdAt`, `updatedAt` | Server UTC times. |
 
 - **Names are unique per campaign.** No two names or aliases of a campaign's entities compare equal once trimmed, lower-cased and stripped of accents (the *match form*). This is what lets the server resolve a proposal to one entity. A table of match forms, unique per campaign, enforces it.
-- The GM can rename an entity, edit its aliases and change its kind, under the same uniqueness rule, or delete it with its facts.
+- The GM can rename an entity, edit its aliases and change its kind, under the same uniqueness rule, or delete it with its facts. An alias that repeats the entity's own name or another of its aliases is dropped.
 
 ### StateFact
 
@@ -256,14 +256,14 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 | `id` | Server-generated UUID. |
 | `campaignId`, `sourceId`, `sourceVersionId` | The source and the version it was read from. |
 | `entityName`, `kind`, `key`, `value` | As proposed, after validation and normalisation (`05`). |
-| `matchedEntityId` | The entity whose match form equals the proposal's entity name or the model's `coincide`, or `null` (`05`). |
+| `matchedEntityId` | The entity whose match form equals the proposal's entity name or the model's `coincide`, or `null` (`05`). Read again when the proposal is listed: an entity that has the proposal's name by then, such as one accepted after the run, comes before the stored one. Deleting the entity clears it. |
 | `citation` | A chunk snapshot, as in `StateFact`. |
 | `sessionNumber`, `knowledgeStatus` | The source's values when proposed. |
 | `ordinal` | The proposal's position within its run, in the order the note states it. |
 | `state` | `pending`, `accepted` or `rejected`. |
 | `createdAt`, `decidedAt` | Server UTC times. |
 
-- **Accepting** creates the fact, and the entity when the GM chooses a new one; the GM may edit key, value, entity choice and kind first. When the proposal is merged into an existing entity under a different name, that name becomes an alias of it (US-08.4). The fact takes the proposal's citation, session and status.
+- **Accepting** creates the fact, and the entity when the GM chooses a new one; the GM may edit key, value, entity choice and kind first. When the proposal goes to an entity under a different name, existing or new, the proposal's name becomes an alias of it (US-08.4), unless another entity already has that name. The fact takes the proposal's citation, session and status.
 - **Rejecting** keeps the proposal as `rejected`, so it is never proposed again.
 - **Not proposed again** (`02`, US-08, updating a source): a run drops a proposal whose entity (by match form), key and value equal an accepted fact from the same source, current or superseded, or a proposal from the same source the GM rejected or accepted (so a fact the GM edited is not proposed again as first worded). It also drops one equal to the entity's current fact for that key, whatever its source. Another source may propose an earlier, superseded value again, so a later session can restore it. Values are equal when their match forms are, and entities when their written names or the entities they match are, because the model may match the same mention in one run and not in the next.
 - **Stale** (derived): a pending proposal is stale when its version is no longer the source's published version, the source is removed, or the source's status or session number now differs from the proposal's (including no longer being occurred or canon with a session number). Accepting therefore always copies the source's current session and status. Stale proposals are not listed and cannot be accepted; a run of a newer version deletes the source's stale ones (US-08: pending proposals of the previous version are discarded).
