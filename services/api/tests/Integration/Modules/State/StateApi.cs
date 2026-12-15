@@ -34,7 +34,7 @@ internal sealed class StateApi : IAsyncDisposable
     public Func<ChatPrompt, Result<ChatReply>> Reply { get; set; } = _ => Proposes(Change("Mirela Vos", "estado", "muerta"));
 
     /// <param name="automatic">Whether State's own worker and observer run; otherwise the test drives each step.</param>
-    public static async Task<StateApi> StartAsync(bool automatic = false, Action<IServiceCollection>? configureServices = null)
+    public static async Task<StateApi> StartAsync(bool automatic = false, Action<IServiceCollection>? configureServices = null, bool useKestrel = false)
     {
         StateApi? api = null;
         var chat = new FakeChatModel(prompt => api!.Reply(prompt));
@@ -44,6 +44,7 @@ internal sealed class StateApi : IAsyncDisposable
                 services.Replace(ServiceDescriptor.Singleton<IChatModel>(chat));
                 configureServices?.Invoke(services);
             },
+            useKestrel: useKestrel,
             proposeState: automatic);
         api = new StateApi(sources, chat);
 

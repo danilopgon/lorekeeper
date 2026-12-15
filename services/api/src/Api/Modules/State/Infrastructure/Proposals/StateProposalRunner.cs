@@ -4,6 +4,7 @@ using Api.Common.Ai;
 using Api.Modules.State.Application;
 using Api.Modules.State.Application.ProposeStateChanges;
 using Api.Modules.State.Application.Proposing;
+using Api.Modules.State.Application.StateEvents;
 using Api.Modules.State.Domain;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -13,6 +14,7 @@ namespace Api.Modules.State.Infrastructure.Proposals;
 /// <summary>Runs one claimed proposal run and records how it ended (`03`, StateProposalRun).</summary>
 public sealed class StateProposalRunner(
     IServiceScopeFactory scopeFactory,
+    IStateEvents events,
     IOptions<StateProposalOptions> options,
     TimeProvider timeProvider,
     ILogger<StateProposalRunner> logger)
@@ -27,9 +29,10 @@ public sealed class StateProposalRunner(
             claim = await queue.ClaimNextAsync(timeProvider.GetUtcNow(), options.Value.Lease, options.Value.MaxAttempts, cancellationToken);
         }
 
-        for (var exhausted = 0; exhausted < claim.Exhausted; exhausted++)
+        foreach (var exhausted in claim.Exhausted)
         {
             StateProposalTelemetry.Exhausted();
+            events.Changed(exhausted.CampaignId, exhausted.SourceId);
         }
 
         if (claim.Run is not { } run)
@@ -37,6 +40,7 @@ public sealed class StateProposalRunner(
             return false;
         }
 
+        events.Changed(run.CampaignId, run.SourceId);
         using var activity = StateProposalTelemetry.StartRun(run);
         try
         {
@@ -58,6 +62,7 @@ public sealed class StateProposalRunner(
             await RecordFailureAsync(run, TransientFailure.Is(exception), exception.GetType().FullName!, activity, cancellationToken);
         }
 
+        events.Changed(run.CampaignId, run.SourceId);
         return true;
     }
 

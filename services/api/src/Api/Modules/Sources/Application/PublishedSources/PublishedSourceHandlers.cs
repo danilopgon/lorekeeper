@@ -34,6 +34,16 @@ public sealed class ListPublishedSourcesHandler(ISourceQueries sources)
 /// <summary>Spans every campaign: only background work that then acts on one campaign at a time uses it, never a request.</summary>
 public sealed record ListPublishedSourcesQuery(DateTimeOffset PublishedAfter) : IRequest<Result<IReadOnlyList<PublishedSource>>>;
 
+public sealed class ListCampaignPublishedSourcesHandler(ISourceQueries sources)
+    : IRequestHandler<ListCampaignPublishedSourcesQuery, Result<IReadOnlyList<PublishedSource>>>
+{
+    public async Task<Result<IReadOnlyList<PublishedSource>>> Handle(ListCampaignPublishedSourcesQuery query, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<PublishedSource>>.Success(await sources.ListCampaignPublishedSourcesAsync(query.CampaignId, cancellationToken));
+}
+
+/// <summary>The campaign's non-removed sources that have a published version.</summary>
+public sealed record ListCampaignPublishedSourcesQuery(Guid CampaignId) : IRequest<Result<IReadOnlyList<PublishedSource>>>;
+
 public sealed class GetPublishedFragmentsHandler(ISourceQueries sources)
     : IRequestHandler<GetPublishedFragmentsQuery, Result<IReadOnlyList<RetrievedChunk>>>
 {
