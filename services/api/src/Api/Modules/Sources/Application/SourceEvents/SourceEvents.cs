@@ -1,4 +1,4 @@
-using System.Threading.Channels;
+using Api.Common.Events;
 
 namespace Api.Modules.Sources.Application.SourceEvents;
 
@@ -23,12 +23,7 @@ public interface ISourceChanges
     /// Registers at once, so a caller that then reads the sources' state misses no later change. The reader completes
     /// when the subscriber falls behind; subscribe and read the state again to catch up (ADR-010).
     /// </summary>
-    ISourceSubscription SubscribeToAll();
-}
-
-public interface ISourceSubscription : IDisposable
-{
-    ChannelReader<SourceSignal> Signals { get; }
+    ISignalSubscription<SourceSignal> SubscribeToAll();
 }
 
 public sealed record SourceSignal(SourceKey Source, bool IsRemoval);

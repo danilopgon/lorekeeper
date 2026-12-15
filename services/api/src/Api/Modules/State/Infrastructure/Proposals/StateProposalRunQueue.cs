@@ -12,13 +12,13 @@ public sealed class StateProposalRunQueue(StateDbContext dbContext)
     public async Task<ProposalRunClaim> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken)
     {
         // Reclaiming a run that crashed on its last attempt would exceed the retry limit.
-        var exhausted = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+        var exhausted = await dbContext.Database.SqlQuery<ExhaustedProposalRun>(
             $"""
             UPDATE state_proposal_runs
             SET state = 'failed', lease_expires_at = NULL, claim_id = NULL, error_code = {StateProposalRun.UnavailableCode}, updated_at = {now}
             WHERE state = 'processing' AND lease_expires_at < {now} AND attempts >= {maxAttempts}
-            """,
-            cancellationToken);
+            RETURNING campaign_id AS "CampaignId", source_id AS "SourceId"
+            """).ToListAsync(cancellationToken);
 
         var claimed = await dbContext.Database.SqlQuery<ClaimedProposalRun>(
             $"""
@@ -61,5 +61,7 @@ public sealed class StateProposalRunQueue(StateDbContext dbContext)
 }
 
 /// <param name="Run">The claimed run, or null when none is due.</param>
-/// <param name="Exhausted">How many runs were failed because their last attempt crashed.</param>
-public sealed record ProposalRunClaim(ClaimedProposalRun? Run, int Exhausted);
+/// <param name="Exhausted">The runs failed because their last attempt crashed.</param>
+public sealed record ProposalRunClaim(ClaimedProposalRun? Run, IReadOnlyList<ExhaustedProposalRun> Exhausted);
+
+public sealed record ExhaustedProposalRun(Guid CampaignId, Guid SourceId);

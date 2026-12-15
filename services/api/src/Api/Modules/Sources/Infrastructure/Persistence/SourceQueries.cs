@@ -216,6 +216,19 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         return rows.Select(row => row.ToPublishedSource()).ToList();
     }
 
+    public async Task<IReadOnlyList<PublishedSource>> ListCampaignPublishedSourcesAsync(Guid campaignId, CancellationToken cancellationToken)
+    {
+        var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
+                SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                FROM sources s
+                JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
+                WHERE s.removed_at IS NULL AND s.campaign_id = {campaignId}
+                """)
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => row.ToPublishedSource()).ToList();
+    }
+
     public async Task<IReadOnlyList<RetrievedChunk>> GetPublishedFragmentsAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
     {
         var rows = await dbContext.Database.SqlQuery<SearchRow>($"""

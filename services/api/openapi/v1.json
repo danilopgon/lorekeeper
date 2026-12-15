@@ -17,6 +17,184 @@
         }
       }
     },
+    "/api/campaigns/{campaignId}/state/sources/{sourceId}/runs": {
+      "post": {
+        "tags": [
+          "State"
+        ],
+        "summary": "Propose state changes from a source",
+        "description": "Queues a run of the published version, or queues its finished run again. Sources over 200 KB are refused.",
+        "operationId": "RequestStateProposalRun",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateSourceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaignId}/state/events": {
+      "get": {
+        "tags": [
+          "State"
+        ],
+        "summary": "Stream state changes",
+        "description": "Server-sent events for one campaign: `state-changed` carries a StateChangedEventDto. A `: ping` comment is sent periodically (15 s by default). Events are not replayed: reload what is shown after every (re)connection.",
+        "operationId": "StreamStateEvents",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StateChangedEventDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaignId}/state/sources": {
+      "get": {
+        "tags": [
+          "State"
+        ],
+        "summary": "List sources with their state proposals",
+        "description": "One per non-removed source: whether it can propose state changes, its published version's run and its pending proposals.",
+        "operationId": "ListStateSources",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateSourceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/campaigns/{campaignId}/sources/content-matches": {
       "post": {
         "tags": [
@@ -3102,12 +3280,146 @@
             }
           }
         }
+      },
+      "StateChangedEventDto": {
+        "required": [
+          "campaignId",
+          "sourceId"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StateProposableDto": {
+        "enum": [
+          "yes",
+          "no",
+          "no_session",
+          "not_published",
+          "too_large"
+        ]
+      },
+      "StateRunDto": {
+        "required": [
+          "state",
+          "errorCode",
+          "attempts"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/StateRunStateDto"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StateRunStateDto": {
+        "enum": [
+          "queued",
+          "processing",
+          "succeeded",
+          "failed"
+        ]
+      },
+      "StateSourceDto": {
+        "required": [
+          "sourceId",
+          "proposable",
+          "publishedBytes",
+          "estimatedNeurons",
+          "run",
+          "pending"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "proposable": {
+            "$ref": "#/components/schemas/StateProposableDto"
+          },
+          "publishedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estimatedNeurons": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "run": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StateRunDto"
+              }
+            ]
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StateSourceListDto": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StateSourceDto"
+            }
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "Api"
+    },
+    {
+      "name": "State"
     },
     {
       "name": "Sources"

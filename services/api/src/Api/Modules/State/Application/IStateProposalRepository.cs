@@ -7,9 +7,6 @@ namespace Api.Modules.State.Application;
 /// <summary>Persistence of proposal runs and what they write: proposals, never entities or facts (`03`).</summary>
 public interface IStateProposalRepository
 {
-    /// <summary>When State was enabled; versions published before it never propose on their own.</summary>
-    Task<DateTimeOffset> GetEnabledAtAsync(CancellationToken cancellationToken);
-
     Task<IReadOnlySet<Guid>> GetSeenVersionsAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -17,6 +14,12 @@ public interface IStateProposalRepository
     /// Returns false, changing nothing, when the version was already seen.
     /// </summary>
     Task<bool> SeeAsync(PublishedSource source, bool propose, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Queues a run of a published version at the GM's request, or queues its finished run again with its attempts
+    /// restarted. The version counts as seen from then on. Returns false, changing nothing, while a run is in progress.
+    /// </summary>
+    Task<bool> RequestRunAsync(PublishedSource source, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>The campaign's entities and facts, and every proposal of the source so far.</summary>
     Task<StateKnowledge> GetKnowledgeAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);

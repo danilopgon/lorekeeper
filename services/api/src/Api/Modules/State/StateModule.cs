@@ -1,7 +1,10 @@
 using Api.Common.Persistence;
 using Api.Modules.State.Application;
+using Api.Modules.State.Application.StateEvents;
+using Api.Modules.State.Infrastructure.Events;
 using Api.Modules.State.Infrastructure.Persistence;
 using Api.Modules.State.Infrastructure.Proposals;
+using Api.Modules.State.Presentation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -24,6 +27,14 @@ public static class StateModule
         services.AddModuleDatabase<StateDbContext>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IStateProposalRepository, StateProposalRepository>();
+        services.AddScoped<IStateQueries, StateQueries>();
+        services.AddScoped<StateLookup>();
+        services.AddScoped<StateSources>();
+
+        services.Configure<StateEventsOptions>(configuration.GetSection(StateEventsOptions.SectionName));
+        services.AddSingleton<StateEventHub>();
+        services.AddSingleton<IStateEvents>(provider => provider.GetRequiredService<StateEventHub>());
+        services.AddSingleton<IStateEventStream>(provider => provider.GetRequiredService<StateEventHub>());
 
         services.AddOptions<StateProposalOptions>()
             .Bind(configuration.GetSection(StateProposalOptions.SectionName))

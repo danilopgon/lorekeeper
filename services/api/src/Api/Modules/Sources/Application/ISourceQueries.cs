@@ -44,6 +44,8 @@ public interface ISourceQueries
     /// <summary>The published versions of every campaign's non-removed sources published after a time, oldest first.</summary>
     Task<IReadOnlyList<PublishedSource>> ListPublishedSourcesAsync(DateTimeOffset publishedAfter, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<PublishedSource>> ListCampaignPublishedSourcesAsync(Guid campaignId, CancellationToken cancellationToken);
+
     /// <summary>Every chunk of a non-removed source's published version, in order; empty when nothing is published.</summary>
     Task<IReadOnlyList<RetrievedChunk>> GetPublishedFragmentsAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 }

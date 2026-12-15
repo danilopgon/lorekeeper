@@ -526,16 +526,16 @@ Decided on 2026-12-14 (#90). Routes live under `/api/campaigns/{campaignId}/stat
 ### Proposal runs by source
 
 - `GET /state/sources`: `200` with `{ "sources": [StateSourceDto] }`, one per non-removed source of the campaign. The Sources page joins it to its list by `sourceId`.
-- `POST /state/sources/{sourceId}/runs`: the on-demand action (US-08); creates or requeues the run of the published version, at any size. `202` with `StateSourceDto`. Errors: `400 source_id_invalid`; `404 source_not_found` (also a removed source); `409 state_source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 state_run_in_progress` while its run is queued or processing.
+- `POST /state/sources/{sourceId}/runs`: the on-demand action (US-08); creates the run of the published version, or requeues it once finished. `202` with `StateSourceDto`. Errors: `400 source_id_invalid`; `404 source_not_found` (also a removed source); `409 state_source_not_proposable` when the source is not occurred or canon, has no session number or has no published version; `409 state_source_too_large` when its published text is over 200 KB (`03`); `409 state_run_in_progress` while its run is queued or processing.
 
 `StateSourceDto`:
 
 ```json
-{ "sourceId": "opaque-id", "proposable": "yes", "automatic": false, "publishedBytes": 80412, "estimatedNeurons": 1950, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
+{ "sourceId": "opaque-id", "proposable": "yes", "publishedBytes": 80412, "estimatedNeurons": 1950, "run": { "state": "failed", "errorCode": "state_proposals_unavailable", "attempts": 3 }, "pending": 3 }
 ```
 
-- `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `not_published` or `no` (another status).
-- `automatic`: whether the published version got or would get an automatic run (published after State was enabled and at most 50 KB, `03`). `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
+- `proposable`: `yes`, `no_session` (occurred or canon without a session number, which Sources explains, US-08), `too_large` (over 200 KB, which Sources explains), `not_published` or `no` (another status).
+- `publishedBytes` is the published text's UTF-8 size and `estimatedNeurons` the approximate cost of a run (`05`, Cost), both `null` without a published version; Sources shows the cost beside the action for a source over 50 KB.
 - `run`: the published version's run, or `null` when none exists. `errorCode` is set only when `failed`: `state_proposals_unavailable` (the provider stayed unavailable after the retries, including an exhausted allowance) or `state_proposals_failed` (rejected request, invalid reply or unexpected failure; not retried automatically).
 - `pending`: the source's pending, non-stale proposals.
 

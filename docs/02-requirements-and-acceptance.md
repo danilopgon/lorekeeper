@@ -169,6 +169,7 @@ Decided by the maintainer on 2026-12-14 (06B entry):
 - **An edited fact keeps its citation** and shows that the GM edited it. Chat uses it as canon with that citation and the same mark, so the reader sees the note does not say exactly that.
 - **A flagged fact** (criterion 7) offers three actions. Mantener clears the flag; the fact keeps its kept citation, which says the source changed, as Chat citations do. Borrar deletes it. Re-citar looks for the same fact in the source's current version: when found, the citation moves to it and the flag clears; when not found, the fact stays flagged and says so. A removed source cannot be re-cited.
 - **Automatic proposals stop at 50 KB** (decided by the maintainer on 2026-12-14): a published version over 50 KB of text proposes only when the GM runs the action, which shows its approximate cost, so one large import cannot spend the day's AI allowance that Chat also uses. Only a publication proposes on its own: a metadata edit that makes a source qualify does not.
+- **Nothing over 200 KB proposes** (decided by the maintainer on 2026-12-15): a larger published version offers no action, and Sources says to split it, because reading it could cost more than a whole day's AI allowance and would never finish.
 - **Updating an occurred or canon source** proposes from the whole new version. Proposals identical to an accepted fact, or to one the GM already rejected, are not made again. Pending proposals from the previous version are discarded.
 
 ## Accepted baseline requirements

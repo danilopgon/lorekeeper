@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Api.Common.Presentation;
 using Api.Common.Presentation.OpenApi;
 using Api.Modules.Sources.Application;
@@ -28,8 +27,7 @@ public sealed class SourceEventsController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task StreamSourceEvents(string campaignId)
     {
-        var aborted = HttpContext.RequestAborted;
-        var result = await sender.Send(new StreamSourceEventsQuery(campaignId), aborted);
+        var result = await sender.Send(new StreamSourceEventsQuery(campaignId), HttpContext.RequestAborted);
         if (!result.IsSuccess)
         {
             // A streaming action cannot return an ActionResult once it may write the body, so errors are executed here.
@@ -37,62 +35,12 @@ public sealed class SourceEventsController(
             return;
         }
 
-        // Ends the subscription on any exit, not only on client disconnect, so the pending read always completes.
-        using var stream = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-        var stopping = stream.Token;
-
-        // Subscribe before the headers reach the client: it reloads the source list once connected, and a change
-        // committed between that reload and a later subscription would be lost.
-        var messages = result.Value!.GetAsyncEnumerator(stopping);
-        var next = messages.MoveNextAsync().AsTask();
-        try
-        {
-            Response.ContentType = "text/event-stream";
-            Response.Headers.CacheControl = "no-cache";
-            Response.Headers["X-Accel-Buffering"] = "no";
-            await Response.Body.FlushAsync(stopping);
-
-            var ping = NextPing(stopping);
-            while (true)
-            {
-                if (await Task.WhenAny(next, ping) == ping)
-                {
-                    await ping;
-                    await WriteRawAsync(": ping\n\n", stopping);
-                    ping = NextPing(stopping);
-                    continue;
-                }
-
-                if (!await next)
-                {
-                    return;
-                }
-
-                var message = messages.Current;
-                var data = JsonSerializer.Serialize(message.Data, message.Data.GetType(), jsonOptions.Value.JsonSerializerOptions);
-                await WriteRawAsync($"event: {message.EventName}\ndata: {data}\n\n", stopping);
-                next = messages.MoveNextAsync().AsTask();
-            }
-        }
-        catch (OperationCanceledException) when (aborted.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            // An enumerator cannot be disposed while a MoveNextAsync is still running: cancel it and wait for it first.
-            await stream.CancelAsync();
-            await ((Task)next).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await messages.DisposeAsync();
-        }
-    }
-
-    /// <summary>One ping timer at a time: it is replaced only after it fires, so a burst of events creates no timers.</summary>
-    private Task NextPing(CancellationToken stopping) => Task.Delay(options.Value.PingInterval, timeProvider, stopping);
-
-    private async Task WriteRawAsync(string frame, CancellationToken stopping)
-    {
-        await Response.WriteAsync(frame, stopping);
-        await Response.Body.FlushAsync(stopping);
+        await ServerSentEventWriter.WriteAsync(
+            this,
+            result.Value.Select(message => new ServerSentEvent(message.EventName, message.Data)),
+            options.Value.PingInterval,
+            jsonOptions.Value.JsonSerializerOptions,
+            timeProvider);
     }
 }
 

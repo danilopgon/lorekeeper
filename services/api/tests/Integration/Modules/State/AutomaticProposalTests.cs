@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Threading.Channels;
+using Api.Common.Events;
 using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.State.Application.Proposing;
 using FluentAssertions;
@@ -75,7 +76,7 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
     {
         private volatile Channel<SourceSignal>? _current;
 
-        public ISourceSubscription SubscribeToAll()
+        public ISignalSubscription<SourceSignal> SubscribeToAll()
         {
             var channel = Channel.CreateUnbounded<SourceSignal>();
             _current = channel;
@@ -84,7 +85,7 @@ public sealed class AutomaticProposalTests : IAsyncLifetime
 
         public void DropSubscriber() => _current?.Writer.TryComplete();
 
-        private sealed record Subscription(ChannelReader<SourceSignal> Signals) : ISourceSubscription
+        private sealed record Subscription(ChannelReader<SourceSignal> Signals) : ISignalSubscription<SourceSignal>
         {
             public void Dispose()
             {

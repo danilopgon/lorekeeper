@@ -8,23 +8,13 @@ namespace Api.Modules.State.Infrastructure.Persistence;
 
 public sealed class StateProposalRepository(StateDbContext dbContext) : IStateProposalRepository
 {
-    public Task<DateTimeOffset> GetEnabledAtAsync(CancellationToken cancellationToken) =>
-        dbContext.Activations.Select(activation => activation.EnabledAt).SingleAsync(cancellationToken);
-
     public async Task<IReadOnlySet<Guid>> GetSeenVersionsAsync(CancellationToken cancellationToken) =>
         await dbContext.SeenVersions.Select(seen => seen.SourceVersionId).ToHashSetAsync(cancellationToken);
 
     public async Task<bool> SeeAsync(PublishedSource source, bool propose, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        var inserted = await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO state_seen_source_versions (source_version_id, campaign_id, source_id, seen_at)
-            VALUES ({source.VersionId}, {source.CampaignId}, {source.SourceId}, {now.ToUniversalTime()})
-            ON CONFLICT (source_version_id) DO NOTHING
-            """,
-            cancellationToken);
-        if (inserted == 0)
+        if (!await MarkSeenAsync(source, now, cancellationToken))
         {
             return false;
         }
@@ -33,6 +23,33 @@ public sealed class StateProposalRepository(StateDbContext dbContext) : IStatePr
         {
             dbContext.Runs.Add(StateProposalRun.Create(source.CampaignId, source.SourceId, source.VersionId, now));
             await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RequestRunAsync(PublishedSource source, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Otherwise the observer would queue the same version again on its first signal.
+        await MarkSeenAsync(source, now, cancellationToken);
+        var queued = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO state_proposal_runs
+                (id, campaign_id, source_id, source_version_id, state, attempts, next_attempt_at, created_at, updated_at)
+            VALUES
+                ({Guid.NewGuid()}, {source.CampaignId}, {source.SourceId}, {source.VersionId}, 'queued', 0,
+                 {now.ToUniversalTime()}, {now.ToUniversalTime()}, {now.ToUniversalTime()})
+            ON CONFLICT (source_version_id) DO UPDATE
+            SET state = 'queued', attempts = 0, next_attempt_at = excluded.next_attempt_at, error_code = NULL, updated_at = excluded.updated_at
+            WHERE state_proposal_runs.state IN ('succeeded', 'failed')
+            """,
+            cancellationToken);
+        if (queued == 0)
+        {
+            return false;
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -103,6 +120,16 @@ public sealed class StateProposalRepository(StateDbContext dbContext) : IStatePr
 
     public Task DiscardAsync(ClaimedProposalRun claim, CancellationToken cancellationToken) =>
         Claimed(claim).ExecuteDeleteAsync(cancellationToken);
+
+    /// <summary>False when the version was already seen.</summary>
+    private async Task<bool> MarkSeenAsync(PublishedSource source, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO state_seen_source_versions (source_version_id, campaign_id, source_id, seen_at)
+            VALUES ({source.VersionId}, {source.CampaignId}, {source.SourceId}, {now.ToUniversalTime()})
+            ON CONFLICT (source_version_id) DO NOTHING
+            """,
+            cancellationToken) > 0;
 
     private IQueryable<StateProposalRun> Claimed(ClaimedProposalRun claim) =>
         dbContext.Runs.Where(run => run.Id == claim.RunId && run.CampaignId == claim.CampaignId && run.ClaimId == claim.ClaimId);
