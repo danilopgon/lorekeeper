@@ -241,6 +241,36 @@ describe('EntityListComponent', () => {
     expect((element('input[name="value"]') as HTMLInputElement).value).toBe('El vado');
   });
 
+  it('shows one current value when an edited key joins another history', async () => {
+    const moved = { ...fact({ id: 'f1', value: 'El faro', sessionNumber: 6 }), key: 'paradero' };
+    const joined = fact({ id: 'f2', value: 'Puerto Gris' });
+    const elsewhere = entity({ id: 'e2', name: 'Tomás', facts: [fact({ id: 'f3' })] });
+    await flushState([entity({ id: 'e1', facts: [moved, joined] }), elsewhere]);
+    button('Editar').click();
+    await settle();
+    await type('input[name="key"]', joined.key);
+    submit();
+    http
+      .expectOne({ method: 'PATCH', url: `${stateUrl}/facts/f1` })
+      .flush({ ...moved, key: joined.key });
+    await settle();
+
+    const [first, second] = store.entities();
+    expect(first.facts.filter(({ current }) => current).map(({ id }) => id)).toEqual(['f1']);
+    expect(second.facts[0].current).toBe(true);
+    expect(texts('details app-fact-row')).toHaveLength(1);
+    await flushState([
+      entity({
+        id: 'e1',
+        facts: [
+          { ...moved, key: joined.key },
+          { ...joined, current: false },
+        ],
+      }),
+      elsewhere,
+    ]);
+  });
+
   it('shows the previous value and focuses it after deleting the current one', async () => {
     const older = fact({ id: 'f0', value: 'Posada del Cuervo', current: false });
     await flushState([entity({ id: 'e1', facts: [fact({ id: 'f1' }), older] })]);

@@ -175,7 +175,17 @@ export class CampaignStateStore {
 
   /** Shows a changed fact at once and reloads, because its key decides which value is current. */
   updateFact(fact: StateFactDto, announcement: string): void {
-    this.changeFacts((facts) => facts.map((current) => (current.id === fact.id ? fact : current)));
+    this.changeFacts((facts) =>
+      facts.some(({ id }) => id === fact.id)
+        ? facts.map((other) => {
+            if (other.id === fact.id) {
+              return fact;
+            }
+            // Under its new key the fact can supersede the value that was current there.
+            return fact.current && other.key === fact.key ? { ...other, current: false } : other;
+          })
+        : facts,
+    );
     this.announcement.set(announcement);
     void this.reload();
   }
