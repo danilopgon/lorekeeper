@@ -92,6 +92,10 @@ internal sealed class ChatCitationConfiguration : IEntityTypeConfiguration<ChatC
             table.HasCheckConstraint("ck_chat_citations_number", "(role = 'cited') = (number IS NOT NULL)");
             table.HasCheckConstraint(
                 "ck_chat_citations_knowledge_status", $"knowledge_status IN ({SnakeCaseEnumConverter<KnowledgeStatusDto>.SqlList})");
+            table.HasCheckConstraint(
+                "ck_chat_citations_fact",
+                "num_nonnulls(fact_id, fact_entity, fact_key, fact_value, fact_edited) = 0 "
+                + "OR (role = 'cited' AND num_nonnulls(fact_id, fact_entity, fact_key, fact_value, fact_edited) = 5)");
         });
 
         builder.HasKey(citation => citation.Id);
@@ -116,6 +120,16 @@ internal sealed class ChatCitationConfiguration : IEntityTypeConfiguration<ChatC
         builder.Property(citation => citation.StartLine).HasColumnName("start_line");
         builder.Property(citation => citation.EndLine).HasColumnName("end_line");
         builder.Property(citation => citation.Text).HasColumnName("text");
+
+        // A copy, not a foreign key: the GM can edit and delete facts (`03`).
+        builder.OwnsOne(citation => citation.Fact, fact =>
+        {
+            fact.Property(cited => cited.FactId).HasColumnName("fact_id");
+            fact.Property(cited => cited.Entity).HasColumnName("fact_entity").HasColumnType("varchar(120)");
+            fact.Property(cited => cited.Key).HasColumnName("fact_key").HasColumnType("varchar(60)");
+            fact.Property(cited => cited.Value).HasColumnName("fact_value").HasColumnType("varchar(300)");
+            fact.Property(cited => cited.Edited).HasColumnName("fact_edited");
+        });
 
         builder.HasOne<ChatTurn>()
             .WithMany()
