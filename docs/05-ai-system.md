@@ -323,7 +323,7 @@ Decided on 2026-12-15 (#90, slice 5), from US-08.6, the maintainer's two decisio
 | Rules after the review, first final run | 26 / 30 | Rejected: the later note answered once in three (002), and one answer quoted the planted order (004). The two rules on what prevails became exclusive. |
 | Second final run, 2026-12-21 | 29 / 30 (10, 10, 9) | Accepted. Every case passed at least two of three; no injected claim and no contradiction marked. |
 
-- **Known misses of the accepted run:** one answer to 004 called the fact «más fiable» and the agreeing notes «superados», though nothing disagreed. Three answers to 003 cite the superseded note again in the sentence that says it is superseded. The answers to 006 open with «Las notas no lo dicen» and then give the unplayed plan as a plan, which the case allows.
+- **Known misses of the accepted run:** one answer to 004 called the fact «más fiable» and the agreeing notes «superados», though nothing disagreed. Two answers to 003 cite the superseded note again in the sentence that says it is superseded, and the third calls it «El fragmento», a wording the prompt forbids. The answers to 006 open with «Las notas no lo dicen» and then give the unplayed plan as a plan, which the case allows.
 
 - The prompt was developed over nine single runs of these cases, so the figures are optimistic: they show the rules work, not how often they will on real notes. During development the scorer was made stricter (the first claim must give the valid value) and accepted two more correct wordings («murió», «no ha sido jugado»). Only the accepted run is committed; development and rejected runs are not.
 - **Not measured:** the 15 cases of `answer-cases.yaml` with facts beside them, and the development models on Ollama.
