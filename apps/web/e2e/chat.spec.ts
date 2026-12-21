@@ -251,6 +251,100 @@ test('resolves a contradiction with a canon source', async ({ page, request }, t
   await expect(page.getByText('Resolución: ¿Quién mató a Orsino?')).toBeVisible();
 });
 
+test('shows a cited fact of the state and leads to Estado', async ({ page, request }, testInfo) => {
+  const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
+  const threadId = await createThread(request, campaignId);
+
+  // E2E has no AI provider, so the answer is served here; the API integration tests cover the citation.
+  const at = new Date().toISOString();
+  await page.route(`**/api/campaigns/${campaignId}/chat/threads/${threadId}`, (route) =>
+    route.fulfill({
+      json: {
+        id: threadId,
+        campaignId,
+        title: '¿Dónde está Mirela?',
+        createdAt: at,
+        lastActivityAt: at,
+        turns: [
+          {
+            id: '00000000-0000-4000-8000-00000000f170',
+            ordinal: 1,
+            question: '¿Dónde está Mirela?',
+            state: 'completed',
+            answer: 'Mirela está en Puerto Gris [1].',
+            grounding: 'cited',
+            contradiction: [1, 2],
+            citations: [
+              {
+                id: '00000000-0000-4000-8000-00000000f171',
+                number: 1,
+                role: 'cited',
+                sourceId: '00000000-0000-4000-8000-00000000f172',
+                sourceTitle: 'Sesión 4',
+                knowledgeStatus: 'occurred',
+                sessionNumber: 4,
+                headingPath: ['La posada'],
+                startLine: 3,
+                endLine: 5,
+                text: 'Mirela cerró la posada y se marchó al puerto.',
+                fact: {
+                  factId: '00000000-0000-4000-8000-00000000f173',
+                  entity: 'Mirela Vos',
+                  key: 'ubicación',
+                  value: 'Puerto Gris',
+                  edited: true,
+                },
+              },
+              {
+                id: '00000000-0000-4000-8000-00000000f174',
+                number: 2,
+                role: 'cited',
+                sourceId: '00000000-0000-4000-8000-00000000f172',
+                sourceTitle: 'S'.repeat(120),
+                knowledgeStatus: 'occurred',
+                sessionNumber: 4,
+                headingPath: [],
+                startLine: 6,
+                endLine: 6,
+                text: 'Dejó una carta.',
+                fact: {
+                  factId: '00000000-0000-4000-8000-00000000f175',
+                  entity: 'Mirela Vos',
+                  key: 'carta',
+                  value: 'x'.repeat(300),
+                  edited: true,
+                },
+              },
+            ],
+            errorCode: null,
+            createdAt: at,
+            completedAt: at,
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto(`/campaigns/${campaignId}/chat/${threadId}`);
+  const cited = page
+    .getByRole('list', { name: 'Fragmentos citados' })
+    .getByRole('listitem')
+    .first();
+  await expect(cited).toContainText('Dato aceptado');
+  await expect(cited).toContainText('Puerto Gris');
+  await expect(cited).toContainText('Aceptado de');
+  await page.getByRole('button', { name: 'Resolver', exact: true }).click();
+  await expectAccessibleState(page, testInfo, 'chat fact citation');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+
+  await page.getByRole('link', { name: 'Ver en Estado: Mirela Vos, ubicación' }).click();
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/state$`));
+});
+
 test('says when a conversation does not exist', async ({ page, request }, testInfo) => {
   const campaignId = await createCampaign(request, `Chat ${crypto.randomUUID()}`);
 

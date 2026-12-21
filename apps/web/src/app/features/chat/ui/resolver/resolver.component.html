@@ -27,11 +27,11 @@
           <li class="mt-1">
             <button
               type="button"
-              class="action-link py-1 text-left"
+              class="action-link max-w-full py-1 text-left wrap-break-word"
               (click)="citationRequested.emit(+citation.number!)"
             >
               <span class="font-mono text-sm">[{{ citation.number }}]</span>
-              {{ citation.sourceTitle }}
+              {{ citationName(citation) }}
             </button>
           </li>
         }

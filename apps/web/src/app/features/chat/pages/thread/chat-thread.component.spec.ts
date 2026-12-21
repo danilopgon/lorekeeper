@@ -65,6 +65,33 @@ describe('ChatThreadComponent', () => {
     expect(cited.textContent).toContain('Tomás muere en el río.');
   });
 
+  it('shows a cited fact of the state before the note it was accepted from', async () => {
+    const fact = { factId: 'f1', entity: 'Tomás', key: 'estado', value: 'muerto', edited: true };
+    (await expectThread()).flush(
+      thread([
+        turn({
+          answer: 'Tomás está muerto [1] [2].',
+          citations: [
+            citation({ id: 'c1', number: 1, fact }),
+            citation({ id: 'c2', number: 2, fact: { ...fact, edited: false } }),
+          ],
+        }),
+      ]),
+    );
+    await settle();
+
+    const [edited, accepted] = [
+      ...root().querySelectorAll('ol[aria-label="Fragmentos citados"] li'),
+    ].map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+    expect(edited).toMatch(/^\[1\] ?Dato aceptado Tomás · estado: muerto · editado/);
+    expect(edited).toContain('Aceptado de Sesión 2');
+    expect(edited).toContain('Tomás muere en el río.');
+    expect(accepted).not.toContain('editado');
+    const link = element<HTMLAnchorElement>('ol[aria-label="Fragmentos citados"] a');
+    expect(link.getAttribute('href')).toBe(`/campaigns/${campaignId}/state`);
+    expect(link.getAttribute('aria-label')).toBe('Ver en Estado: Tomás, estado');
+  });
+
   it('marks a limitation and lists the closest fragments apart from cited ones', async () => {
     (await expectThread()).flush(
       thread([
