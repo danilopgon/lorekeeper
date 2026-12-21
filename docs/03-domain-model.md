@@ -202,6 +202,7 @@ A snapshot of one evidence fragment as the answer used it. It must stay readable
 | `sourceVersionId`, `chunkId` | The version and chunk the text came from. No foreign key, because superseded versions are deleted. |
 | `sourceTitle`, `knowledgeStatus`, `sessionNumber` | The source's values when the answer was given. |
 | `headingPath`, `startLine`, `endLine`, `text` | The cited chunk's locators and its full text. |
+| `fact` | Only when the answer cites an accepted fact (US-08.6): `factId`, `entity`, `key`, `value` and `edited`, as they were then. No foreign key, because the GM can delete facts. The other fields are then the fact's own citation, session and status, so `knowledgeStatus` stays the note's, not `canon`. A fact is never a `closest` fragment. |
 
 Citation resolution compares the snapshot with the source as it is now:
 

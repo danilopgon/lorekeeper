@@ -306,6 +306,38 @@ public sealed class AnswerStreamTests
         stream.Complete().Outcome.Contradiction.Should().Equal(contradiction);
     }
 
+    [Theory]
+    [InlineData("[F1][F3]", new int[0], "the fact supersedes a note that is not newer")]
+    [InlineData("[F1][F4]", new int[0], "a newer note supersedes the fact")]
+    [InlineData("[F1][F5]", new int[0], "the fact supersedes canon that is not newer")]
+    [InlineData("[F1][F6]", new int[0], "the fact supersedes a note of unknown status")]
+    [InlineData("[F1][F3][F4]", new int[0], "only the newer note is left")]
+    [InlineData("[F1][F4][F7]", new[] { 2, 3 }, "two newer notes disagree")]
+    [InlineData("[F1][F2]", new[] { 1, 2 }, "two current facts disagree")]
+    [InlineData("[F1][F2][F4]", new int[0], "the note is newer than one fact and older than the other")]
+    [InlineData("[F1][F8]", new int[0], "an unplayed plan never contradicts")]
+    public void A_fact_and_a_fragment_never_contradict_each_other(string markers, int[] contradiction, string because)
+    {
+        IReadOnlyList<PackedFragment> evidence =
+        [
+            Fact(1), Fact(2), Fragment(3), Fragment(4) with { NewerThan = [1] }, Fragment(5, KnowledgeStatusDto.Canon),
+            Fragment(6, KnowledgeStatusDto.Unknown), Fragment(7) with { NewerThan = [1] }, Fragment(8, KnowledgeStatusDto.Preparation)
+        ];
+        var stream = new AnswerStream(evidence);
+        stream.Push($"Las notas se contradicen sobre el río {markers}.");
+
+        stream.Complete().Outcome.Contradiction.Should().Equal(contradiction, because);
+    }
+
+    [Fact]
+    public void A_fact_is_never_one_of_the_closest_fragments()
+    {
+        var stream = new AnswerStream([Fact(1), Fragment(2)]);
+        stream.Push("Las notas no lo dicen.");
+
+        stream.Complete().Outcome.Citations.Select(citation => citation.Fragment.Number).Should().Equal(2);
+    }
+
     [Fact]
     public void The_phrase_split_across_deltas_still_marks()
     {
@@ -341,6 +373,12 @@ public sealed class AnswerStreamTests
         AnswerCitationEvent cited => $"cite {cited.Citation.Number}",
         _ => answerEvent.ToString()!
     };
+
+    private static PackedFragment Fact(int number)
+    {
+        var source = Fragment(number).Chunk;
+        return new PackedFragment(number, source, 2, "muerto", false) { Fact = new FactEvidence(Guid.NewGuid(), "Tomás", "estado", "muerto", false, default, source) };
+    }
 
     private static PackedFragment Fragment(int number, KnowledgeStatusDto status = KnowledgeStatusDto.Occurred)
     {

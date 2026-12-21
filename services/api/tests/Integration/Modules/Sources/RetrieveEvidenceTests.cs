@@ -37,6 +37,7 @@ public sealed class RetrieveEvidenceTests : IAsyncLifetime
         chunk.SessionNumber.Should().Be(2);
         chunk.KnowledgeStatus.Should().Be(KnowledgeStatusDto.Unknown);
         chunk.SourceVersionId.Should().NotBeEmpty();
+        chunk.PublishedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         (chunk.StartLine, chunk.EndLine, chunk.Text).Should().Be((1, 1, "Tomás muere en el río."));
     }
 
