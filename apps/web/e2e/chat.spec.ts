@@ -117,6 +117,7 @@ test('opens a cited fragment in its source and comes back to the conversation', 
     startLine: chunk!.startLine,
     endLine: chunk!.endLine,
     text: 'Tomás cruza el río.',
+    fact: null,
   };
   const at = new Date().toISOString();
   await page.route(`**/api/campaigns/${campaignId}/chat/threads/${threadId}`, (route) =>
@@ -195,6 +196,7 @@ test('resolves a contradiction with a canon source', async ({ page, request }, t
     startLine: 1,
     endLine: 1,
     text: 'Orsino murió en el muelle.',
+    fact: null,
   });
   await page.route(`**/api/campaigns/${campaignId}/chat/threads/${threadId}`, (route) =>
     route.fulfill({

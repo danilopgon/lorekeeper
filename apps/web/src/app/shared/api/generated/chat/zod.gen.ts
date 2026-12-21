@@ -13,6 +13,35 @@ export const zChatAnswerDeltaEventDto = z.object({
     text: z.string()
 });
 
+export const zChatCitationLocationDto = z.object({
+    sourceId: z.string(),
+    chunkId: z.string(),
+    startLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ]),
+    endLine: z.union([
+        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
+    ])
+});
+
+export const zChatCitationRoleDto = z.enum(['cited', 'closest']);
+
+export const zChatCitationSourceStateDto = z.enum([
+    'available',
+    'updated',
+    'removed'
+]);
+
+export const zChatCitedFactDto = z.object({
+    factId: z.string(),
+    entity: z.string(),
+    key: z.string(),
+    value: z.string(),
+    edited: z.boolean()
+});
+
 export const zChatCitationEventDto = z.object({
     campaignId: z.string(),
     threadId: z.string(),
@@ -45,30 +74,10 @@ export const zChatCitationEventDto = z.object({
             z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
             z.string().regex(/^-?(?:0|[1-9]\d*)$/)
         ]),
-        text: z.string()
+        text: z.string(),
+        fact: zChatCitedFactDto.nullable()
     })
 });
-
-export const zChatCitationLocationDto = z.object({
-    sourceId: z.string(),
-    chunkId: z.string(),
-    startLine: z.union([
-        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
-    ]),
-    endLine: z.union([
-        z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        z.string().regex(/^-?(?:0|[1-9]\d*)$/)
-    ])
-});
-
-export const zChatCitationRoleDto = z.enum(['cited', 'closest']);
-
-export const zChatCitationSourceStateDto = z.enum([
-    'available',
-    'updated',
-    'removed'
-]);
 
 export const zChatGroundingDto = z.enum(['cited', 'limitation']);
 
@@ -133,7 +142,8 @@ export const zChatTurnCompletedEventDto = z.object({
                 z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
                 z.string().regex(/^-?(?:0|[1-9]\d*)$/)
             ]),
-            text: z.string()
+            text: z.string(),
+            fact: zChatCitedFactDto.nullable()
         })),
         errorCode: z.string().nullable(),
         createdAt: z.iso.datetime({ offset: true }),
@@ -197,7 +207,8 @@ export const zChatTurnStartedEventDto = z.object({
                 z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
                 z.string().regex(/^-?(?:0|[1-9]\d*)$/)
             ]),
-            text: z.string()
+            text: z.string(),
+            fact: zChatCitedFactDto.nullable()
         })),
         errorCode: z.string().nullable(),
         createdAt: z.iso.datetime({ offset: true }),
@@ -241,7 +252,8 @@ export const zChatCitationDto = z.object({
         z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
         z.string().regex(/^-?(?:0|[1-9]\d*)$/)
     ]),
-    text: z.string()
+    text: z.string(),
+    fact: zChatCitedFactDto.nullable()
 });
 
 export const zChatCitationViewDto = z.object({
