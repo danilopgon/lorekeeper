@@ -31,7 +31,7 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | `State__Events__PingInterval` | API | How often the state event stream sends `: ping` (`06`); default `00:00:15` |
 | `State__Proposals__*` | API | How State runs its proposals (`03`, StateProposalRun): `PollInterval` `00:00:01`, `Lease` `00:15:00` (renewed before each request, so it must outlast one request with its retries), `MaxAttempts` `3`, `RetryBaseDelay` `00:00:02`, `ResubscribeDelay` `00:00:05`, `ReciteTimeout` `00:05:00` (a whole Re-citar request) |
 | `Notion__Token` | API | The Notion internal-integration token (`07`); a secret, unset by default, never committed. Without it the Notion view says Notion is not configured |
-| `Notion__*` | API | How Sources reads Notion (`06`, External integrations): `Timeout` `00:00:30` per request, `MaxRetries` `3`, `RequestsPerSecond` `3`, `MaxPages` `500`; and runs its syncs (`03`, NotionSyncRun): `Sync__PollInterval` `00:00:01`, `Sync__Lease` `00:05:00` (renewed between pages), `Sync__MaxAttempts` `3`, `Sync__RetryBaseDelay` `00:00:05` |
+| `Notion__*` | API | How Sources reads Notion (`06`, External integrations): `Timeout` `00:00:30` per request, `MaxRetries` `3`, `RetryBaseDelay` `00:00:01` (doubling; a `Retry-After` wins), `RequestsPerSecond` `3`, `MaxPages` `500`; and runs its syncs (`03`, NotionSyncRun): `Sync__PollInterval` `00:00:01`, `Sync__Lease` `00:05:00` (renewed between pages), `Sync__MaxAttempts` `3`, `Sync__RetryBaseDelay` `00:00:05` |
 
 Each block that adds a variable records it here.
 
