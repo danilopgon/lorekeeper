@@ -30,6 +30,8 @@ Document variable names and purpose in `.env.example` or platform configuration.
 | `Chat__PingInterval` | API | How often a turn's event stream sends `: ping` (`06`); default `00:00:15` |
 | `State__Events__PingInterval` | API | How often the state event stream sends `: ping` (`06`); default `00:00:15` |
 | `State__Proposals__*` | API | How State runs its proposals (`03`, StateProposalRun): `PollInterval` `00:00:01`, `Lease` `00:15:00` (renewed before each request, so it must outlast one request with its retries), `MaxAttempts` `3`, `RetryBaseDelay` `00:00:02`, `ResubscribeDelay` `00:00:05`, `ReciteTimeout` `00:05:00` (a whole Re-citar request) |
+| `Notion__Token` | API | The Notion internal-integration token (`07`); a secret, unset by default, never committed. Without it the Notion view says Notion is not configured |
+| `Notion__*` | API | How Sources reads Notion (`06`, External integrations): `Timeout` `00:00:30` per request, `MaxRetries` `3`, `RequestsPerSecond` `3`, `MaxPages` `500`; and runs its syncs (`03`, NotionSyncRun): `Sync__PollInterval` `00:00:01`, `Sync__Lease` `00:05:00` (renewed between pages), `Sync__MaxAttempts` `3`, `Sync__RetryBaseDelay` `00:00:05` |
 
 Each block that adds a variable records it here.
 
@@ -152,7 +154,7 @@ Provisioning schedule. Each item is a planned maintainer touchpoint, requested b
 | --- | --- |
 | Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama 0.40 or newer with `bge-m3` and `qwen3:8b`, GPU, Playwright, `gh` with merge rights | 03 |
 | Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B, provided 2026-12-11 |
-| Notion internal-integration token and a synthetic test workspace | 04B |
+| Notion internal-integration token and a synthetic test workspace | 04B, provided 2026-12-23 with `tests/notion/setup-wizard.sh`: a read-only integration «Lorekeeper» (`Notion:Token` in user-secrets) and a write integration «Lorekeeper fixtures» connected only to the synthetic root (`Notion:TestRootPageId`). Its token (`Notion:FixtureToken`) is under the user-secrets id `lorekeeper-notion-fixtures`, read only by the test seeder, never by the API. The fixture integration seeds test pages and is never connected to real campaign pages |
 | Railway, Vercel and Neon resources; a domain managed in Cloudflare; Access application and allowed email | 08 |
 
 Before any Internet exposure:

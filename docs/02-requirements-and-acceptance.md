@@ -9,7 +9,7 @@
 | US-03 | Search a campaign's notes and open the matching fragment | Must | Product criteria approved; contract at 05A entry |
 | US-04 | Ask in chat threads and get cited, canon-aware answers | Must | Product criteria approved; contract at 06 entry |
 | US-05 | Resolve a contradiction with a canon resolution | Must | Product criteria approved; contract at 06 entry |
-| US-06 | Import and synchronise Notion pages | Must | Product criteria approved; contract at 04B entry |
+| US-06 | Import and synchronise Notion pages | Must | Decided 2026-12-21 (#105); contract in `06` |
 | US-07 | Use the deployed installation from another device | Must | Product criteria approved; details at 08 entry |
 | US-08 | Keep a campaign state from AI proposals the GM approves, ordered by session | Must | Product criteria approved; contract at 06B entry |
 
@@ -132,11 +132,26 @@ Rules live in `03` (Source), contracts in `06` (Sources) and flow in `12`. Decid
 **As a** GM **I want** to bring my Notion campaign pages into Lorekeeper **so that** I do not have to export them by hand.
 
 1. The installation has one Notion internal-integration token, configured as a secret, never shown in the UI or logs.
-2. Each campaign can configure one Notion root page; its descendant pages become sources with origin `notion`.
+2. Each campaign can configure one Notion root page; its descendant pages become sources with origin `notion`. The root's own text is not a source.
 3. Sincronizar re-reads the root, imports new pages, updates changed ones through the normal update flow and removes sources whose pages were deleted or moved out of the root. There is no scheduled synchronisation.
 4. Unsupported Notion blocks are reported per page without failing the others.
 5. The same Notion page configured in two campaigns produces independent sources.
 6. Given a Notion source the operator removed in Lorekeeper while its page is still under the root, Sincronizar does not import it again; the Notion view lists it as excluded with an action to include it again.
+7. Given a sync that could not read every page (Notion unavailable after the retries, a page or database it cannot read), it removes no source, and its summary says it was incomplete.
+8. The text of a Notion source changes only through Sincronizar: its content cannot be updated in Lorekeeper.
+
+Decided by the maintainer on 2026-12-21 (04B entry, #105):
+
+- **Traversal:** child pages and database rows under the root, at any depth, including those inside toggles and columns. Each page is its own source, and its text excludes its subpages. Linked or mentioned pages are not followed.
+- **Blocks:** every text block becomes Markdown: headings, paragraphs, lists, to-dos, quotes, callouts, code, tables and dividers, plus the content of toggles, columns and synced blocks. Images, files, video, audio, embeds, bookmarks and equations are reported per page as unsupported; an image keeps its caption.
+- **Properties:** a database row's properties that have a value become `Name: value` lines at the start of its text. A relation is written as the titles of the related pages under the same root. Formulas, rollups and people are ignored: the maintainer's campaign does not name players through Notion users (2026-12-23), so the integration reads no user information.
+- **Title, knowledge status and session number:** a page is first imported with them from Notion. Its status comes from a select or status property `Estado` (Preparación or Ocurrido; never Canon, which only the GM sets in Lorekeeper), otherwise `unknown`. Its session comes from a number property `Sesión` or `Session`, otherwise from «Sesión N» in the title (`03`). Sincronizar keeps updating each of these fields until the GM edits it in Lorekeeper, and never after that.
+- **Empty pages:** a page with no text of its own does not become a source. It is listed as «sin texto» and imported once it has text. A source whose page becomes empty keeps its previous version, with a warning.
+- **Root change:** allowed after a confirmation that says how many Notion sources the campaign has and that those not under the new root will be removed (maintainer, 2026-12-23). Confirming saves the root and starts a sync, which removes them through the normal removal flow.
+- **Sincronizar** runs in the background: the view shows «Leyendo páginas: N de M», where M grows as pages are found, and then a summary of new, updated, unchanged, removed, excluded and empty pages with per-page warnings. The operator can leave the screen. Each new or changed page then goes through the normal ingestion queue.
+- **Proposals:** a source that a sync creates never proposes state on its own; the GM uses «Proponer cambios de estado». An existing source that a sync updates proposes like any update, up to 50 KB (US-08).
+- **Limits:** each page has a file's limit (1 MiB of text) and is reported as too large above it. A root with more than 500 pages is refused with an explanation.
+- **Guide:** `12` explains how to organise a campaign in Notion for Lorekeeper, with a ready-made message for the maintainer's own agent. It recommends; Lorekeeper requires no format.
 
 ## US-07 — Deployed installation (08)
 
