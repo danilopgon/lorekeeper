@@ -149,7 +149,7 @@ No body.
 ## Explicitly absent
 
 - No `DELETE /api/campaigns/{campaignId}` endpoint.
-- No Notion, retrieval, search, chat or citation endpoints until their blocks specify them.
+- No endpoints for a block before it specifies them.
 - No implicit active-campaign endpoint; the active campaign is represented by the URL.
 
 ## Sources (block 04A)
@@ -196,7 +196,7 @@ Ingestion is job-based (ADR-009) and progress streams over SSE (ADR-010). Rules 
 }
 ```
 
-- `origin`: `file` or `paste`.
+- `origin`: `file`, `paste` or `notion` (04B).
 - `category`: `session_notes`, `preparation`, `characters_places`, `general_reference` or `null`.
 - `knowledgeStatus`: `unknown`, `preparation`, `occurred` or `canon` (06).
 - `sessionNumber` (06): 0–9999, or `null` when the source has no place in the play order (`03`). In requests, a JSON number or a numeric string such as `"3"` is accepted, as for every integer the API reads; any other value is a framework `400` without `code` on paste and edit and `source_metadata_invalid` on import.
@@ -326,6 +326,77 @@ The published text of one source, for inspecting a fragment in place.
 ```
 
 `text` is the published version's original text (frontmatter included, BOM removed); line numbers count `\n`-separated lines from 1. Errors: `400 source_id_invalid`, `404 source_not_found` (also a removed source), `409 source_unpublished` (no version has been published yet).
+
+## Notion (block 04B)
+
+Rules and invariants live in `03` (Notion). Every route below is under `/api/campaigns/{campaignId}/notion` and returns `campaign_id_invalid` (400) or `campaign_not_found` (404) like `GET /api/campaigns/{campaignId}`. Notion sources are listed, edited and removed through the Sources routes above; their progress streams on `GET /sources/events`.
+
+### `NotionDto`
+
+```json
+{
+  "tokenConfigured": true,
+  "root": { "pageId": "uuid", "title": "Campaña", "url": "https://www.notion.so/…" },
+  "sourceCount": 42,
+  "lastRun": NotionSyncRunDto,
+  "excluded": [{ "notionPageId": "uuid", "title": "Notas del faro" }]
+}
+```
+
+- `tokenConfigured`: whether the installation has a Notion token (`09`). Its value is never returned.
+- `root`: `null` until a root is configured. `title` is the title read at the last sync or configuration; `url` opens the page in Notion.
+- `sourceCount`: the campaign's non-removed `notion` sources, for the root-change confirmation.
+- `lastRun`: the latest run, or `null` before the first.
+- `excluded`: the pages the operator removed while they stay under the root (US-06), with the title of their tombstone, ordered by title.
+
+### `NotionSyncRunDto`
+
+```json
+{
+  "id": "opaque-id",
+  "state": "succeeded",
+  "incomplete": false,
+  "pagesFound": 120,
+  "pagesRead": 120,
+  "created": 3, "updated": 5, "unchanged": 109, "removed": 1, "excluded": 1, "empty": 2,
+  "warnings": [{ "notionPageId": "uuid", "title": "Ciudad de Varn", "kind": "unsupported_blocks", "detail": { "image": 1, "equation": 1 } }],
+  "errorCode": null,
+  "attempts": 1,
+  "startedAt": "2026-12-23T18:00:00+00:00",
+  "finishedAt": "2026-12-23T18:01:10+00:00"
+}
+```
+
+- `state`: `queued`, `reading`, `succeeded` or `failed`. While `reading`, `pagesFound` grows as pages are found and `pagesRead` counts those read («Leyendo páginas: N de M», `12`).
+- `incomplete`: `true` when some page could not be read, so nothing was removed (`03`).
+- `warnings[].kind`: `unsupported_blocks` (`detail` counts each block type), `too_large`, `became_empty` (the previous version stays), `source_processing` (a version was in progress; the next sync updates it), `unreadable` (the page or one of its block lists could not be read), `database_unreadable`, `synced_block_unreadable`, `linked_database` (not followed). `title` is the page's Notion title. `detail` is `null` except for `unsupported_blocks`.
+- `errorCode`, set only when `failed`: `notion_unavailable` (Notion stayed unavailable after the retries), `notion_unauthorized` (Notion refused the token), `notion_root_not_accessible` (the root does not exist, is in the trash or is not shared with the integration), `notion_root_too_large` (more than 500 pages) or `notion_sync_failed` (unexpected failure, not retried).
+
+### `GET /notion`
+
+`200` with `NotionDto`.
+
+### `PUT /notion/root`
+
+`{ "page": "https://www.notion.so/…", "confirm": false }`. `page` is a Notion link or page id. The server reads the root from Notion, saves it and queues a sync: `202` with `NotionDto`. Saving the same root again only queues a sync.
+
+Checks, in this order: `503 notion_not_configured` (no token); `400 notion_root_invalid` (no page id in `page`); `409 notion_sync_in_progress`; `409 notion_root_change_unconfirmed` when another root is configured, the campaign has Notion sources and `confirm` is not `true` (the UI shows `sourceCount` and asks); then Notion: `409 notion_root_not_accessible`, `503 notion_unauthorized` or `503 notion_unavailable`.
+
+### `POST /notion/syncs`
+
+Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Errors: `503 notion_not_configured`; `409 notion_root_not_configured`; `409 notion_sync_in_progress` (a run is `queued` or `reading`).
+
+### `DELETE /notion/exclusions/{notionPageId}`
+
+Includes an excluded page again: the next sync imports it as a new source. `204`. Errors: `400 notion_page_id_invalid`; `404 notion_exclusion_not_found`.
+
+### Changes to the Sources contract
+
+- `SourceDto.origin` also takes `notion`.
+- `PUT /sources/{sourceId}/content` answers `409 source_content_from_notion` for a `notion` source, checked after `404 source_not_found` and before the content checks.
+- `PATCH /sources/{sourceId}` on a `notion` source sets the `…Edited` flag of each of `title`, `knowledgeStatus` and `sessionNumber` whose value it changes (`03`).
+- `DELETE /sources/{sourceId}` on a `notion` source excludes its page (`03`).
+- `GET /sources/events` adds `notion-sync-changed` with `NotionSyncRunDto` whenever a run changes state or its counts move. A client loads `GET /notion` on reconnection, as it loads `GET /sources`. Sources created, updated and removed by a run arrive as the usual `source-changed` and `source-removed`.
 
 ## Chat (block 06)
 
@@ -550,6 +621,35 @@ A server-sent event stream like `GET /sources/events` (ADR-010): `state-changed`
 ## External integrations
 
 Document provider contract, timeout, retry, mapping and fallback. Provider responses are not domain models. Block 04A calls no external provider. The AI provider policy for block 03 is in `05`.
+
+### Notion (04B)
+
+The Notion adapter lives in Infrastructure behind a Sources-owned port; Notion responses are parsed into the adapter's own types and never reach the domain.
+
+- **Version:** every request sends `Notion-Version: 2026-12-01`, pinned in code; a newer version is adopted by changing the code and re-running the spike's checks below.
+- **Auth:** `Authorization: Bearer` with the installation token (`09`, `07`). The integration is internal and has only «Read content»: no insert, update, comments or user information.
+- **Endpoints:** `GET /v1/pages/{id}` (title, properties, `in_trash`); `GET /v1/blocks/{id}/children?page_size=100`, paginated, recursively for blocks with `has_children` except `child_page` and `child_database`; `GET /v1/databases/{id}` for a `child_database` block, whose id is the database id, and `POST /v1/data_sources/{id}/query?page_size=100`, paginated, for each of its data sources.
+- **Rate and retries:** at most 3 requests per second for the installation. A `429` waits for its `Retry-After`; a `429`, a `5xx` or a timeout is retried up to `Notion__MaxRetries` times with growing delay, and then counts as `notion_unavailable`. Each request has `Notion__Timeout`.
+- **Mapping:** `401` → `notion_unauthorized`; `403` or `404` on the root → `notion_root_not_accessible`, and on any other page or database → an `unreadable` or `database_unreadable` warning that makes the run incomplete (`03`); other `4xx` → `notion_sync_failed`. A response that does not parse is `notion_sync_failed`.
+- **Cost:** the spike's pages took 1 request for a page without nested blocks, 2 with one level of children and 8 for a page using every block type, plus 1 for its properties. A 500-page root at about 4 requests a page reads in roughly 11 minutes, so the run renews its lease between pages (`09`).
+
+#### Spike (2026-12-23)
+
+On a synthetic workspace seeded through a separate write integration that is never connected to real pages (`09`):
+
+| Question | Block API | `GET /pages/{id}/markdown` |
+| --- | --- | --- |
+| Same text on two reads | Yes, once each file's `url` and `expiry_time` are left out; they change on every read | Yes, once signed file URLs are left out |
+| Faithful text | Mentions keep their text; tables, columns and toggles are typed blocks | A person mention is dropped; `link_to_page` becomes `<unknown>`; it adds HTML (`<b>`, `<p>`) and tags (`<callout>`, `<toggle>`, `<columns>`, `<synced-block>`, `<page>`) that would reach chunks and citations |
+| Properties | `GET /pages/{id}` | Not included; needs `GET /pages/{id}` too |
+| Requests per page | 1 per block level, plus properties | 1, plus properties |
+| Large page | 400 blocks (about 720 KiB) in 5 requests | Returned whole, not truncated |
+| Trash | A trashed page is absent from its parent's listing and from database queries; `GET /pages/{id}` still answers `200` with `in_trash: true` | Same pages |
+| Databases | `child_database` → `GET /databases/{id}` → `data_sources[]` → query | Shown as a tag |
+| Synced block | The copy's children return the original's current text; editing the original does not change the copy's page `last_edited_time` | Same text |
+| People | Only with the user-information capability, which the integration does not have (maintainer, 2026-12-23) | Dropped |
+
+Decision: Lorekeeper renders the block API itself (`03`, Rendering). The Markdown endpoint is not used.
 
 ## Campaign contract requirements
 

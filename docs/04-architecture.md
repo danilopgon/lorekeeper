@@ -109,6 +109,7 @@ Query   → Handler → Module read interface → DTO projection
 
 - Source ingestion runs as jobs in a PostgreSQL table owned by the Sources module, claimed by a hosted `BackgroundService` with `FOR UPDATE SKIP LOCKED` and a lease (ADR-009). A job is created in the same unit of work as the source version it processes.
 - State proposal runs (06B) use the same mechanism in a table owned by the State module. State learns about published versions from the in-process source-changed notification and a reconciliation each time it subscribes, at startup and after its subscription ends, and reads Sources only through Sources queries; Sources never references State (`03`, Campaign state). The lease is renewed before each request to the model, so reading a long source does not outlive it.
+- Notion syncs (04B) use the same mechanism in a Sources-owned table, one run per campaign at a time. The run reads Notion through a Sources port implemented in Infrastructure (`06`, External integrations) and writes sources through the same commands as imports, updates and removals; the lease is renewed between pages.
 - Server-to-browser streams use Server-Sent Events (ADR-010). The client loads state with a GET, then subscribes; it refetches state on every reconnection. Workers publish through an in-process channel, which assumes a single API instance.
 
 ## Observability

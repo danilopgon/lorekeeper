@@ -78,10 +78,10 @@ Decided on 2026-11-11. Block 04A implements it; Campaign deletion stays out of s
 | `id` | Server-generated UUID. |
 | `campaignId` | Required. Never changes. |
 | `title` | Required; trimmed; 1–120 characters; never contains U+0000. Proposed from the first heading or the file name, editable at review and afterwards. Not unique. |
-| `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. |
+| `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. A `notion` source takes its text only from Sincronizar (Notion, below). |
 | `category` | Optional: `session_notes`, `preparation`, `characters_places`, `general_reference`. Absent means unclassified. |
 | `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` joined the contract in block 06 (US-05). |
-| `sessionNumber` | Optional integer from 0 to 9999, editable; added in block 06 (US-04, US-08). When a paste or import gives none, it is proposed from the frontmatter `session: N` of an imported Markdown file, otherwise from the first `sesión N` in the title (any case, with or without the accent; ASCII digits only). A pasted text is proposed from its title only. Updating content never changes it, and sources created before block 06 have none until edited. Two sources may share a session number. |
+| `sessionNumber` | Optional integer from 0 to 9999, editable; added in block 06 (US-04, US-08). When a paste or import gives none, it is proposed from the frontmatter `session: N` of an imported Markdown file (from a Notion page's `Sesión` or `Session` property, 04B), otherwise from the first `sesión N` in the title (any case, with or without the accent; ASCII digits only). A pasted text is proposed from its title only. Updating content never changes it, and sources created before block 06 have none until edited. Two sources may share a session number. |
 | `publishedVersionId` | The version retrieval reads, or none before the first successful publication. |
 | `removedAt` | Set when the source is removed. |
 
@@ -113,6 +113,7 @@ Chunking rules:
 - Markdown (`.md`, `.markdown`): every ATX heading from `#` to `######` starts a chunk, and its chunks carry the path of open headings (a heading closes deeper or equal ones). An ATX heading has at most three leading spaces and a space or the end of the line after its `#`s, so `#hashtag` is not one; closing `#`s are not part of its text. Setext headings (`===`, `---` underlines) are not split points. A section longer than the configured limit (initially 2,000 characters, counted as Unicode scalars) is split at paragraph boundaries; chunks never join across a heading. Fenced code blocks (three or more backticks or tildes, closed by the same character at least as many times, or by the end of the section) and tables are never split, and headings inside a fence are ignored. Frontmatter is excluded from chunks but chunk line numbers still count it.
 - Frontmatter is YAML only when line 1 is `---` and a later line is `---` or `...`; the text between them is stored on the version. A Markdown file with nothing besides frontmatter and blank lines is rejected as `source_empty`.
 - Text (`.txt` and pasted text): split at paragraph boundaries with the same limit.
+- Notion (04B): the rendered text is Markdown and is chunked by the Markdown rules, although its version has no file name.
 - Content is never rewritten or normalised.
 
 ### SourceIngestionJob
@@ -151,6 +152,94 @@ A job has a kind: `process` reads, chunks and publishes a pending version; `embe
 - Knowledge status never asserts player knowledge, and an unknown status is never presented as confirmed canon.
 - Only the GM sets `canon`, either by writing a canon resolution or by editing a source's knowledge status. Lorekeeper never sets it automatically.
 - A canon source prevails over fragments it contradicts; those fragments are still cited as superseded, not hidden. Two canon sources that contradict each other are shown as a contradiction.
+
+## Notion (block 04B)
+
+Decided by the maintainer on 2026-12-21 (#105, US-06), from the spike recorded in `06` (External integrations, Notion). Notion is one more entry path into Sources: a sync creates, updates and removes sources through the same commands, locks and jobs as files and pastes, and every Source invariant above holds for it.
+
+### NotionConnection
+
+One per campaign that has a root, owned by Sources.
+
+| Field | Rule |
+| --- | --- |
+| `campaignId` | Required; the key. |
+| `rootPageId` | The Notion page id, as a lowercase UUID. Read from a pasted Notion link or id. |
+| `rootTitle` | The root's title when it was last read, for display only. |
+| `configuredAt` | Server-owned UTC. |
+
+The root's own text is not a source (US-06). Changing the root keeps the campaign's Notion sources until the sync that the change starts: pages that are not under the new root are then removed like any page that left the root.
+
+### NotionPage
+
+Links a Notion page to a source, one per `(campaignId, notionPageId)`.
+
+| Field | Rule |
+| --- | --- |
+| `campaignId`, `notionPageId` | Required; unique together. The same page under two campaigns has two independent rows and sources (US-06). |
+| `sourceId` | The source it created, in the same campaign. |
+| `titleEdited`, `knowledgeStatusEdited`, `sessionNumberEdited` | Set once the GM changes that field of the source in Lorekeeper (`PATCH /sources/{sourceId}`, `06`), and never cleared. While a flag is unset, each sync writes that field from Notion. |
+| `excludedAt` | Set when the operator removes the source. An excluded page is not imported again while it stays under the root, until the operator includes it again. |
+
+### NotionSyncRun
+
+One sync of one campaign's root, owned by Sources and processed with the ADR-009 mechanism in its own table (ADR-009, amended for 04B): state `queued` → `reading` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A campaign has at most one run that is `queued` or `reading`. The run keeps `pagesFound`, `pagesRead`, `incomplete`, the summary counts (created, updated, unchanged, removed, excluded, empty) and its page warnings. Only the latest run of a campaign is kept.
+
+### Reading the tree
+
+- The run reads the root, then every page under it, breadth first: `child_page` blocks and the rows of every `child_database`, found anywhere in a page's block tree (inside toggles, columns and synced blocks too), but not inside a subpage, which is read as its own page. A database's rows are read through its data sources (`06`). A page already read in this run is not read again.
+- **Not followed:** pages that are only mentioned or linked (`link_to_page`, mentions) and linked database views, which show a database that lives elsewhere.
+- **Gone:** a page is gone only when its parent's listing no longer contains it, or when it is in the trash. Listings and database queries already omit trashed pages (spike, `06`).
+- **Incomplete:** any page, database or block listing that cannot be read (Notion unavailable after the retries, `403`, `404`, an unexpected response) makes the run incomplete. The run still writes the pages it read, but removes no source, and its summary says it is incomplete. A root that cannot be read fails the run, and nothing changes.
+- **Too many pages:** when the run finds more than 500 pages, it fails with `notion_root_too_large` and changes nothing it has not already written; the guide in `12` explains how to split the campaign.
+- **No shortcut by edit time:** each sync reads every page again. A page whose synced-block original changed keeps its old `last_edited_time` (spike), so the run compares content hashes, never timestamps.
+
+### Rendering
+
+A page's text is Markdown rendered by Lorekeeper from the page's blocks and properties, never Notion's own Markdown (`06`, the spike). Rendering is deterministic: the same blocks and properties always give the same text, so an unchanged page keeps its `contentHash` and a sync changes nothing.
+
+- **Properties first.** For a database row, each property with a value, in ordinal order of its name, becomes a `Name: value` line; a blank line separates them from the blocks. The title is the source's title, not a line. Written: text, select, status, multi-select (values joined by «, »), number, date (`start`, and `→ end` when it has one), checkbox (`Sí` or `No`), URL, email, phone and relation. A relation lists the titles of its pages that this run found under the root, in Notion's order; others are left out. Ignored: formulas, rollups, people, files and the created, edited and unique-id properties.
+- **Blocks**, at their nesting depth:
+
+  | Block | Markdown |
+  | --- | --- |
+  | `heading_1` to `heading_3` (and toggle headings) | `#`, `##`, `###` plus the text, then their children |
+  | `paragraph` | Its text |
+  | `bulleted_list_item`, `numbered_list_item`, `to_do` | `- `, `N. `, `- [ ] ` or `- [x] `, with children indented two spaces |
+  | `quote`, `callout` | Each line prefixed with `> `; a callout's icon is dropped |
+  | `toggle`, `column_list`, `column`, `synced_block` | Their title, when they have one, then their children's text |
+  | `code` | A fenced block with the text |
+  | `table` | A Markdown table; a header row only when the table has one |
+  | `divider` | `---` |
+  | `image` | Its caption as a paragraph, when it has one |
+  | `file`, `pdf`, `video`, `audio`, `embed`, `bookmark`, `link_preview`, `equation` and any other type | Nothing; counted as unsupported |
+  | `child_page`, `child_database`, `link_to_page`, `breadcrumb`, `table_of_contents` | Nothing; not unsupported |
+
+- **Inline text** keeps bold, italic and code as Markdown, a link's text without its URL, a page mention as the page's title and a date mention as its date. A person mention is dropped, as people are.
+- **Files never enter the text.** Notion's file URLs are signed and change on every read (spike), so a rendered page never contains a file URL.
+- A synced block that copies one the integration cannot read is counted as unsupported, with its own warning.
+- Text of more than 1 MiB is reported as too large and is not written (`06`, Limits).
+
+### Applying a page
+
+For each page it reads, the run takes the source lock of US-02 through the usual commands:
+
+- **New page** (no `NotionPage` in the campaign): when its text is not empty, a source is created with origin `notion` and its first version queued, as a paste is. Its first version never proposes state on its own (`StateProposalRun`). An empty page is counted as «sin texto» and becomes a source once it has text.
+- **Known page:** a text whose `contentHash` equals the published version's changes nothing; otherwise a version is queued through the normal update. A source with a version `queued` or `processing` is left as it is, with a warning, and the next sync updates it. A page that became empty keeps its previous version, with a warning. Its title, status and session follow Notion while their `…Edited` flags are unset.
+- **Excluded page:** skipped and counted as excluded.
+- **Removal:** once a complete run has read the whole tree, each non-excluded `NotionPage` of the campaign whose page it did not find is removed through the normal removal (tombstone and all), and its `NotionPage` is deleted, so the page is imported as a new source if it comes back. An excluded `NotionPage` whose page it did not find is deleted too.
+- **Metadata from Notion:** the title is the page's title, trimmed and cut to 120 characters (at the last space that leaves room for «…», as in `12`), or «Sin título». The knowledge status is `preparation` or `occurred` when a select or status property named `Estado` holds Preparación or Ocurrido (compared case-insensitively, with or without the accent), otherwise `unknown`; Notion never sets `canon`. The session number is an integer number property `Sesión` or `Session` from 0 to 9999, otherwise the first `sesión N` of the title, otherwise none.
+- Duplicate content is not flagged: a sync imports every page.
+
+### Invariants
+
+- One `NotionPage` and one non-removed source per `(campaignId, notionPageId)`; the source belongs to that campaign.
+- A `notion` source's content changes only through a sync: `PUT /sources/{sourceId}/content` refuses it (`06`). Its metadata stays editable, and editing a field stops the sync from writing that field.
+- Only the operator's removal excludes a page. A removal by a sync, a root change or a page that left the root never does.
+- An incomplete or failed run removes no source.
+- A run never reads or writes another campaign's rows; a page id is only meaningful together with its campaign.
+- The Notion token is never stored in the database, returned, shown or logged (`07`).
+
 
 ## Chat (block 06)
 
@@ -274,7 +363,7 @@ Decided on 2026-12-14 (#90), from US-08 and the maintainer's decisions recorded 
 
 One run per source version, owned by State and processed with the ADR-009 mechanism in its own table (decided by the maintainer on 2026-12-14): state `queued` → `processing` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A worker writes only while its claim id is still the run's, so one that lost its lease stores nothing.
 
-- **Automatic runs** happen only once per version, the first time State sees it published, and only for versions published after State was enabled (US-08: sources published before 06B propose nothing on their own). State stores that cut-off time when its first migration runs, and a row per published version it has seen. Sources raises its in-process source-changed notification (ADR-010) on publication and also on metadata edits; on each one State asks Sources for the source's published version and, if that version is new to it and was published after the cut-off, records it and creates a run when the source is then occurred or canon, has a session number and its published text is at most 50 KB (51,200 bytes as UTF-8). State reconciles the same way over the published versions it has not seen whenever it subscribes to the notifications: at startup and again whenever its subscription ends, as when it falls behind and is dropped (ADR-010). A lost notification is therefore caught up without a restart. A version State has already seen never gets an automatic run later: a metadata edit that makes a source qualify (a session number added, a status changed to occurred) proposes nothing on its own, and the GM uses the action. Larger sources only propose on demand (maintainer, 2026-12-14), because one 1 MiB source can spend more than the daily free allowance that Chat shares (`05`).
+- **Automatic runs** happen only once per version, the first time State sees it published, and only for versions published after State was enabled (US-08: sources published before 06B propose nothing on their own). State stores that cut-off time when its first migration runs, and a row per published version it has seen. Sources raises its in-process source-changed notification (ADR-010) on publication and also on metadata edits; on each one State asks Sources for the source's published version and, if that version is new to it and was published after the cut-off, records it and creates a run when the source is then occurred or canon, has a session number and its published text is at most 50 KB (51,200 bytes as UTF-8). The first version of a `notion` source, which a sync created, never gets an automatic run (US-06, decided 2026-12-21); Sources says so when it reports the version. State reconciles the same way over the published versions it has not seen whenever it subscribes to the notifications: at startup and again whenever its subscription ends, as when it falls behind and is dropped (ADR-010). A lost notification is therefore caught up without a restart. A version State has already seen never gets an automatic run later: a metadata edit that makes a source qualify (a session number added, a status changed to occurred) proposes nothing on its own, and the GM uses the action. Larger sources only propose on demand (maintainer, 2026-12-14), because one 1 MiB source can spend more than the daily free allowance that Chat shares (`05`).
 - **On-demand runs** (US-08): the GM's action creates the run for the published version, or requeues it with its attempts restarted once it has finished, for a published text of at most 200 KB (204,800 bytes as UTF-8; maintainer, 2026-12-15). A run starts over on every attempt, so a larger source could cost more than a day's free allowance and never finish (`05`, Cost). The version counts as seen from then on. A `pending` proposal from an earlier run of that version is not duplicated.
 - A source without a session number, or with another status, never gets a run.
 - **Discarded runs.** A run whose version is no longer published, or whose source no longer qualifies, is deleted instead of failing, because nothing is left to retry. The check runs before the model is asked and again before storing, and the proposals take the source's session and status at that last moment. A run stores all its proposals at the end, in one transaction: a failed run stores none.
