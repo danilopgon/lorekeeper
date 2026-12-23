@@ -196,15 +196,19 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 SECRETS_ID="lorekeeper"
+# The write token lives under its own id, which only the test seeder reads: the API never loads it.
+FIXTURE_SECRETS_ID="lorekeeper-notion-fixtures"
 NOTION_VERSION="2026-12-01"
 
 # save_user_secret KEY VALUE stores a value in dotnet user-secrets without echoing it.
+# An optional third argument names another user-secrets id.
 save_user_secret() {
-  if dotnet user-secrets set "$1" "$2" --id "$SECRETS_ID" >/dev/null 2>&1; then
-    WRITTEN_ENV+=("$1 (user-secrets)")
-    printf '  %s✓ guardado%s %s en user-secrets (%s)\n' "$GREEN" "$RESET" "$1" "$SECRETS_ID"
+  local id="${3:-$SECRETS_ID}"
+  if dotnet user-secrets set "$1" "$2" --id "$id" >/dev/null 2>&1; then
+    WRITTEN_ENV+=("$1 (user-secrets $id)")
+    printf '  %s✓ guardado%s %s en user-secrets (%s)\n' "$GREEN" "$RESET" "$1" "$id"
   else
-    warn "no se pudo guardar $1 en user-secrets"; SKIPPED+=("dotnet user-secrets set $1 --id $SECRETS_ID")
+    warn "no se pudo guardar $1 en user-secrets"; SKIPPED+=("dotnet user-secrets set $1 --id $id")
   fi
 }
 
@@ -222,9 +226,16 @@ notion_status() {
   printf '%s' "$status"
 }
 
-# page_id_from_url URL extracts the 32-hex page id at the end of a Notion URL.
+# page_id_from_url URL extracts the page id of a Notion link or id, by the rule in docs/06:
+# the `p` query parameter of a peek link, otherwise the last 32-hex run of the path.
 page_id_from_url() {
-  local hex; hex=$(printf '%s' "$1" | sed -E 's/[?#].*$//' | grep -oE '[0-9a-fA-F]{32}$' || true)
+  local query path hex
+  query=$(printf '%s' "$1" | grep -oE '[?&]p=[0-9a-fA-F-]{32,36}' | sed -E 's/^[?&]p=//' || true)
+  path=$(printf '%s' "$1" | sed -E 's/[?#].*$//'); path="${path##*/}"
+  for candidate in "$query" "$path"; do
+    hex=$(printf '%s' "$candidate" | grep -oE '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{32})$' | tr -d '-' || true)
+    [[ -n "$hex" ]] && break
+  done
   [[ -n "$hex" ]] || return 1
   printf '%s-%s-%s-%s-%s' "${hex:0:8}" "${hex:8:4}" "${hex:12:4}" "${hex:16:4}" "${hex:20:12}" | tr 'A-F' 'a-f'
 }
@@ -286,8 +297,9 @@ for pair in "Lorekeeper:NOTION_TOKEN" "Lorekeeper fixtures:NOTION_FIXTURE_TOKEN"
   fi
 done
 save_user_secret "Notion:Token" "$NOTION_TOKEN"
-save_user_secret "Notion:FixtureToken" "$NOTION_FIXTURE_TOKEN"
 save_user_secret "Notion:TestRootPageId" "$NOTION_TEST_ROOT_ID"
+save_user_secret "Notion:FixtureToken" "$NOTION_FIXTURE_TOKEN" "$FIXTURE_SECRETS_ID"
+save_user_secret "Notion:TestRootPageId" "$NOTION_TEST_ROOT_ID" "$FIXTURE_SECRETS_ID"
 note "La campaña real se conectará a «Lorekeeper» (solo lectura) más adelante, en la prueba de humo."
 
 finish

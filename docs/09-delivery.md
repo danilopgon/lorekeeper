@@ -154,7 +154,7 @@ Provisioning schedule. Each item is a planned maintainer touchpoint, requested b
 | --- | --- |
 | Development desktop verified: Docker, .NET 10, Node 24, pnpm, Aspire, Ollama 0.40 or newer with `bge-m3` and `qwen3:8b`, GPU, Playwright, `gh` with merge rights | 03 |
 | Cloudflare Workers AI API token (development use with synthetic fixtures only) | 05B, provided 2026-12-11 |
-| Notion internal-integration token and a synthetic test workspace | 04B, provided 2026-12-23 with `tests/notion/setup-wizard.sh`: a read-only integration «Lorekeeper» (`Notion:Token` in user-secrets) and a write integration «Lorekeeper fixtures» (`Notion:FixtureToken`) connected only to the synthetic root (`Notion:TestRootPageId`). The fixture integration seeds test pages and is never connected to real campaign pages |
+| Notion internal-integration token and a synthetic test workspace | 04B, provided 2026-12-23 with `tests/notion/setup-wizard.sh`: a read-only integration «Lorekeeper» (`Notion:Token` in user-secrets) and a write integration «Lorekeeper fixtures» connected only to the synthetic root (`Notion:TestRootPageId`). Its token (`Notion:FixtureToken`) is under the user-secrets id `lorekeeper-notion-fixtures`, read only by the test seeder, never by the API. The fixture integration seeds test pages and is never connected to real campaign pages |
 | Railway, Vercel and Neon resources; a domain managed in Cloudflare; Access application and allowed email | 08 |
 
 Before any Internet exposure:

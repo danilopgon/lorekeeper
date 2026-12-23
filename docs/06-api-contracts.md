@@ -367,10 +367,10 @@ Rules and invariants live in `03` (Notion). Every route below is under `/api/cam
 }
 ```
 
-- `state`: `queued`, `reading`, `succeeded` or `failed`. While `reading`, `pagesFound` grows as pages are found and `pagesRead` counts those read («Leyendo páginas: N de M», `12`).
+- `state`: `queued`, `reading`, `applying`, `succeeded` or `failed`. While `reading`, `pagesFound` grows as pages are found and `pagesRead` counts those read («Leyendo páginas: N de M», `12`); while `applying`, the counts grow as pages are written.
 - `incomplete`: `true` when some page could not be read, so nothing was removed (`03`).
-- `warnings[].kind`: `unsupported_blocks` (`detail` counts each block type), `too_large`, `became_empty` (the previous version stays), `source_processing` (a version was in progress; the next sync updates it), `unreadable` (the page or one of its block lists could not be read), `database_unreadable`, `synced_block_unreadable`, `linked_database` (not followed). `title` is the page's Notion title. `detail` is `null` except for `unsupported_blocks`.
-- `errorCode`, set only when `failed`: `notion_unavailable` (Notion stayed unavailable after the retries), `notion_unauthorized` (Notion refused the token), `notion_root_not_accessible` (the root does not exist, is in the trash or is not shared with the integration), `notion_root_too_large` (more than 500 pages) or `notion_sync_failed` (unexpected failure, not retried).
+- `warnings[].kind`: `unsupported_blocks` (`detail` counts each block type), `too_large`, `became_empty` (the previous version stays), `source_processing` (a version was in progress; the next sync updates it), `unreadable` (a page under a container that could not be listed; its source is kept), `database_unreadable` (Notion does not return the database, as for a linked view; its rows are skipped and their sources kept), `synced_block_unreadable` (the original is not shared). `title` is the page's Notion title. `detail` is `null` except for `unsupported_blocks`.
+- `errorCode`, set only when `failed`: `notion_unavailable` (Notion stayed unavailable after the retries), `notion_unauthorized` (Notion refused the token), `notion_root_not_accessible` (the root does not exist, is in the trash or is not shared with the integration), `notion_root_too_large` (more than 500 pages; nothing was applied) or `notion_sync_failed` (unexpected failure, not retried).
 
 ### `GET /notion`
 
@@ -378,13 +378,13 @@ Rules and invariants live in `03` (Notion). Every route below is under `/api/cam
 
 ### `PUT /notion/root`
 
-`{ "page": "https://www.notion.so/…", "confirm": false }`. `page` is a Notion link or page id. The server reads the root from Notion, saves it and queues a sync: `202` with `NotionDto`. Saving the same root again only queues a sync.
+`{ "page": "https://www.notion.so/…", "confirm": false }`. `page` is a Notion link or page id: the id is the `p` query parameter of a peek link when there is one, otherwise the dashed UUID or 32 hexadecimal characters that end the link's last path segment (before `?` or `#`), compared case-insensitively. The server reads the root from Notion, saves it and queues a sync: `202` with `NotionDto`. Saving the same root again only queues a sync.
 
-Checks, in this order: `503 notion_not_configured` (no token); `400 notion_root_invalid` (no page id in `page`); `409 notion_sync_in_progress`; `409 notion_root_change_unconfirmed` when another root is configured, the campaign has Notion sources and `confirm` is not `true` (the UI shows `sourceCount` and asks); then Notion: `409 notion_root_not_accessible`, `503 notion_unauthorized` or `503 notion_unavailable`.
+Checks, in this order: `503 notion_not_configured` (no token); `400 notion_root_invalid` (no page id in `page`); `409 notion_sync_in_progress`; `409 notion_root_change_unconfirmed` when another root is configured, the campaign has Notion sources and `confirm` is not `true` (the UI shows `sourceCount` and asks); then Notion: `409 notion_root_not_accessible`, `409 notion_root_not_page` (the id is a database), `503 notion_unauthorized` or `503 notion_unavailable`.
 
 ### `POST /notion/syncs`
 
-Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Errors: `503 notion_not_configured`; `409 notion_root_not_configured`; `409 notion_sync_in_progress` (a run is `queued` or `reading`).
+Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Errors: `503 notion_not_configured`; `409 notion_root_not_configured`; `409 notion_sync_in_progress` (a run is `queued`, `reading` or `applying`).
 
 ### `DELETE /notion/exclusions/{notionPageId}`
 
@@ -628,9 +628,9 @@ The Notion adapter lives in Infrastructure behind a Sources-owned port; Notion r
 
 - **Version:** every request sends `Notion-Version: 2026-12-01`, pinned in code; a newer version is adopted by changing the code and re-running the spike's checks below.
 - **Auth:** `Authorization: Bearer` with the installation token (`09`, `07`). The integration is internal and has only «Read content»: no insert, update, comments or user information.
-- **Endpoints:** `GET /v1/pages/{id}` (title, properties, `in_trash`); `GET /v1/blocks/{id}/children?page_size=100`, paginated, recursively for blocks with `has_children` except `child_page` and `child_database`; `GET /v1/databases/{id}` for a `child_database` block, whose id is the database id, and `POST /v1/data_sources/{id}/query?page_size=100`, paginated, for each of its data sources.
+- **Endpoints:** `GET /v1/pages/{id}` (title, properties, `in_trash`), and `GET /v1/pages/{id}/properties/{propertyId}`, paginated, for a property returned with `has_more` (a relation past 25 references, a text past 25 mentions); `GET /v1/blocks/{id}/children?page_size=100`, paginated, recursively for blocks with `has_children` except `child_page` and `child_database`; `GET /v1/databases/{id}` for a `child_database` block, whose id is the database id, and `POST /v1/data_sources/{id}/query?page_size=100`, paginated, for each of its data sources.
 - **Rate and retries:** at most 3 requests per second for the installation. A `429` waits for its `Retry-After`; a `429`, a `5xx` or a timeout is retried up to `Notion__MaxRetries` times with growing delay, and then counts as `notion_unavailable`. Each request has `Notion__Timeout`.
-- **Mapping:** `401` → `notion_unauthorized`; `403` or `404` on the root → `notion_root_not_accessible`, and on any other page or database → an `unreadable` or `database_unreadable` warning that makes the run incomplete (`03`); other `4xx` → `notion_sync_failed`. A response that does not parse is `notion_sync_failed`.
+- **Mapping:** `401` → `notion_unauthorized`; `403` or `404` on the root → `notion_root_not_accessible`. On `GET /databases/{id}` for a `child_database`, `400`, `403` or `404` → `database_unreadable`, and on a synced block's original → `synced_block_unreadable`: warnings that skip that part without making the run incomplete. `403` or `404` listing any other page or database → its pages are `unreadable` and kept (`03`). Other `4xx` → `notion_sync_failed`. A response that does not parse is `notion_sync_failed`.
 - **Cost:** the spike's pages took 1 request for a page without nested blocks, 2 with one level of children and 8 for a page using every block type, plus 1 for its properties. A 500-page root at about 4 requests a page reads in roughly 11 minutes, so the run renews its lease between pages (`09`).
 
 #### Spike (2026-12-23)
@@ -650,6 +650,8 @@ On a synthetic workspace seeded through a separate write integration that is nev
 | People | Only with the user-information capability, which the integration does not have (maintainer, 2026-12-23) | Dropped |
 
 Decision: Lorekeeper renders the block API itself (`03`, Rendering). The Markdown endpoint is not used.
+
+Not covered: a linked database view and a synced copy of an unshared original, which the API cannot create in a test workspace. Notion's reference says `GET /databases/{id}` does not serve linked views, so `03` treats both as warnings that never block removal elsewhere; slice 2 records the status codes from a page the maintainer prepares by hand.
 
 ## Campaign contract requirements
 

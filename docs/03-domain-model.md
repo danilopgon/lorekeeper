@@ -77,11 +77,11 @@ Decided on 2026-11-11. Block 04A implements it; Campaign deletion stays out of s
 | --- | --- |
 | `id` | Server-generated UUID. |
 | `campaignId` | Required. Never changes. |
-| `title` | Required; trimmed; 1–120 characters; never contains U+0000. Proposed from the first heading or the file name, editable at review and afterwards. Not unique. |
+| `title` | Required; trimmed; 1–120 characters; never contains U+0000. Proposed from the first heading or the file name, editable at review and afterwards; a `notion` source's title follows its page until the GM edits it (Notion, below). Not unique. |
 | `origin` | `file` or `paste`; `notion` from block 04B and `resolution` from block 06. Never changes. A `notion` source takes its text only from Sincronizar (Notion, below). |
 | `category` | Optional: `session_notes`, `preparation`, `characters_places`, `general_reference`. Absent means unclassified. |
 | `knowledgeStatus` | `unknown` (default), `preparation`, `occurred` or `canon`. Editable. `canon` joined the contract in block 06 (US-05). |
-| `sessionNumber` | Optional integer from 0 to 9999, editable; added in block 06 (US-04, US-08). When a paste or import gives none, it is proposed from the frontmatter `session: N` of an imported Markdown file (from a Notion page's `Sesión` or `Session` property, 04B), otherwise from the first `sesión N` in the title (any case, with or without the accent; ASCII digits only). A pasted text is proposed from its title only. Updating content never changes it, and sources created before block 06 have none until edited. Two sources may share a session number. |
+| `sessionNumber` | Optional integer from 0 to 9999, editable; added in block 06 (US-04, US-08). When a paste or import gives none, it is proposed from the frontmatter `session: N` of an imported Markdown file (from a Notion page's `Sesión` or `Session` property, 04B), otherwise from the first `sesión N` in the title (any case, with or without the accent; ASCII digits only). A pasted text is proposed from its title only. Updating content never changes it, except that a sync keeps writing a `notion` source's session number until the GM edits it (Notion, below); sources created before block 06 have none until edited. Two sources may share a session number. |
 | `publishedVersionId` | The version retrieval reads, or none before the first successful publication. |
 | `removedAt` | Set when the source is removed. |
 
@@ -155,7 +155,7 @@ A job has a kind: `process` reads, chunks and publishes a pending version; `embe
 
 ## Notion (block 04B)
 
-Decided by the maintainer on 2026-12-21 (#105, US-06), from the spike recorded in `06` (External integrations, Notion). Notion is one more entry path into Sources: a sync creates, updates and removes sources through the same commands, locks and jobs as files and pastes, and every Source invariant above holds for it.
+Decided by the maintainer on 2026-12-21 and 2026-12-23 (#105, US-06), from the spike recorded in `06` (External integrations, Notion). Notion is one more entry path into Sources: a sync creates, updates and removes sources through the same commands, locks and jobs as files and pastes, and every Source invariant above holds for it.
 
 ### NotionConnection
 
@@ -164,7 +164,7 @@ One per campaign that has a root, owned by Sources.
 | Field | Rule |
 | --- | --- |
 | `campaignId` | Required; the key. |
-| `rootPageId` | The Notion page id, as a lowercase UUID. Read from a pasted Notion link or id. |
+| `rootPageId` | The Notion page id, as a lowercase dashed UUID, read from a pasted link or id (`06`, `PUT /notion/root`). The root is a page; a database is refused. |
 | `rootTitle` | The root's title when it was last read, for display only. |
 | `configuredAt` | Server-owned UTC. |
 
@@ -178,27 +178,32 @@ Links a Notion page to a source, one per `(campaignId, notionPageId)`.
 | --- | --- |
 | `campaignId`, `notionPageId` | Required; unique together. The same page under two campaigns has two independent rows and sources (US-06). |
 | `sourceId` | The source it created, in the same campaign. |
+| `containerId` | The page or database whose listing contained the page at the last run that read it. |
+| `notionTitle` | The page's Notion title at the last run that read it; relations fall back to it (Rendering). |
 | `titleEdited`, `knowledgeStatusEdited`, `sessionNumberEdited` | Set once the GM changes that field of the source in Lorekeeper (`PATCH /sources/{sourceId}`, `06`), and never cleared. While a flag is unset, each sync writes that field from Notion. |
 | `excludedAt` | Set when the operator removes the source. An excluded page is not imported again while it stays under the root, until the operator includes it again. |
 
 ### NotionSyncRun
 
-One sync of one campaign's root, owned by Sources and processed with the ADR-009 mechanism in its own table (ADR-009, amended for 04B): state `queued` → `reading` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A campaign has at most one run that is `queued` or `reading`. The run keeps `pagesFound`, `pagesRead`, `incomplete`, the summary counts (created, updated, unchanged, removed, excluded, empty) and its page warnings. Only the latest run of a campaign is kept.
+One sync of one campaign's root, owned by Sources and processed with the ADR-009 mechanism in its own table (ADR-009, amended for 04B): state `queued` → `reading` → `applying` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A campaign has at most one run that is `queued`, `reading` or `applying`. The run keeps `pagesFound`, `pagesRead`, `incomplete`, the summary counts (created, updated, unchanged, removed, excluded, empty) and its page warnings. Only the latest run of a campaign is kept.
+
+While reading, the run stages each page it reads (id, container, Notion title, rendered blocks, raw property values, warnings) in a Sources table owned by the run, so it applies nothing until the whole tree is known. The staged rows are deleted when the run finishes. A retried attempt starts the reading again.
 
 ### Reading the tree
 
-- The run reads the root, then every page under it, breadth first: `child_page` blocks and the rows of every `child_database`, found anywhere in a page's block tree (inside toggles, columns and synced blocks too), but not inside a subpage, which is read as its own page. A database's rows are read through its data sources (`06`). A page already read in this run is not read again.
-- **Not followed:** pages that are only mentioned or linked (`link_to_page`, mentions) and linked database views, which show a database that lives elsewhere.
+- **Discovery:** the run reads the root, then every page under it, breadth first: `child_page` blocks and the rows of every `child_database`, found anywhere in a page's block tree (inside toggles, columns and synced blocks too), but not inside a subpage, which is read as its own page. A database's rows are read through its data sources (`06`). A page already read in this run is not read again.
+- **Too many pages:** when the run finds more than 500 pages it fails with `notion_root_too_large` before applying anything, so nothing changes; the guide in `12` explains how to split the campaign.
+- **Not followed:** pages that are only mentioned or linked (`link_to_page`, mentions) and linked database views, which show a database that lives elsewhere. A `child_database` whose database Notion does not return (`400`, `403` or `404`; Notion's API does not serve linked views) gets a `database_unreadable` warning and is skipped. A synced block whose original Notion does not return gets a `synced_block_unreadable` warning; its copy renders nothing. Neither makes the run incomplete, because neither hides pages the run could otherwise list.
 - **Gone:** a page is gone only when its parent's listing no longer contains it, or when it is in the trash. Listings and database queries already omit trashed pages (spike, `06`).
-- **Incomplete:** any page, database or block listing that cannot be read (Notion unavailable after the retries, `403`, `404`, an unexpected response) makes the run incomplete. The run still writes the pages it read, but removes no source, and its summary says it is incomplete. A root that cannot be read fails the run, and nothing changes.
-- **Too many pages:** when the run finds more than 500 pages, it fails with `notion_root_too_large` and changes nothing it has not already written; the guide in `12` explains how to split the campaign.
+- **Unreadable containers:** when a page or a database's rows cannot be listed, the pages whose `containerId` is that page or database, and the pages under them by the same rule, are not gone in this run: they keep their sources, and their staged warning is `unreadable`. A database skipped as `database_unreadable` is such a container too, so a database that stops being shared never removes its rows' sources.
+- **Incomplete:** Notion unavailable after the retries (`429`, `5xx`, timeouts), or an unexpected response, on any page or listing makes the run incomplete. An incomplete run applies what it read but removes no source, and its summary says so. A root that cannot be read fails the run, and nothing changes.
 - **No shortcut by edit time:** each sync reads every page again. A page whose synced-block original changed keeps its old `last_edited_time` (spike), so the run compares content hashes, never timestamps.
 
 ### Rendering
 
-A page's text is Markdown rendered by Lorekeeper from the page's blocks and properties, never Notion's own Markdown (`06`, the spike). Rendering is deterministic: the same blocks and properties always give the same text, so an unchanged page keeps its `contentHash` and a sync changes nothing.
+A page's text is Markdown rendered by Lorekeeper from the page's blocks and properties, never Notion's own Markdown (`06`, the spike). Rendering is deterministic: the same blocks, properties and related titles always give the same text, so an unchanged page keeps its `contentHash` and a sync changes nothing. Pages are rendered once reading ends, when every related title is known.
 
-- **Properties first.** For a database row, each property with a value, in ordinal order of its name, becomes a `Name: value` line; a blank line separates them from the blocks. The title is the source's title, not a line. Written: text, select, status, multi-select (values joined by «, »), number, date (`start`, and `→ end` when it has one), checkbox (`Sí` or `No`), URL, email, phone and relation. A relation lists the titles of its pages that this run found under the root, in Notion's order; others are left out. Ignored: formulas, rollups, people, files and the created, edited and unique-id properties.
+- **Properties first.** For a database row, each property with a value, in ordinal order of its name, becomes a `Name: value` line; a blank line separates them from the blocks. The title is the source's title, not a line. Written: text, select, status, multi-select (values joined by «, »), number (invariant culture, no grouping), date (Notion's ISO `start`, and ` → ` plus `end` when it has one), checkbox (`Sí` or `No`), URL, email, phone and relation. A relation lists, in Notion's order, the titles of its pages that this run read; a page this run did not read but the campaign has a `NotionPage` for keeps its `notionTitle`; others are left out. A property that Notion returns cut (`has_more`, beyond 25 references or mentions) is read whole through the property endpoint (`06`). Ignored: formulas, rollups, people, files and the created, edited and unique-id properties.
 - **Blocks**, at their nesting depth:
 
   | Block | Markdown |
@@ -208,27 +213,28 @@ A page's text is Markdown rendered by Lorekeeper from the page's blocks and prop
   | `bulleted_list_item`, `numbered_list_item`, `to_do` | `- `, `N. `, `- [ ] ` or `- [x] `, with children indented two spaces |
   | `quote`, `callout` | Each line prefixed with `> `; a callout's icon is dropped |
   | `toggle`, `column_list`, `column`, `synced_block` | Their title, when they have one, then their children's text |
-  | `code` | A fenced block with the text |
-  | `table` | A Markdown table; a header row only when the table has one |
-  | `divider` | `---` |
+  | `code` | A fence of backticks one longer than the longest run of backticks in the code (at least three), then the text |
+  | `table` | A Markdown table; a header row only when the table has one; `|` in a cell becomes `\|` and a line break a space |
+  | `divider` | `* * *`, never `---`, so a divider at the top of a page is not read as frontmatter (Chunking rules) |
   | `image` | Its caption as a paragraph, when it has one |
   | `file`, `pdf`, `video`, `audio`, `embed`, `bookmark`, `link_preview`, `equation` and any other type | Nothing; counted as unsupported |
   | `child_page`, `child_database`, `link_to_page`, `breadcrumb`, `table_of_contents` | Nothing; not unsupported |
 
 - **Inline text** keeps bold, italic and code as Markdown, a link's text without its URL, a page mention as the page's title and a date mention as its date. A person mention is dropped, as people are.
+- **Escaping:** text never starts a block by accident. A line of a paragraph, heading text, list item or quote that would otherwise start with `#`, `>`, `-`, `+`, `*`, `=`, a run of `` ` `` or `~`, `|`, or digits followed by `.` or `)` gets a backslash before that character.
 - **Files never enter the text.** Notion's file URLs are signed and change on every read (spike), so a rendered page never contains a file URL.
-- A synced block that copies one the integration cannot read is counted as unsupported, with its own warning.
-- Text of more than 1 MiB is reported as too large and is not written (`06`, Limits).
+- A page whose rendered text is over 1 MiB gets a `too_large` warning and is not written: a new page does not become a source, and a known one keeps its previous version.
 
 ### Applying a page
 
-For each page it reads, the run takes the source lock of US-02 through the usual commands:
+Once reading ends, the run renders and applies each staged page in turn, taking the source lock of US-02 through the usual commands:
 
+- **Empty:** a page is empty when its rendered text, property lines included, is empty or whitespace only. A row with properties and no blocks is therefore not empty.
 - **New page** (no `NotionPage` in the campaign): when its text is not empty, a source is created with origin `notion` and its first version queued, as a paste is. Its first version never proposes state on its own (`StateProposalRun`). An empty page is counted as «sin texto» and becomes a source once it has text.
-- **Known page:** a text whose `contentHash` equals the published version's changes nothing; otherwise a version is queued through the normal update. A source with a version `queued` or `processing` is left as it is, with a warning, and the next sync updates it. A page that became empty keeps its previous version, with a warning. Its title, status and session follow Notion while their `…Edited` flags are unset.
+- **Known page:** a text whose `contentHash` equals the published version's changes nothing; otherwise a version is queued through the normal update. A source with a version `queued` or `processing` keeps its content, with a `source_processing` warning, and the next sync updates it. A page that became empty keeps its previous version, with a warning. In every case its title, status and session follow Notion while their `…Edited` flags are unset, and `containerId` and `notionTitle` are updated.
 - **Excluded page:** skipped and counted as excluded.
-- **Removal:** once a complete run has read the whole tree, each non-excluded `NotionPage` of the campaign whose page it did not find is removed through the normal removal (tombstone and all), and its `NotionPage` is deleted, so the page is imported as a new source if it comes back. An excluded `NotionPage` whose page it did not find is deleted too.
-- **Metadata from Notion:** the title is the page's title, trimmed and cut to 120 characters (at the last space that leaves room for «…», as in `12`), or «Sin título». The knowledge status is `preparation` or `occurred` when a select or status property named `Estado` holds Preparación or Ocurrido (compared case-insensitively, with or without the accent), otherwise `unknown`; Notion never sets `canon`. The session number is an integer number property `Sesión` or `Session` from 0 to 9999, otherwise the first `sesión N` of the title, otherwise none.
+- **Removal:** once a run that is not incomplete has applied every page, each non-excluded `NotionPage` of the campaign whose page is gone (Reading the tree) is removed through the normal removal (tombstone and all), and its `NotionPage` is deleted, so the page is imported as a new source if it comes back. An excluded `NotionPage` whose page is gone is deleted too.
+- **Metadata from Notion:** the title is the page's title, trimmed and cut to 120 characters (at the last space that leaves room for «…», as in `12`), or «Sin título». The knowledge status is `preparation` or `occurred` when a select or status property named `Estado` holds Preparación or Ocurrido (compared case-insensitively, with or without the accent), otherwise `unknown`; Notion never sets `canon`. The session number is an integer number property `Sesión` or `Session` from 0 to 9999, otherwise the first `sesión N` of the title (Source), otherwise none.
 - Duplicate content is not flagged: a sync imports every page.
 
 ### Invariants
@@ -236,10 +242,10 @@ For each page it reads, the run takes the source lock of US-02 through the usual
 - One `NotionPage` and one non-removed source per `(campaignId, notionPageId)`; the source belongs to that campaign.
 - A `notion` source's content changes only through a sync: `PUT /sources/{sourceId}/content` refuses it (`06`). Its metadata stays editable, and editing a field stops the sync from writing that field.
 - Only the operator's removal excludes a page. A removal by a sync, a root change or a page that left the root never does.
-- An incomplete or failed run removes no source.
+- An incomplete or failed run removes no source, and no run removes the source of a page under a container it could not list.
+- A run over the page limit changes nothing.
 - A run never reads or writes another campaign's rows; a page id is only meaningful together with its campaign.
 - The Notion token is never stored in the database, returned, shown or logged (`07`).
-
 
 ## Chat (block 06)
 
