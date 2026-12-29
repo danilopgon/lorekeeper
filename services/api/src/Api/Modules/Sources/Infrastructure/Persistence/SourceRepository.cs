@@ -16,6 +16,9 @@ public sealed class SourceRepository(SourcesDbContext dbContext) : ISourceReposi
         AddVersion(version, job);
     }
 
+    public async Task BeginAsync(CancellationToken cancellationToken) =>
+        _transaction ??= await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
     public async Task<LockedSource?> LockAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken)
     {
         var source = await LockLiveSourceAsync(campaignId, sourceId, cancellationToken);

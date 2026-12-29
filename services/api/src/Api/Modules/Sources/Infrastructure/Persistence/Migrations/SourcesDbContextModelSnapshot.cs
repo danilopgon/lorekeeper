@@ -80,11 +80,16 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("notion_title");
 
+                    b.Property<string>("ParentPageId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("parent_page_id");
+
                     b.Property<bool>("SessionNumberEdited")
                         .HasColumnType("boolean")
                         .HasColumnName("session_number_edited");
 
-                    b.Property<Guid>("SourceId")
+                    b.Property<Guid?>("SourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_id");
 
@@ -107,6 +112,8 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_notion_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
 
                             t.HasCheckConstraint("ck_notion_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_pages_parent_page_id", "parent_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
                         });
                 });
 
@@ -142,6 +149,11 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("ordinal");
 
+                    b.Property<string>("ParentPageId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("parent_page_id");
+
                     b.Property<string>("Properties")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -167,6 +179,8 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_notion_staged_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
 
                             t.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_staged_pages_parent_page_id", "parent_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
                         });
                 });
 
@@ -553,6 +567,12 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("original_text");
 
+                    b.Property<bool>("ProposesAutomatically")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("proposes_automatically");
+
                     b.Property<Guid>("SourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_id");
@@ -576,7 +596,6 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasForeignKey("Api.Modules.Sources.Domain.NotionSourcePage", "SourceId", "CampaignId")
                         .HasPrincipalKey("Api.Modules.Sources.Domain.Source", "Id", "CampaignId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_notion_pages_source");
                 });
 

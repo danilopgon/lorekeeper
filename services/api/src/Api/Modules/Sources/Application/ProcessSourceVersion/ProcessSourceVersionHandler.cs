@@ -25,7 +25,7 @@ public sealed class ProcessSourceVersionHandler(ISourceRepository sources, ISour
         }
 
         var text = work.Version.OriginalText;
-        var drafts = SourceFormats.ForVersion(work.Version) == SourceFormat.Markdown
+        var drafts = SourceFormats.ForVersion(work.Version, work.Source.Origin) == SourceFormat.Markdown
             ? MarkdownChunker.Chunk(text)
             : PlainTextChunker.Chunk(text);
         var chunks = drafts.Select(draft => SourceChunk.Create(work.Version, draft));

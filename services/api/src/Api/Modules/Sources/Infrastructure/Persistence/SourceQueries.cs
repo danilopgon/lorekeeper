@@ -194,7 +194,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
         // octet_length is the text's size in UTF-8, the database's encoding, read without loading the text.
         var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
                 SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
-                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes",
+                       v.proposes_automatically AS "ProposesAutomatically"
                 FROM sources s
                 JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
                 WHERE s.campaign_id = {campaignId} AND s.id = {sourceId} AND s.removed_at IS NULL
@@ -207,7 +208,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
     {
         var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
                 SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
-                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes",
+                       v.proposes_automatically AS "ProposesAutomatically"
                 FROM sources s
                 JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
                 WHERE s.removed_at IS NULL AND s.last_published_at > {publishedAfter}
@@ -221,7 +223,8 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
     {
         var rows = await dbContext.Database.SqlQuery<PublishedSourceRow>($"""
                 SELECT s.campaign_id AS "CampaignId", s.id AS "SourceId", v.id AS "VersionId", s.last_published_at AS "PublishedAt",
-                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes"
+                       s.knowledge_status AS "KnowledgeStatus", s.session_number AS "SessionNumber", octet_length(v.original_text) AS "Bytes",
+                       v.proposes_automatically AS "ProposesAutomatically"
                 FROM sources s
                 JOIN source_versions v ON v.id = s.published_version_id AND v.campaign_id = s.campaign_id
                 WHERE s.removed_at IS NULL AND s.campaign_id = {campaignId}
@@ -246,10 +249,17 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
     }
 
     private sealed record PublishedSourceRow(
-        Guid CampaignId, Guid SourceId, Guid VersionId, DateTimeOffset PublishedAt, string KnowledgeStatus, int? SessionNumber, int Bytes)
+        Guid CampaignId,
+        Guid SourceId,
+        Guid VersionId,
+        DateTimeOffset PublishedAt,
+        string KnowledgeStatus,
+        int? SessionNumber,
+        int Bytes,
+        bool ProposesAutomatically)
     {
         public PublishedSource ToPublishedSource() =>
-            new(CampaignId, SourceId, VersionId, PublishedAt, ToStatusDto(KnowledgeStatus), SessionNumber, Bytes);
+            new(CampaignId, SourceId, VersionId, PublishedAt, ToStatusDto(KnowledgeStatus), SessionNumber, Bytes, ProposesAutomatically);
     }
 
     private static KnowledgeStatusDto ToStatusDto(string status) => SnakeCaseEnumConverter<KnowledgeStatus>.Parse(status) switch

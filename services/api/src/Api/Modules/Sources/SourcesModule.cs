@@ -73,6 +73,7 @@ public static class SourcesModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<INotionSyncRepository, NotionSyncRepository>();
+        services.AddScoped<NotionSyncApplier>();
         services.AddSingleton<NotionSyncRunner>();
         services.AddHostedService<NotionSyncWorker>();
 

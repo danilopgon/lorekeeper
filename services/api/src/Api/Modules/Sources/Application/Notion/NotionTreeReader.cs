@@ -17,14 +17,20 @@ public static class NotionWarningKinds
     public const string Unreadable = "unreadable";
     public const string DatabaseUnreadable = "database_unreadable";
     public const string SyncedBlockUnreadable = "synced_block_unreadable";
+    public const string UnsupportedBlocks = "unsupported_blocks";
+    public const string TooLarge = "too_large";
+    public const string BecameEmpty = "became_empty";
+    public const string SourceProcessing = "source_processing";
 }
 
 /// <param name="ContainerId">The page or database whose listing contained it.</param>
+/// <param name="ParentPageId">The page whose blocks hold it or its database, so the chain of containers stays known (`03`).</param>
 /// <param name="Blocks">Null when its blocks could not be read: its source is kept as it is (`03`).</param>
 /// <param name="Warnings">Kinds from <see cref="NotionWarningKinds"/> found while reading, in the order found.</param>
 public sealed record NotionReadPage(
     string Id,
     string ContainerId,
+    string ParentPageId,
     string Title,
     IReadOnlyList<NotionProperty> Properties,
     IReadOnlyList<NotionBlock>? Blocks,
@@ -116,7 +122,7 @@ public sealed class NotionTreeReader(INotionReader notion)
         {
             if (block.Type == "child_page")
             {
-                if (!walk.Enqueue(new NotionReadPage(block.Id, pageId, block.ChildTitle ?? "", [], null, [])))
+                if (!walk.Enqueue(new NotionReadPage(block.Id, pageId, pageId, block.ChildTitle ?? "", [], null, [])))
                 {
                     return NotionSyncErrors.RootTooLarge;
                 }
@@ -179,7 +185,7 @@ public sealed class NotionTreeReader(INotionReader notion)
 
             foreach (var row in rows.Value.Where(row => !row.InTrash))
             {
-                if (!walk.Enqueue(new NotionReadPage(row.Id, databaseId, row.Title, row.Properties, null, [])))
+                if (!walk.Enqueue(new NotionReadPage(row.Id, databaseId, pageId, row.Title, row.Properties, null, [])))
                 {
                     return NotionSyncErrors.RootTooLarge;
                 }

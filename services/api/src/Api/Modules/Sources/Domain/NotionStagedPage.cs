@@ -10,6 +10,7 @@ public sealed class NotionStagedPage
     {
         NotionPageId = null!;
         ContainerId = null!;
+        ParentPageId = null!;
         NotionTitle = null!;
         Properties = null!;
         Unsupported = null!;
@@ -24,6 +25,7 @@ public sealed class NotionStagedPage
 
     public string NotionPageId { get; private set; }
     public string ContainerId { get; private set; }
+    public string ParentPageId { get; private set; }
     public string NotionTitle { get; private set; }
 
     /// <summary>The rendered blocks; null when they could not be read, so its source is kept as it is.</summary>
@@ -44,6 +46,7 @@ public sealed class NotionStagedPage
         int ordinal,
         string notionPageId,
         string containerId,
+        string parentPageId,
         string notionTitle,
         string? body,
         string properties,
@@ -55,6 +58,7 @@ public sealed class NotionStagedPage
             Ordinal = ordinal,
             NotionPageId = notionPageId,
             ContainerId = containerId,
+            ParentPageId = parentPageId,
             NotionTitle = notionTitle,
             Body = body,
             Properties = properties,

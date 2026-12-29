@@ -54,7 +54,8 @@ public sealed class NotionSyncRepository(SourcesDbContext dbContext) : INotionSy
             $"""
             WITH run AS (
                 UPDATE notion_sync_runs
-                SET pages_found = 0, pages_read = 0, incomplete = FALSE, warnings = '[]'::jsonb
+                SET pages_found = 0, pages_read = 0, incomplete = FALSE, warnings = '[]'::jsonb,
+                    created = 0, updated = 0, unchanged = 0, removed = 0, excluded = 0, empty = 0
                 WHERE id = {run.RunId} AND campaign_id = {run.CampaignId} AND claim_id = {run.ClaimId}
                 RETURNING id),
             unstaged AS (
@@ -102,6 +103,50 @@ public sealed class NotionSyncRepository(SourcesDbContext dbContext) : INotionSy
                 incomplete = {summary.Incomplete}, warnings = {summary.Warnings}::jsonb,
                 lease_expires_at = {leaseExpiresAt}, updated_at = {now}
             WHERE id = {run.RunId} AND campaign_id = {run.CampaignId} AND claim_id = {run.ClaimId} AND state = 'reading'
+            """,
+            cancellationToken) == 1;
+
+    public async Task<IReadOnlyList<NotionStagedTitle>> StagedTitlesAsync(ClaimedNotionSyncRun run, CancellationToken cancellationToken) =>
+        await dbContext.NotionStagedPages
+            .AsNoTracking()
+            .Where(page => page.RunId == run.RunId && page.CampaignId == run.CampaignId)
+            .OrderBy(page => page.Ordinal)
+            .Select(page => new NotionStagedTitle(page.NotionPageId, page.Ordinal, page.NotionTitle))
+            .ToListAsync(cancellationToken);
+
+    public Task<NotionStagedPage?> StagedPageAsync(ClaimedNotionSyncRun run, int ordinal, CancellationToken cancellationToken) =>
+        dbContext.NotionStagedPages
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                page => page.RunId == run.RunId && page.CampaignId == run.CampaignId && page.Ordinal == ordinal,
+                cancellationToken);
+
+    public async Task<IReadOnlyList<NotionSourcePage>> LinksAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        await dbContext.NotionPages.AsNoTracking().Where(page => page.CampaignId == campaignId).ToListAsync(cancellationToken);
+
+    public void SaveLink(NotionSourcePage link, bool isNew)
+    {
+        if (isNew)
+        {
+            dbContext.NotionPages.Add(link);
+        }
+        else
+        {
+            dbContext.NotionPages.Update(link);
+        }
+    }
+
+    public void DeleteLink(NotionSourcePage link) => dbContext.NotionPages.Remove(link);
+
+    public async Task<bool> RecordAppliedAsync(
+        ClaimedNotionSyncRun run, NotionApplySummary summary, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            UPDATE notion_sync_runs
+            SET created = {summary.Created}, updated = {summary.Updated}, unchanged = {summary.Unchanged},
+                removed = {summary.Removed}, excluded = {summary.Excluded}, empty = {summary.Empty},
+                warnings = {summary.Warnings}::jsonb, lease_expires_at = {leaseExpiresAt}, updated_at = {now}
+            WHERE id = {run.RunId} AND campaign_id = {run.CampaignId} AND claim_id = {run.ClaimId} AND state = 'applying'
             """,
             cancellationToken) == 1;
 

@@ -72,6 +72,7 @@ internal sealed class SourceVersionEntityTypeConfiguration : IEntityTypeConfigur
         builder.Property(version => version.Frontmatter).HasColumnName("frontmatter");
         builder.Property(version => version.FileName).HasColumnName("file_name");
         builder.Property(version => version.CreatedAt).HasColumnName("created_at");
+        builder.Property(version => version.ProposesAutomatically).HasColumnName("proposes_automatically").HasDefaultValue(true).HasSentinel(true);
 
         builder.HasIndex(version => new { version.CampaignId, version.ContentHash });
 
@@ -215,6 +216,7 @@ internal sealed class NotionSourcePageEntityTypeConfiguration : IEntityTypeConfi
         {
             table.HasCheckConstraint("ck_notion_pages_notion_page_id", NotionIds.SqlCheck("notion_page_id"));
             table.HasCheckConstraint("ck_notion_pages_container_id", NotionIds.SqlCheck("container_id"));
+            table.HasCheckConstraint("ck_notion_pages_parent_page_id", NotionIds.SqlCheck("parent_page_id"));
         });
 
         builder.HasKey(page => new { page.CampaignId, page.NotionPageId });
@@ -225,6 +227,7 @@ internal sealed class NotionSourcePageEntityTypeConfiguration : IEntityTypeConfi
         builder.Property(page => page.NotionPageId).HasColumnName("notion_page_id").HasColumnType("char(36)");
         builder.Property(page => page.SourceId).HasColumnName("source_id");
         builder.Property(page => page.ContainerId).HasColumnName("container_id").HasColumnType("char(36)");
+        builder.Property(page => page.ParentPageId).HasColumnName("parent_page_id").HasColumnType("char(36)");
         builder.Property(page => page.NotionTitle).HasColumnName("notion_title");
         builder.Property(page => page.TitleEdited).HasColumnName("title_edited");
         builder.Property(page => page.KnowledgeStatusEdited).HasColumnName("knowledge_status_edited");
@@ -235,6 +238,7 @@ internal sealed class NotionSourcePageEntityTypeConfiguration : IEntityTypeConfi
         builder.HasOne<Source>()
             .WithOne()
             .HasForeignKey<NotionSourcePage>(page => new { page.SourceId, page.CampaignId })
+            .IsRequired(false)
             .HasPrincipalKey<Source>(source => new { source.Id, source.CampaignId })
             .HasConstraintName("fk_notion_pages_source")
             .OnDelete(DeleteBehavior.Cascade);
@@ -299,6 +303,7 @@ internal sealed class NotionStagedPageEntityTypeConfiguration : IEntityTypeConfi
         {
             table.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", NotionIds.SqlCheck("notion_page_id"));
             table.HasCheckConstraint("ck_notion_staged_pages_container_id", NotionIds.SqlCheck("container_id"));
+            table.HasCheckConstraint("ck_notion_staged_pages_parent_page_id", NotionIds.SqlCheck("parent_page_id"));
         });
 
         builder.HasKey(page => new { page.RunId, page.NotionPageId });
@@ -309,6 +314,7 @@ internal sealed class NotionStagedPageEntityTypeConfiguration : IEntityTypeConfi
         builder.Property(page => page.Ordinal).HasColumnName("ordinal");
         builder.Property(page => page.NotionPageId).HasColumnName("notion_page_id").HasColumnType("char(36)");
         builder.Property(page => page.ContainerId).HasColumnName("container_id").HasColumnType("char(36)");
+        builder.Property(page => page.ParentPageId).HasColumnName("parent_page_id").HasColumnType("char(36)");
         builder.Property(page => page.NotionTitle).HasColumnName("notion_title");
         builder.Property(page => page.Body).HasColumnName("body");
         builder.Property(page => page.Properties).HasColumnName("properties").HasColumnType("jsonb");
