@@ -1,5 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { SourceDto } from '../../../shared/api/generated/sources';
+import { NotionSyncRunDto, SourceDto } from '../../../shared/api/generated/sources';
 import { SourceCommands } from '../api/source-commands.service';
 import {
   connectSourceEvents,
@@ -7,6 +7,14 @@ import {
   SourceStreamMessage,
 } from '../api/source-events';
 import { describeSourceStatus } from '../models/source-status';
+
+/** What the Notion view hears from the source stream: each (re)connection and each run change. */
+export interface NotionStreamListener {
+  opened(): void;
+  run(run: NotionSyncRunDto): void;
+  /** A Notion source left the list, so its page became excluded. */
+  notionSourceRemoved(): void;
+}
 
 /**
  * The live source list of one campaign: loaded over HTTP, kept current by source events and
@@ -22,6 +30,7 @@ export class SourceListStore {
   /** The running list request; `start` drops it so a new campaign loads at once. */
   private inflight: symbol | undefined;
   private reloadAgain = false;
+  private readonly notionListeners = new Set<NotionStreamListener>();
   private readonly byId = signal<ReadonlyMap<string, SourceDto>>(new Map());
 
   /** Sources, newest first. */
@@ -55,6 +64,12 @@ export class SourceListStore {
     );
   }
 
+  /** Shares the campaign's stream with the Notion view; returns a function that stops sharing. */
+  followNotion(listener: NotionStreamListener): () => void {
+    this.notionListeners.add(listener);
+    return () => this.notionListeners.delete(listener);
+  }
+
   /** Reloads the list; a request made while one is running reloads once more afterwards. */
   async reload(): Promise<void> {
     const campaignId = this.campaignId;
@@ -72,7 +87,16 @@ export class SourceListStore {
       const sources = await this.commands.list(campaignId);
       if (campaignId === this.campaignId) {
         const previous = this.byId();
-        this.byId.set(new Map(sources.map((source) => [source.id, source])));
+        const next = new Map(sources.map((source) => [source.id, source]));
+        this.byId.set(next);
+        // A removal heard while this list was read only marked it for reloading.
+        if (
+          [...previous.values()].some(
+            (source) => source.origin === 'notion' && !next.has(source.id),
+          )
+        ) {
+          this.notionListeners.forEach((listener) => listener.notionSourceRemoved());
+        }
         this.loadState.set('ready');
         this.stale.set(false);
         for (const source of sources) {
@@ -124,6 +148,9 @@ export class SourceListStore {
       return next;
     });
     this.announcement.set(`«${removed.title}» quitada.`);
+    if (removed.origin === 'notion') {
+      this.notionListeners.forEach((listener) => listener.notionSourceRemoved());
+    }
   }
 
   private receive(message: SourceStreamMessage): void {
@@ -131,6 +158,10 @@ export class SourceListStore {
       case 'opened':
         this.live.set('live');
         void this.reload();
+        this.notionListeners.forEach((listener) => listener.opened());
+        return;
+      case 'notion':
+        this.notionListeners.forEach((listener) => listener.run(message.run));
         return;
       case 'disconnected':
         this.live.set('offline');

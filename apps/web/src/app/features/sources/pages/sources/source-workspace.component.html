@@ -114,6 +114,19 @@
     </form>
   </details>
 
+  <details
+    class="mt-6 bg-surface-sunken p-5 sm:p-6"
+    [open]="notionOpen()"
+    (toggle)="toggleNotion($event)"
+  >
+    <summary class="action-link cursor-pointer text-xl">Notion</summary>
+    <div class="mt-4">
+      @if (notionStarted()) {
+        <app-notion-view [campaignId]="campaignId()" />
+      }
+    </div>
+  </details>
+
   <div class="mt-8">
     @if (store.stale()) {
       <div class="mb-6" role="alert">
@@ -150,7 +163,8 @@
       @default {
         @if (store.sources().length === 0) {
           <p class="text-ink-secondary" role="status">
-            Esta campaña aún no tiene fuentes. Importa archivos o pega un texto para empezar.
+            Esta campaña aún no tiene fuentes. Importa archivos, pega un texto o conecta Notion para
+            empezar.
           </p>
         } @else {
           <ul class="m-0 list-none p-0" aria-label="Fuentes de la campaña">

@@ -17,12 +17,19 @@ import { categoryOptions, knowledgeStatusOptions } from '../../models/source-sta
 import { StateSourcesStore } from '../../../state/state/state-sources.store';
 import { SourceListStore } from '../../state/source-list.store';
 import { FileImportComponent } from '../../ui/file-import/file-import.component';
+import { NotionViewComponent } from '../../ui/notion-view/notion-view.component';
 import { SourceRowComponent } from '../../ui/source-row/source-row.component';
 import { SourceSearchComponent } from '../../ui/source-search/source-search.component';
 
 /** Sources section of one campaign: import files or pasted text and follow every source live. */
 @Component({
-  imports: [FileImportComponent, FormsModule, SourceRowComponent, SourceSearchComponent],
+  imports: [
+    FileImportComponent,
+    FormsModule,
+    NotionViewComponent,
+    SourceRowComponent,
+    SourceSearchComponent,
+  ],
   providers: [SourceListStore, StateSourcesStore],
   selector: 'app-source-workspace',
   templateUrl: './source-workspace.component.html',
@@ -51,6 +58,9 @@ export class SourceWorkspaceComponent {
   /** File import starts open for an empty campaign and then stays as the operator leaves it. */
   protected readonly importOpen = signal(false);
   protected readonly pasteOpen = signal(false);
+  protected readonly notionOpen = signal(false);
+  /** The Notion view loads when first opened and then stays, so a typed link survives closing it. */
+  protected readonly notionStarted = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly fieldErrors = signal<Partial<Record<SourceField, string>>>({});
   protected readonly addError = signal<string | null>(null);
@@ -69,6 +79,8 @@ export class SourceWorkspaceComponent {
         this.searchQuery.set(this.route.snapshot.queryParamMap.get('q') ?? '');
         this.importOpen.set(false);
         this.pasteOpen.set(false);
+        this.notionOpen.set(false);
+        this.notionStarted.set(false);
         this.store.start(campaignId);
         this.stateSources.start(campaignId);
       });
@@ -107,6 +119,14 @@ export class SourceWorkspaceComponent {
 
   protected togglePaste(event: Event): void {
     this.pasteOpen.set((event.target as HTMLDetailsElement).open);
+  }
+
+  protected toggleNotion(event: Event): void {
+    const open = (event.target as HTMLDetailsElement).open;
+    this.notionOpen.set(open);
+    if (open) {
+      this.notionStarted.set(true);
+    }
   }
 
   protected toggleImport(event: Event): void {
