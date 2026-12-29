@@ -538,6 +538,33 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(0);
     }
 
+    [Fact]
+    public async Task AnExclusionDeletedWhileTheRunAppliesLeavesThePageForTheNextSync()
+    {
+        var page = Id(2);
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad de Varn")];
+        _notion.Blocks[page] = [Paragraph("El puerto")];
+        await SyncAsync();
+        using (var removal = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/sources/{await SourceIdAsync(page)}"))
+        {
+            removal.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
+        }
+
+        _beforeStagedPage.Hook = async () =>
+        {
+            using var included = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/notion/exclusions/{page}");
+            included.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
+        };
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Created = 0, Excluded = 1 }, "the run read the page as excluded");
+        (await LinksAsync()).Should().BeEmpty();
+        (await SyncAsync()).Created.Should().Be(1);
+        (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(1);
+        (await LinksAsync()).Should().ContainSingle();
+    }
+
     private async Task<string> SourceIdAsync(string notionPageId) =>
         (await LinksAsync()).Single(link => link.NotionPageId == notionPageId).SourceId!.Value.ToString();
 
@@ -664,45 +691,5 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         public Task RecordFailureAsync(
             ClaimedNotionSyncRun run, DateTimeOffset? retryAt, string? errorCode, DateTimeOffset now, CancellationToken cancellationToken) =>
             inner.RecordFailureAsync(run, retryAt, errorCode, now, cancellationToken);
-    }
-
-    /// <summary>A workspace each test describes, with a hook to look at the database while a run reads.</summary>
-    private sealed class FakeNotionReader : INotionReader
-    {
-        public Dictionary<string, Result<NotionPage>> Pages { get; } = [];
-
-        public Dictionary<string, IReadOnlyList<NotionBlock>> Blocks { get; } = [];
-
-        public Dictionary<string, IReadOnlyList<string>> DataSources { get; } = [];
-
-        public Dictionary<string, IReadOnlyList<NotionPage>> Rows { get; } = [];
-
-        public Dictionary<string, Error> BlockErrors { get; } = [];
-
-        public Func<string, Task> BeforeBlocks { get; set; } = _ => Task.CompletedTask;
-
-        public Task<Result<NotionPage>> GetPageAsync(string pageId, CancellationToken cancellationToken) =>
-            Task.FromResult(Pages.TryGetValue(pageId, out var page) ? page : NotionErrors.NotAccessible);
-
-        public async Task<Result<IReadOnlyList<NotionBlock>>> GetBlocksAsync(string pageId, CancellationToken cancellationToken)
-        {
-            await BeforeBlocks(pageId);
-            if (BlockErrors.TryGetValue(pageId, out var error))
-            {
-                return error;
-            }
-
-            return Result<IReadOnlyList<NotionBlock>>.Success(Blocks.TryGetValue(pageId, out var blocks) ? blocks : []);
-        }
-
-        public Task<Result<IReadOnlyList<string>>> GetDataSourcesAsync(string databaseId, CancellationToken cancellationToken) =>
-            Task.FromResult(DataSources.TryGetValue(databaseId, out var sources)
-                ? Result<IReadOnlyList<string>>.Success(sources)
-                : NotionErrors.NotAccessible);
-
-        public Task<Result<IReadOnlyList<NotionPage>>> QueryDataSourceAsync(string dataSourceId, CancellationToken cancellationToken) =>
-            Task.FromResult(Rows.TryGetValue(dataSourceId, out var rows)
-                ? Result<IReadOnlyList<NotionPage>>.Success(rows)
-                : NotionErrors.NotAccessible);
     }
 }

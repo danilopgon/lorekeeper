@@ -1,0 +1,29 @@
+using Api.Modules.Sources.Domain;
+
+namespace Api.Modules.Sources.Application.Notion;
+
+/// <summary>Writes of a campaign's Notion connection, its runs and its exclusions (`03`, Notion).</summary>
+public interface INotionRepository
+{
+    /// <summary>The campaign's connection, tracked, so that changes to it save with <see cref="QueueRunAsync"/>.</summary>
+    Task<NotionConnection?> FindConnectionAsync(Guid campaignId, CancellationToken cancellationToken);
+
+    void AddConnection(NotionConnection connection);
+
+    /// <summary>Whether a run of the campaign is queued, reading or applying.</summary>
+    Task<bool> HasActiveRunAsync(Guid campaignId, CancellationToken cancellationToken);
+
+    /// <summary>Whether the campaign has a non-removed <c>notion</c> source.</summary>
+    Task<bool> HasNotionSourcesAsync(Guid campaignId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// In one transaction, saves the tracked connection changes, deletes the campaign's finished runs, since only the
+    /// latest run is kept, and inserts <paramref name="run"/>. False, with nothing saved, when another run of the campaign
+    /// is queued, reading or applying.
+    /// </summary>
+    Task<bool> QueueRunAsync(NotionSyncRun run, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the page's link if it is excluded, so the next sync imports the page as a new source.</summary>
+    /// <returns>False when the campaign has no excluded link for the page.</returns>
+    Task<bool> DeleteExclusionAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken);
+}

@@ -28,4 +28,18 @@ public sealed class NotionConnection
     };
 
     public void Retitle(string rootTitle) => RootTitle = rootTitle;
+
+    /// <summary>
+    /// Points the campaign at another root. Its Notion sources stay until the sync this change starts (`03`); the same
+    /// root is only retitled.
+    /// </summary>
+    public void ChangeRoot(string rootPageId, string rootTitle, DateTimeOffset now)
+    {
+        RootTitle = rootTitle;
+        if (RootPageId != rootPageId)
+        {
+            RootPageId = rootPageId;
+            ConfiguredAt = now.ToUniversalTime();
+        }
+    }
 }
