@@ -30,13 +30,13 @@ public sealed record NotionReadPage(
     IReadOnlyList<NotionBlock>? Blocks,
     IReadOnlyList<string> Warnings);
 
-/// <param name="Pages">Every page found under the root, breadth first; the root itself is not one (US-06).</param>
+/// <param name="PagesRead">How many pages were handed to the caller; the root itself is not one (US-06).</param>
 /// <param name="UnreadableContainers">Pages and databases that could not be listed: what was under them is not gone.</param>
 /// <param name="Incomplete">Notion was unavailable somewhere, so the run must remove nothing.</param>
 /// <param name="RootWarnings">Warnings about the root's own blocks, such as a database it shows that Notion does not return.</param>
 public sealed record NotionTree(
     string RootTitle,
-    IReadOnlyList<NotionReadPage> Pages,
+    int PagesRead,
     IReadOnlySet<string> UnreadableContainers,
     bool Incomplete,
     IReadOnlyList<string> RootWarnings);
@@ -45,15 +45,16 @@ public sealed record NotionReadProgress(int PagesFound, int PagesRead);
 
 /// <summary>
 /// Reads every page under a root by the rules in `03` (Notion, Reading the tree): child pages anywhere in a page's
-/// blocks and the rows of its databases, not linked or mentioned pages. Nothing is applied here; a run applies the
-/// tree once it is read whole.
+/// blocks and the rows of its databases, not linked or mentioned pages. Each page is handed to the caller as soon as it
+/// is read, with its warnings complete, and then dropped, so a large root is never held in memory whole. Nothing is
+/// applied here; a run applies the tree once it is read whole (`03`).
 /// </summary>
 public sealed class NotionTreeReader(INotionReader notion)
 {
     public async Task<Result<NotionTree>> ReadAsync(
         string rootPageId,
         int maxPages,
-        Func<NotionReadProgress, CancellationToken, Task>? onProgress,
+        Func<NotionReadPage, NotionReadProgress, CancellationToken, Task> onPage,
         CancellationToken cancellationToken)
     {
         var root = await notion.GetPageAsync(rootPageId, cancellationToken);
@@ -101,15 +102,11 @@ public sealed class NotionTreeReader(INotionReader notion)
                 walk.Warn(found.Id, NotionWarningKinds.Unreadable);
             }
 
-            walk.Read.Add(found with { Blocks = read });
-            if (onProgress is not null)
-            {
-                await onProgress(new NotionReadProgress(walk.Found, walk.Read.Count), cancellationToken);
-            }
+            walk.PagesRead++;
+            await onPage(found with { Blocks = read, Warnings = walk.WarningsOf(found.Id) }, new NotionReadProgress(walk.Found, walk.PagesRead), cancellationToken);
         }
 
-        var pages = walk.Read.Select(page => page with { Warnings = walk.WarningsOf(page.Id) }).ToList();
-        return new NotionTree(root.Value.Title, pages, walk.UnreadableContainers, walk.Incomplete, walk.WarningsOf(rootPageId));
+        return new NotionTree(root.Value.Title, walk.PagesRead, walk.UnreadableContainers, walk.Incomplete, walk.WarningsOf(rootPageId));
     }
 
     /// <summary>Queues the child pages and database rows found in a page's blocks; an error only when the run must fail.</summary>
@@ -218,7 +215,7 @@ public sealed class NotionTreeReader(INotionReader notion)
 
         public Queue<NotionReadPage> Queue { get; } = new();
 
-        public List<NotionReadPage> Read { get; } = [];
+        public int PagesRead { get; set; }
 
         public int Found => _seen.Count;
 
@@ -262,6 +259,6 @@ public sealed class NotionTreeReader(INotionReader notion)
             }
         }
 
-        public IReadOnlyList<string> WarningsOf(string pageId) => _warnings.TryGetValue(pageId, out var kinds) ? kinds : [];
+        public IReadOnlyList<string> WarningsOf(string pageId) => _warnings.TryGetValue(pageId, out var kinds) ? [.. kinds] : [];
     }
 }

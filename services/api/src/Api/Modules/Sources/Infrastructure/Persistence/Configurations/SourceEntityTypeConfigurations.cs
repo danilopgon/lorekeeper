@@ -191,3 +191,140 @@ internal sealed class SourceChunkEmbeddingEntityTypeConfiguration : IEntityTypeC
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class NotionConnectionEntityTypeConfiguration : IEntityTypeConfiguration<NotionConnection>
+{
+    public void Configure(EntityTypeBuilder<NotionConnection> builder)
+    {
+        builder.ToTable("notion_connections", table =>
+            table.HasCheckConstraint("ck_notion_connections_root_page_id", NotionIds.SqlCheck("root_page_id")));
+
+        builder.HasKey(connection => connection.CampaignId);
+        builder.Property(connection => connection.CampaignId).HasColumnName("campaign_id").ValueGeneratedNever();
+        builder.Property(connection => connection.RootPageId).HasColumnName("root_page_id").HasColumnType("char(36)");
+        builder.Property(connection => connection.RootTitle).HasColumnName("root_title");
+        builder.Property(connection => connection.ConfiguredAt).HasColumnName("configured_at");
+    }
+}
+
+internal sealed class NotionSourcePageEntityTypeConfiguration : IEntityTypeConfiguration<NotionSourcePage>
+{
+    public void Configure(EntityTypeBuilder<NotionSourcePage> builder)
+    {
+        builder.ToTable("notion_pages", table =>
+        {
+            table.HasCheckConstraint("ck_notion_pages_notion_page_id", NotionIds.SqlCheck("notion_page_id"));
+            table.HasCheckConstraint("ck_notion_pages_container_id", NotionIds.SqlCheck("container_id"));
+        });
+
+        builder.HasKey(page => new { page.CampaignId, page.NotionPageId });
+        builder.HasIndex(page => new { page.CampaignId, page.SourceId }).IsUnique();
+        builder.HasIndex(page => new { page.CampaignId, page.ContainerId });
+
+        builder.Property(page => page.CampaignId).HasColumnName("campaign_id");
+        builder.Property(page => page.NotionPageId).HasColumnName("notion_page_id").HasColumnType("char(36)");
+        builder.Property(page => page.SourceId).HasColumnName("source_id");
+        builder.Property(page => page.ContainerId).HasColumnName("container_id").HasColumnType("char(36)");
+        builder.Property(page => page.NotionTitle).HasColumnName("notion_title");
+        builder.Property(page => page.TitleEdited).HasColumnName("title_edited");
+        builder.Property(page => page.KnowledgeStatusEdited).HasColumnName("knowledge_status_edited");
+        builder.Property(page => page.SessionNumberEdited).HasColumnName("session_number_edited");
+        builder.Property(page => page.ExcludedAt).HasColumnName("excluded_at");
+        builder.Ignore(page => page.IsExcluded);
+
+        builder.HasOne<Source>()
+            .WithOne()
+            .HasForeignKey<NotionSourcePage>(page => new { page.SourceId, page.CampaignId })
+            .HasPrincipalKey<Source>(source => new { source.Id, source.CampaignId })
+            .HasConstraintName("fk_notion_pages_source")
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class NotionSyncRunEntityTypeConfiguration : IEntityTypeConfiguration<NotionSyncRun>
+{
+    public void Configure(EntityTypeBuilder<NotionSyncRun> builder)
+    {
+        builder.ToTable("notion_sync_runs", table =>
+        {
+            table.HasCheckConstraint("ck_notion_sync_runs_state", $"state IN ({SnakeCaseEnumConverter<NotionSyncRunState>.SqlList})");
+            table.HasCheckConstraint("ck_notion_sync_runs_root_page_id", NotionIds.SqlCheck("root_page_id"));
+            table.HasCheckConstraint(
+                "ck_notion_sync_runs_counts",
+                "attempts >= 0 AND pages_found >= 0 AND pages_read >= 0 AND created >= 0 AND updated >= 0 AND unchanged >= 0"
+                + " AND removed >= 0 AND excluded >= 0 AND empty >= 0");
+        });
+
+        builder.HasKey(run => run.Id);
+
+        // A campaign has at most one run that is not finished (`03`, NotionSyncRun).
+        builder.HasIndex(run => run.CampaignId)
+            .IsUnique()
+            .HasFilter("state IN ('queued', 'reading', 'applying')")
+            .HasDatabaseName("ix_notion_sync_runs_active_campaign");
+        builder.HasIndex(run => new { run.State, run.NextAttemptAt });
+
+        builder.Property(run => run.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(run => run.CampaignId).HasColumnName("campaign_id");
+        builder.Property(run => run.RootPageId).HasColumnName("root_page_id").HasColumnType("char(36)");
+        builder.Property(run => run.State).HasColumnName("state").HasColumnType("varchar(16)")
+            .HasConversion(new SnakeCaseEnumConverter<NotionSyncRunState>());
+        builder.Property(run => run.Attempts).HasColumnName("attempts");
+        builder.Property(run => run.NextAttemptAt).HasColumnName("next_attempt_at");
+        builder.Property(run => run.LeaseExpiresAt).HasColumnName("lease_expires_at");
+        builder.Property(run => run.ClaimId).HasColumnName("claim_id");
+        builder.Property(run => run.ErrorCode).HasColumnName("error_code").HasColumnType("varchar(64)");
+        builder.Property(run => run.PagesFound).HasColumnName("pages_found");
+        builder.Property(run => run.PagesRead).HasColumnName("pages_read");
+        builder.Property(run => run.Incomplete).HasColumnName("incomplete");
+        builder.Property(run => run.Created).HasColumnName("created");
+        builder.Property(run => run.Updated).HasColumnName("updated");
+        builder.Property(run => run.Unchanged).HasColumnName("unchanged");
+        builder.Property(run => run.Removed).HasColumnName("removed");
+        builder.Property(run => run.Excluded).HasColumnName("excluded");
+        builder.Property(run => run.Empty).HasColumnName("empty");
+        builder.Property(run => run.Warnings).HasColumnName("warnings").HasColumnType("jsonb");
+        builder.Property(run => run.CreatedAt).HasColumnName("created_at");
+        builder.Property(run => run.StartedAt).HasColumnName("started_at");
+        builder.Property(run => run.FinishedAt).HasColumnName("finished_at");
+        builder.Property(run => run.UpdatedAt).HasColumnName("updated_at");
+    }
+}
+
+internal sealed class NotionStagedPageEntityTypeConfiguration : IEntityTypeConfiguration<NotionStagedPage>
+{
+    public void Configure(EntityTypeBuilder<NotionStagedPage> builder)
+    {
+        builder.ToTable("notion_staged_pages", table =>
+        {
+            table.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", NotionIds.SqlCheck("notion_page_id"));
+            table.HasCheckConstraint("ck_notion_staged_pages_container_id", NotionIds.SqlCheck("container_id"));
+        });
+
+        builder.HasKey(page => new { page.RunId, page.NotionPageId });
+        builder.HasIndex(page => new { page.RunId, page.Ordinal }).IsUnique();
+
+        builder.Property(page => page.RunId).HasColumnName("run_id");
+        builder.Property(page => page.CampaignId).HasColumnName("campaign_id");
+        builder.Property(page => page.Ordinal).HasColumnName("ordinal");
+        builder.Property(page => page.NotionPageId).HasColumnName("notion_page_id").HasColumnType("char(36)");
+        builder.Property(page => page.ContainerId).HasColumnName("container_id").HasColumnType("char(36)");
+        builder.Property(page => page.NotionTitle).HasColumnName("notion_title");
+        builder.Property(page => page.Body).HasColumnName("body");
+        builder.Property(page => page.Properties).HasColumnName("properties").HasColumnType("jsonb");
+        builder.Property(page => page.Unsupported).HasColumnName("unsupported").HasColumnType("jsonb");
+        builder.Property(page => page.Warnings).HasColumnName("warnings").HasColumnType("jsonb");
+
+        builder.HasOne<NotionSyncRun>()
+            .WithMany()
+            .HasForeignKey(page => page.RunId)
+            .HasConstraintName("fk_notion_staged_pages_run")
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>Notion ids as Sources stores them: lowercase dashed UUIDs.</summary>
+internal static class NotionIds
+{
+    public static string SqlCheck(string column) => $"{column} ~ '^[0-9a-f]{{8}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}$'";
+}

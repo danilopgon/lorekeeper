@@ -24,6 +24,268 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionConnection", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("ConfiguredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("configured_at");
+
+                    b.Property<string>("RootPageId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("root_page_id");
+
+                    b.Property<string>("RootTitle")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("root_title");
+
+                    b.HasKey("CampaignId");
+
+                    b.ToTable("notion_connections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notion_connections_root_page_id", "root_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionSourcePage", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<string>("NotionPageId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("notion_page_id");
+
+                    b.Property<string>("ContainerId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("container_id");
+
+                    b.Property<DateTimeOffset?>("ExcludedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluded_at");
+
+                    b.Property<bool>("KnowledgeStatusEdited")
+                        .HasColumnType("boolean")
+                        .HasColumnName("knowledge_status_edited");
+
+                    b.Property<string>("NotionTitle")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("notion_title");
+
+                    b.Property<bool>("SessionNumberEdited")
+                        .HasColumnType("boolean")
+                        .HasColumnName("session_number_edited");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<bool>("TitleEdited")
+                        .HasColumnType("boolean")
+                        .HasColumnName("title_edited");
+
+                    b.HasKey("CampaignId", "NotionPageId");
+
+                    b.HasIndex("CampaignId", "ContainerId");
+
+                    b.HasIndex("CampaignId", "SourceId")
+                        .IsUnique();
+
+                    b.HasIndex("SourceId", "CampaignId")
+                        .IsUnique();
+
+                    b.ToTable("notion_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notion_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionStagedPage", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("NotionPageId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("notion_page_id");
+
+                    b.Property<string>("Body")
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<string>("ContainerId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("container_id");
+
+                    b.Property<string>("NotionTitle")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("notion_title");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<string>("Properties")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("properties");
+
+                    b.Property<string>("Unsupported")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("unsupported");
+
+                    b.Property<string>("Warnings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("warnings");
+
+                    b.HasKey("RunId", "NotionPageId");
+
+                    b.HasIndex("RunId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("notion_staged_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notion_staged_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionSyncRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<int>("Created")
+                        .HasColumnType("integer")
+                        .HasColumnName("created");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Empty")
+                        .HasColumnType("integer")
+                        .HasColumnName("empty");
+
+                    b.Property<string>("ErrorCode")
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("Excluded")
+                        .HasColumnType("integer")
+                        .HasColumnName("excluded");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<bool>("Incomplete")
+                        .HasColumnType("boolean")
+                        .HasColumnName("incomplete");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<int>("PagesFound")
+                        .HasColumnType("integer")
+                        .HasColumnName("pages_found");
+
+                    b.Property<int>("PagesRead")
+                        .HasColumnType("integer")
+                        .HasColumnName("pages_read");
+
+                    b.Property<int>("Removed")
+                        .HasColumnType("integer")
+                        .HasColumnName("removed");
+
+                    b.Property<string>("RootPageId")
+                        .IsRequired()
+                        .HasColumnType("char(36)")
+                        .HasColumnName("root_page_id");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("state");
+
+                    b.Property<int>("Unchanged")
+                        .HasColumnType("integer")
+                        .HasColumnName("unchanged");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Warnings")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("warnings");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CampaignId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notion_sync_runs_active_campaign")
+                        .HasFilter("state IN ('queued', 'reading', 'applying')");
+
+                    b.HasIndex("State", "NextAttemptAt");
+
+                    b.ToTable("notion_sync_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notion_sync_runs_counts", "attempts >= 0 AND pages_found >= 0 AND pages_read >= 0 AND created >= 0 AND updated >= 0 AND unchanged >= 0 AND removed >= 0 AND excluded >= 0 AND empty >= 0");
+
+                            t.HasCheckConstraint("ck_notion_sync_runs_root_page_id", "root_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_sync_runs_state", "state IN ('queued', 'reading', 'applying', 'succeeded', 'failed')");
+                        });
+                });
+
             modelBuilder.Entity("Api.Modules.Sources.Domain.Source", b =>
                 {
                     b.Property<Guid>("Id")
@@ -89,7 +351,7 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_sources_knowledge_status", "knowledge_status IN ('unknown', 'preparation', 'occurred', 'canon')");
 
-                            t.HasCheckConstraint("ck_sources_origin", "origin IN ('file', 'paste')");
+                            t.HasCheckConstraint("ck_sources_origin", "origin IN ('file', 'paste', 'notion')");
 
                             t.HasCheckConstraint("ck_sources_session_number", "session_number IS NULL OR session_number BETWEEN 0 AND 9999");
 
@@ -305,6 +567,27 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_source_versions_content_hash", "content_hash ~ '^[0-9a-f]{64}$'");
                         });
+                });
+
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionSourcePage", b =>
+                {
+                    b.HasOne("Api.Modules.Sources.Domain.Source", null)
+                        .WithOne()
+                        .HasForeignKey("Api.Modules.Sources.Domain.NotionSourcePage", "SourceId", "CampaignId")
+                        .HasPrincipalKey("Api.Modules.Sources.Domain.Source", "Id", "CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notion_pages_source");
+                });
+
+            modelBuilder.Entity("Api.Modules.Sources.Domain.NotionStagedPage", b =>
+                {
+                    b.HasOne("Api.Modules.Sources.Domain.NotionSyncRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notion_staged_pages_run");
                 });
 
             modelBuilder.Entity("Api.Modules.Sources.Domain.Source", b =>

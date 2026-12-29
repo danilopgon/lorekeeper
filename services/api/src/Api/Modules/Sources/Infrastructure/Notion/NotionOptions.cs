@@ -2,7 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Api.Modules.Sources.Infrastructure.Notion;
 
-/// <summary>How Sources reads Notion (`06`, External integrations; `09`). Without a token, Notion is not configured.</summary>
+/// <summary>
+/// How Sources reads Notion (`06`, External integrations; `09`). Without a token, Notion is not configured. The page
+/// limit and the sync runs are configured in the same section through <see cref="Application.SyncNotion.NotionSyncOptions"/>.
+/// </summary>
 public sealed class NotionOptions : IValidatableObject
 {
     public const string SectionName = "Notion";
@@ -23,10 +26,6 @@ public sealed class NotionOptions : IValidatableObject
     /// <summary>Requests per second for the whole installation; Notion allows about 3.</summary>
     [Range(0.1, 10)]
     public double RequestsPerSecond { get; set; } = 3;
-
-    /// <summary>The most pages a campaign root may hold (US-06).</summary>
-    [Range(1, 10_000)]
-    public int MaxPages { get; set; } = 500;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Token);
 

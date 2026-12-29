@@ -12,6 +12,10 @@ public sealed class SourcesDbContext(DbContextOptions<SourcesDbContext> options)
     public DbSet<SourceChunk> Chunks => Set<SourceChunk>();
     public DbSet<SourceIngestionJob> Jobs => Set<SourceIngestionJob>();
     public DbSet<SourceChunkEmbedding> Embeddings => Set<SourceChunkEmbedding>();
+    public DbSet<NotionConnection> NotionConnections => Set<NotionConnection>();
+    public DbSet<NotionSourcePage> NotionPages => Set<NotionSourcePage>();
+    public DbSet<NotionSyncRun> NotionSyncRuns => Set<NotionSyncRun>();
+    public DbSet<NotionStagedPage> NotionStagedPages => Set<NotionStagedPage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

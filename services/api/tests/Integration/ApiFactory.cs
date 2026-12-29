@@ -1,5 +1,6 @@
 using Api.Modules.Chat.Infrastructure.Turns;
 using Api.Modules.Sources.Infrastructure.Ingestion;
+using Api.Modules.Sources.Infrastructure.Notion;
 using Api.Modules.State.Infrastructure.Proposals;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -19,6 +20,7 @@ internal static class ApiFactory
     {
         services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(SourceIngestionWorker)));
         services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(ChatTurnRecovery)));
+        services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(NotionSyncWorker)));
         RemoveStateServices(services);
     }
 

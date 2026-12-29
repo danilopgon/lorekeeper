@@ -7,6 +7,7 @@ using Api.Modules.Sources.Application.ListSources;
 using Api.Modules.Sources.Application.Notion;
 using Api.Modules.Sources.Application.PasteSource;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
+using Api.Modules.Sources.Application.SyncNotion;
 using Api.Modules.Sources.Application.UpdateSourceContent;
 using Api.Modules.Sources.Infrastructure.Persistence;
 using Api.Modules.Sources.Application.SourceEvents;
@@ -66,6 +67,14 @@ public static class SourcesModule
             client.Timeout = Timeout.InfiniteTimeSpan; // each attempt has Notion:Timeout
         });
         services.AddScoped<NotionTreeReader>();
+
+        services.AddOptions<NotionSyncOptions>()
+            .Bind(configuration.GetSection(NotionSyncOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<INotionSyncRepository, NotionSyncRepository>();
+        services.AddSingleton<NotionSyncRunner>();
+        services.AddHostedService<NotionSyncWorker>();
 
         return services;
     }

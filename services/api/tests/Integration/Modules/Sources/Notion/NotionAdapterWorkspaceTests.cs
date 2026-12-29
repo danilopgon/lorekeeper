@@ -27,8 +27,8 @@ public sealed class NotionAdapterWorkspaceTests
             var ids = await SeedAsync(writer, seed);
             var reader = Reader();
 
-            var first = (await new NotionTreeReader(reader).ReadAsync(seed, 500, null, CancellationToken.None)).Value;
-            var second = (await new NotionTreeReader(reader).ReadAsync(seed, 500, null, CancellationToken.None)).Value;
+            var first = await ReadAsync(reader, seed);
+            var second = await ReadAsync(reader, seed);
 
             first.Incomplete.Should().BeFalse();
             first.UnreadableContainers.Should().BeEmpty();
@@ -146,6 +146,23 @@ public sealed class NotionAdapterWorkspaceTests
         var options = Options.Create(NotionWorkspace.ReadOptions());
         var http = new HttpClient { BaseAddress = NotionApiClient.BaseAddress, Timeout = Timeout.InfiniteTimeSpan };
         return new NotionApiClient(http, options, new NotionRateGate(options, TimeProvider.System), TimeProvider.System);
+    }
+
+    private sealed record ReadTree(NotionTree Tree, IReadOnlyList<NotionReadPage> Pages)
+    {
+        public bool Incomplete => Tree.Incomplete;
+        public IReadOnlySet<string> UnreadableContainers => Tree.UnreadableContainers;
+    }
+
+    private static async Task<ReadTree> ReadAsync(INotionReader reader, string rootId)
+    {
+        var pages = new List<NotionReadPage>();
+        var tree = await new NotionTreeReader(reader).ReadAsync(rootId, 500, (page, _, _) =>
+        {
+            pages.Add(page);
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+        return new ReadTree(tree.Value, pages);
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

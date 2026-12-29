@@ -187,7 +187,7 @@ Links a Notion page to a source, one per `(campaignId, notionPageId)`.
 
 One sync of one campaign's root, owned by Sources and processed with the ADR-009 mechanism in its own table (ADR-009, amended for 04B): state `queued` → `reading` → `applying` → `succeeded` or `failed`, attempts, next attempt time, claim id, lease and a public error code (`06`). A campaign has at most one run that is `queued`, `reading` or `applying`. The run keeps `pagesFound`, `pagesRead`, `incomplete`, the summary counts (created, updated, unchanged, removed, excluded, empty) and its page warnings. Only the latest run of a campaign is kept.
 
-While reading, the run stages each page it reads (id, container, Notion title, rendered blocks, raw property values, warnings) in a Sources table owned by the run, so it applies nothing until the whole tree is known. The staged rows are deleted when the run finishes. A retried attempt starts the reading again.
+While reading, the run stages each page it reads (id, container, Notion title, rendered blocks, raw property values, unsupported block counts, warnings) in a Sources table owned by the run, so it applies nothing until the whole tree is known and holds no page in memory once it is staged. A page's blocks are rendered when it is read, since they need nothing from other pages; its property lines are rendered when it is applied, once every related title is known (Rendering). The staged rows are deleted when the run finishes. A retried attempt starts the reading again. Each staging write checks the run's claim id and renews its lease, so a worker that lost the run stops without writing.
 
 ### Reading the tree
 
