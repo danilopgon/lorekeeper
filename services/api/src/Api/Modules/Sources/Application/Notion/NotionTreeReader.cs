@@ -153,6 +153,12 @@ public sealed class NotionTreeReader(INotionReader notion)
             return null;
         }
 
+        if (dataSources.Value.Count == 0)
+        {
+            // A linked view of a database not shared with the integration: Notion returns it without data sources (`06`).
+            walk.Warn(pageId, NotionWarningKinds.DatabaseUnreadable);
+        }
+
         foreach (var dataSourceId in dataSources.Value)
         {
             var rows = await notion.QueryDataSourceAsync(dataSourceId, cancellationToken);

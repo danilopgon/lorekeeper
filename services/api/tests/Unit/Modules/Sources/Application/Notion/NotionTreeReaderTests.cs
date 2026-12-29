@@ -142,6 +142,20 @@ public sealed class NotionTreeReaderTests
     }
 
     [Fact]
+    public async Task ADatabaseWithoutDataSourcesIsALinkedViewWithAWarning()
+    {
+        var notion = new FakeNotion();
+        notion.Has(Root, Database("view"));
+        notion.Databases["view"] = Result<IReadOnlyList<string>>.Success([]);
+
+        var tree = (await Read(notion)).Value;
+
+        tree.Incomplete.Should().BeFalse();
+        tree.UnreadableContainers.Should().BeEmpty("a linked view holds no page of this tree");
+        tree.RootWarnings.Should().Equal(NotionWarningKinds.DatabaseUnreadable);
+    }
+
+    [Fact]
     public async Task UnavailableRowsMakeTheRunIncompleteWithoutAWarning()
     {
         var notion = new FakeNotion();

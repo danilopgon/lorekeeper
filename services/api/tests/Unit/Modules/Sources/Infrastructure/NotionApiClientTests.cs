@@ -116,6 +116,19 @@ public sealed class NotionApiClientTests
     }
 
     [Fact]
+    public async Task ASyncedCopyListedWithoutChildrenIsMarkedUnreadable()
+    {
+        var (client, stub) = Client((_, _) => Json(ListJson(
+            BlockJson("copy", "synced_block", """{"synced_from":{"type":"block_id","block_id":"x"}}""") + ","
+            + BlockJson("original", "synced_block", """{"synced_from":null}"""))));
+
+        var blocks = (await client.GetBlocksAsync("page", CancellationToken.None)).Value;
+
+        blocks.Select(block => block.Unreadable).Should().Equal(true, false);
+        stub.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task APageHasItsTitleTrashFlagAndProperties()
     {
         const string page = """

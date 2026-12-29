@@ -111,7 +111,10 @@ public static class NotionJson
             Checked: content.ValueKind == JsonValueKind.Object && Flag(content, "checked"),
             HasColumnHeader: content.ValueKind == JsonValueKind.Object && Flag(content, "has_column_header"),
             Cells: type == "table_row" ? [.. content.GetProperty("cells").EnumerateArray().Select(cell => RichText(cell))] : null,
-            ChildTitle: type is "child_page" or "child_database" ? content.GetProperty("title").GetString() : null);
+            ChildTitle: type is "child_page" or "child_database" ? content.GetProperty("title").GetString() : null,
+            // A copy of an original not shared with the integration is listed without children (`06`, checked by hand).
+            Unreadable: type == "synced_block" && !Flag(block, "has_children")
+                && content.ValueKind == JsonValueKind.Object && content.TryGetProperty("synced_from", out var from) && from.ValueKind == JsonValueKind.Object);
         return (parsed, Flag(block, "has_children"));
     }
 
