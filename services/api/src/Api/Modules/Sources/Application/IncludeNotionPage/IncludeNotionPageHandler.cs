@@ -6,8 +6,9 @@ using MediatR;
 namespace Api.Modules.Sources.Application.IncludeNotionPage;
 
 /// <summary>
-/// Includes an excluded page again (`06`, <c>DELETE /notion/exclusions/{notionPageId}</c>). Its link is deleted, so the
-/// next sync imports the page as a new source; the removed source's tombstone stays.
+/// Includes an excluded page again (`06`, <c>DELETE /notion/exclusions/{notionPageId}</c>). Its link keeps its place in
+/// the tree but no longer names a source, so the next sync imports the page as a new source; the removed source's
+/// tombstone stays.
 /// </summary>
 public sealed class IncludeNotionPageHandler(SourceLookup lookup, INotionRepository notion)
     : IRequestHandler<IncludeNotionPageCommand, Result<Unit>>

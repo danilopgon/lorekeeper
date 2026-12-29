@@ -559,10 +559,40 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         var run = await SyncAsync();
 
         run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Created = 0, Excluded = 1 }, "the run read the page as excluded");
-        (await LinksAsync()).Should().BeEmpty();
+        (await LinksAsync()).Should().ContainSingle().Which.Should().BeEquivalentTo(new { SourceId = (Guid?)null, IsExcluded = false });
         (await SyncAsync()).Created.Should().Be(1);
         (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(1);
         (await LinksAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AnIncludedPageStillKeepsThePagesUnderItWhenItsContainerCannotBeListed()
+    {
+        var region = Id(2);
+        var city = Id(3);
+        var tavern = Id(4);
+        _notion.Blocks[Root] = [ChildPage(region, "Región")];
+        _notion.Blocks[region] = [Paragraph("Montes"), ChildPage(city, "Ciudad")];
+        _notion.Blocks[city] = [Paragraph("Puerto"), ChildPage(tavern, "Taberna")];
+        _notion.Blocks[tavern] = [Paragraph("Cerveza")];
+        await SyncAsync();
+        using (var removal = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/sources/{await SourceIdAsync(city)}"))
+        {
+            removal.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
+        }
+
+        using (var included = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/notion/exclusions/{city}"))
+        {
+            included.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
+        }
+
+        _notion.BlockErrors[region] = NotionErrors.NotAccessible;
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Removed = 0 });
+        (await WithDbAsync(db => db.Sources.Where(source => source.RemovedAt == null).Select(source => source.Title.Value).ToListAsync()))
+            .Should().BeEquivalentTo("Región", "Taberna");
     }
 
     private async Task<string> SourceIdAsync(string notionPageId) =>

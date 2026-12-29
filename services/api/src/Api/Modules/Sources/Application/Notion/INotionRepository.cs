@@ -23,7 +23,10 @@ public interface INotionRepository
     /// </summary>
     Task<bool> QueueRunAsync(NotionSyncRun run, CancellationToken cancellationToken);
 
-    /// <summary>Deletes the page's link if it is excluded, so the next sync imports the page as a new source.</summary>
+    /// <summary>
+    /// Includes an excluded page again: its link loses the exclusion and the removed source, so the next sync imports the
+    /// page as a new source, and keeps its container and parent, so the chain to the pages under it stays known.
+    /// </summary>
     /// <returns>False when the campaign has no excluded link for the page.</returns>
     Task<bool> DeleteExclusionAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken);
 }

@@ -74,19 +74,19 @@ public sealed class NotionQueries(SourcesDbContext dbContext) : INotionQueries
         run.Removed,
         run.Excluded,
         run.Empty,
-        Warnings(run.Warnings),
+        Warnings(run),
         run.ErrorCode,
         run.Attempts,
         run.StartedAt,
         run.FinishedAt);
 
     /// <summary>Persisted JSON is parsed and checked before it is returned (`AGENTS.md`, external data).</summary>
-    private static IReadOnlyList<NotionSyncWarningDto> Warnings(string json)
+    private static IReadOnlyList<NotionSyncWarningDto> Warnings(NotionSyncRun run)
     {
-        var warnings = JsonSerializer.Deserialize<List<NotionSyncWarningDto>>(json, Json)
-            ?? throw new InvalidOperationException("A Notion sync run's warnings are not a JSON array.");
+        var warnings = JsonSerializer.Deserialize<List<NotionSyncWarningDto>>(run.Warnings, Json)
+            ?? throw new InvalidOperationException($"The warnings of Notion sync run {run.Id} are not a JSON array.");
         return warnings.Any(warning => warning is null or { NotionPageId: null } or { Title: null } or { Kind: null })
-            ? throw new InvalidOperationException("A Notion sync run has a warning without its page, title or kind.")
+            ? throw new InvalidOperationException($"Notion sync run {run.Id} has a warning without its page, title or kind.")
             : warnings;
     }
 }

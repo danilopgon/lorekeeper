@@ -388,7 +388,7 @@ Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Queuing a r
 
 ### `DELETE /notion/exclusions/{notionPageId}`
 
-Includes an excluded page again: its `NotionPage` is deleted, so the next sync imports it as a new source, while the removed source's tombstone stays. `notionPageId` is dashed or not. `204`. Errors: `400 notion_page_id_invalid`; `404 notion_exclusion_not_found` (the campaign has no excluded `NotionPage` for it, including a page that is linked but not excluded).
+Includes an excluded page again: its `NotionPage` keeps its place in the tree but no longer names a source (`03`), so the next sync imports the page as a new source, while the removed source's tombstone stays. `notionPageId` is dashed or not. `204`. Errors: `400 notion_page_id_invalid`; `404 notion_exclusion_not_found` (the campaign has no excluded `NotionPage` for it, including a page that is linked but not excluded).
 
 ### Changes to the Sources contract
 

@@ -10,6 +10,9 @@ public sealed class NotionRepository(SourcesDbContext dbContext) : INotionReposi
 {
     private const string ActiveRunIndex = "ix_notion_sync_runs_active_campaign";
 
+    /// <summary>Two first roots saved at once: the later one finds the connection the other just queued a run for.</summary>
+    private const string ConnectionKey = "PK_notion_connections";
+
     public Task<NotionConnection?> FindConnectionAsync(Guid campaignId, CancellationToken cancellationToken) =>
         dbContext.NotionConnections.SingleOrDefaultAsync(connection => connection.CampaignId == campaignId, cancellationToken);
 
@@ -41,7 +44,7 @@ public sealed class NotionRepository(SourcesDbContext dbContext) : INotionReposi
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: ActiveRunIndex
+            ConstraintName: ActiveRunIndex or ConnectionKey
         })
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -56,5 +59,7 @@ public sealed class NotionRepository(SourcesDbContext dbContext) : INotionReposi
     public async Task<bool> DeleteExclusionAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken) =>
         await dbContext.NotionPages
             .Where(page => page.CampaignId == campaignId && page.NotionPageId == notionPageId && page.ExcludedAt != null)
-            .ExecuteDeleteAsync(cancellationToken) > 0;
+            .ExecuteUpdateAsync(
+                page => page.SetProperty(link => link.ExcludedAt, (DateTimeOffset?)null).SetProperty(link => link.SourceId, (Guid?)null),
+                cancellationToken) > 0;
 }
