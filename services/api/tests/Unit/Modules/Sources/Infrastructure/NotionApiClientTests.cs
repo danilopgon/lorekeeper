@@ -258,6 +258,19 @@ public sealed class NotionApiClientTests
     }
 
     [Fact]
+    public async Task APropertyIdThatWouldChangeThePathFails()
+    {
+        const string page = """
+            {"object":"page","id":"row","in_trash":false,"properties":{
+              "Lugares":{"id":"../x?y","type":"relation","relation":[],"has_more":true}}}
+            """;
+        var (client, stub) = Client((_, _) => Json(page));
+
+        (await client.GetPageAsync("row", CancellationToken.None)).Error.Should().Be(NotionErrors.Failed);
+        stub.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task ADatabaseIdOnThePagesRouteIsNotAPage()
     {
         var (client, _) = Client((request, _) => request.RequestUri!.AbsolutePath.StartsWith("/v1/databases/", StringComparison.Ordinal)

@@ -155,7 +155,9 @@ public sealed class NotionTreeReader(INotionReader notion)
 
         if (dataSources.Value.Count == 0)
         {
-            // A linked view of a database not shared with the integration: Notion returns it without data sources (`06`).
+            // A linked view, or a database no longer shared: Notion returns both without data sources (`06`).
+            // Its rows, if any were imported, are kept like those of any database skipped as unreadable (`03`).
+            walk.Unreadable(databaseId, NotionErrors.NotAccessible);
             walk.Warn(pageId, NotionWarningKinds.DatabaseUnreadable);
         }
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Api.Modules.Sources.Application.Notion;
 using Api.SharedKernel;
 using Microsoft.Extensions.Options;
@@ -13,7 +14,7 @@ namespace Api.Modules.Sources.Infrastructure.Notion;
 /// installation's rate, per-request timeouts and retries for transient failures. Response bodies are parsed by
 /// <see cref="NotionJson"/> and never logged.
 /// </summary>
-public sealed class NotionApiClient(
+public sealed partial class NotionApiClient(
     HttpClient http,
     IOptions<NotionOptions> options,
     NotionRateGate gate,
@@ -217,6 +218,11 @@ public sealed class NotionApiClient(
 
     private async Task<Result<NotionPropertyValue>> ReadWholeAsync(string pageId, string propertyId, NotionPropertyValue cut, CancellationToken cancellationToken)
     {
+        if (!PropertyId().IsMatch(propertyId))
+        {
+            return NotionErrors.Failed;
+        }
+
         var items = new List<JsonElement>();
         var documents = new List<JsonDocument>();
         try
@@ -352,4 +358,8 @@ public sealed class NotionApiClient(
         };
 
     private static string Escape(string id) => Uri.EscapeDataString(id);
+
+    /// <summary>A property id as Notion sends it: percent-encoded, so it can go in a path unescaped, but never with /, ? or #.</summary>
+    [GeneratedRegex(@"\A[A-Za-z0-9%._~!$&'()*+,;=:@-]+\z")]
+    private static partial Regex PropertyId();
 }

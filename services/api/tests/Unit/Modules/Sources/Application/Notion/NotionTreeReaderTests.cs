@@ -151,7 +151,7 @@ public sealed class NotionTreeReaderTests
         var tree = (await Read(notion)).Value;
 
         tree.Incomplete.Should().BeFalse();
-        tree.UnreadableContainers.Should().BeEmpty("a linked view holds no page of this tree");
+        tree.UnreadableContainers.Should().BeEquivalentTo(["view"], "a database that stops being shared answers the same way");
         tree.RootWarnings.Should().Equal(NotionWarningKinds.DatabaseUnreadable);
     }
 
