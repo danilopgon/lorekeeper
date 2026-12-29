@@ -45,6 +45,12 @@
         (ngSubmit)="saveMetadata()"
         novalidate
       >
+        @if (fromNotion()) {
+          <p [id]="'edit-notion-note-' + source().id" class="text-ink-secondary">
+            Si cambias aquí el título, el estado o la sesión, Sincronizar dejará de escribirlos
+            desde Notion.
+          </p>
+        }
         <div>
           <label [for]="'edit-title-' + source().id" class="mb-2 block">Título</label>
           <input
@@ -127,17 +133,12 @@
             }
           </div>
         </div>
-        @if (fromNotion()) {
-          <p class="text-ink-secondary">
-            El título, el estado y la sesión que cambies aquí se mantienen: Sincronizar deja de
-            escribirlos desde Notion.
-          </p>
-        }
         <div class="flex gap-6">
           <button
             type="submit"
             class="action-link py-2"
             [attr.aria-disabled]="busy() ? 'true' : null"
+            [attr.aria-describedby]="fromNotion() ? 'edit-notion-note-' + source().id : null"
           >
             Guardar datos
           </button>
