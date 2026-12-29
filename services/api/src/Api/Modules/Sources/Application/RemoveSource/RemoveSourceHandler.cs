@@ -5,7 +5,10 @@ using MediatR;
 
 namespace Api.Modules.Sources.Application.RemoveSource;
 
-/// <summary>Removal wins over processing (`03`): the tombstone and the deletion of every version commit together.</summary>
+/// <summary>
+/// Removal wins over processing (`03`): the tombstone and the deletion of every version commit together, with the
+/// exclusion of the Notion page a <c>notion</c> source came from.
+/// </summary>
 public sealed class RemoveSourceHandler(
     SourceLookup lookup,
     ISourceRepository sources,
@@ -27,7 +30,14 @@ public sealed class RemoveSourceHandler(
         }
 
         var source = locked.Value.Source;
-        source.Remove(timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        if (source.Origin == SourceOrigin.Notion && await sources.FindNotionPageAsync(source, cancellationToken) is { } page)
+        {
+            // Only the operator's removal excludes the page; a sync's removal never does (`03`, Invariants).
+            page.Exclude(now);
+        }
+
+        source.Remove(now);
         sources.DeleteAllVersions(source);
         await sources.SaveChangesAsync(cancellationToken);
         events.Removed(key.Value);

@@ -70,7 +70,11 @@ export const zSourceCategoryDto = z.enum([
     'general_reference'
 ]);
 
-export const zSourceOriginDto = z.enum(['file', 'paste']);
+export const zSourceOriginDto = z.enum([
+    'file',
+    'paste',
+    'notion'
+]);
 
 export const zSourceProcessingStateDto = z.enum([
     'queued',

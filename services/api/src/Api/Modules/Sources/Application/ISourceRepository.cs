@@ -21,6 +21,9 @@ public interface ISourceRepository
 
     void AddVersion(SourceVersion version, SourceIngestionJob job);
 
+    /// <summary>The Notion page a locked <c>notion</c> source came from, tracked so its changes save with the source's.</summary>
+    Task<NotionSourcePage?> FindNotionPageAsync(Source source, CancellationToken cancellationToken);
+
     /// <summary>
     /// Queues a fresh embed job for a version that was just published, replacing any earlier embed job of that version
     /// inside the open transaction; an embed job that is running then finds its claim gone and is discarded.

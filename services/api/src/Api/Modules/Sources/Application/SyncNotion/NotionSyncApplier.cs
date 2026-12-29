@@ -149,28 +149,27 @@ public sealed class NotionSyncApplier(
             return false;
         }
 
-        SaveLink(run, page, link, sourceId: null);
+        await SaveLinkAsync(run, page, link, sourceId: null, cancellationToken);
         await SaveAsync(run, page, progress, before, cancellationToken);
         return true;
     }
 
-    private void SaveLink(ClaimedNotionSyncRun run, NotionStagedPage page, NotionSourcePage? link, Guid? sourceId)
+    /// <summary>Writes where the run found the page on the link as it stands now, never on the run's early snapshot.</summary>
+    private async Task SaveLinkAsync(
+        ClaimedNotionSyncRun run, NotionStagedPage page, NotionSourcePage? snapshot, Guid? sourceId, CancellationToken cancellationToken)
     {
-        if (link is null)
+        var current = snapshot is null ? null : await runs.LinkAsync(run.CampaignId, page.NotionPageId, cancellationToken);
+        if (current is null)
         {
-            runs.SaveLink(
-                NotionSourcePage.Create(run.CampaignId, page.NotionPageId, sourceId, page.ContainerId, page.ParentPageId, page.NotionTitle),
-                isNew: true);
+            runs.AddLink(NotionSourcePage.Create(run.CampaignId, page.NotionPageId, sourceId, page.ContainerId, page.ParentPageId, page.NotionTitle));
             return;
         }
 
-        link.Read(page.ContainerId, page.ParentPageId, page.NotionTitle);
+        current.Read(page.ContainerId, page.ParentPageId, page.NotionTitle);
         if (sourceId is { } created)
         {
-            link.Attach(created);
+            current.Attach(created);
         }
-
-        runs.SaveLink(link, isNew: false);
     }
 
     private async Task<bool> CreateAsync(
@@ -210,7 +209,7 @@ public sealed class NotionSyncApplier(
         }
 
         sources.Add(source, version, SourceIngestionJob.Create(version, now));
-        SaveLink(run, page, link, source.Id);
+        await SaveLinkAsync(run, page, link, source.Id, cancellationToken);
         if (await SaveAsync(run, page, progress, before, cancellationToken))
         {
             events.Changed(new SourceKey(run.CampaignId, source.Id));
@@ -231,10 +230,13 @@ public sealed class NotionSyncApplier(
         var locked = await sources.LockAsync(run.CampaignId, link.SourceId!.Value, cancellationToken);
         if (locked is null)
         {
-            // The operator removed the source; from 3c of #105 that removal excludes the page too.
+            // The operator removed the source while the run was applying; that removal excluded the page.
             progress.Excluded++;
             return await RecordAsync(run, progress, cancellationToken);
         }
+
+        // Under the source lock, the link carries every edit the operator committed; the run's snapshot may not.
+        link = await runs.LinkAsync(run.CampaignId, page.NotionPageId, cancellationToken) ?? link;
 
         var source = locked.Source;
         var now = timeProvider.GetUtcNow();
@@ -306,7 +308,6 @@ public sealed class NotionSyncApplier(
         }
 
         link.Read(page.ContainerId, page.ParentPageId, page.NotionTitle);
-        runs.SaveLink(link, isNew: false);
         if (await SaveAsync(run, page, progress, before, cancellationToken) && (edited || queued))
         {
             events.Changed(new SourceKey(run.CampaignId, source.Id));
@@ -334,7 +335,11 @@ public sealed class NotionSyncApplier(
             return false;
         }
 
-        runs.DeleteLink(link);
+        if (await runs.LinkAsync(run.CampaignId, link.NotionPageId, cancellationToken) is { } current)
+        {
+            runs.DeleteLink(current);
+        }
+
         if (await SaveAsync(run, link.NotionPageId, link.NotionTitle, progress, before, cancellationToken) && locked is not null)
         {
             events.Removed(new SourceKey(run.CampaignId, locked.Source.Id));

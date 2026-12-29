@@ -83,7 +83,7 @@ export type SourceDto = {
     updatedAt: string;
 };
 
-export type SourceOriginDto = 'file' | 'paste';
+export type SourceOriginDto = 'file' | 'paste' | 'notion';
 
 export type SourceProcessingDto = {
     state: SourceProcessingStateDto;

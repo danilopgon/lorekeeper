@@ -29,10 +29,17 @@ public interface INotionSyncRepository
     /// <summary>The campaign's links between Notion pages and sources, read without tracking.</summary>
     Task<IReadOnlyList<NotionSourcePage>> LinksAsync(Guid campaignId, CancellationToken cancellationToken);
 
-    /// <summary>Adds or updates a link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
-    void SaveLink(NotionSourcePage link, bool isNew);
+    /// <summary>
+    /// One link as it stands now, tracked in the Sources unit of work, so that changes to it save with
+    /// <see cref="Application.ISourceRepository.SaveChangesAsync"/>. Read it inside the page's transaction, after the
+    /// source lock: the operator's edits and exclusions hold the same lock, so none is lost.
+    /// </summary>
+    Task<NotionSourcePage?> LinkAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken);
 
-    /// <summary>Deletes a link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
+    /// <summary>Adds a link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
+    void AddLink(NotionSourcePage link);
+
+    /// <summary>Deletes a tracked link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
     void DeleteLink(NotionSourcePage link);
 
     /// <summary>

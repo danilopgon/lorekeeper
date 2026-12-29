@@ -330,7 +330,9 @@ public sealed class SourceQueries(SourcesDbContext dbContext) : ISourceQueries
             Origin switch
             {
                 SourceOrigin.File => SourceOriginDto.File,
-                _ => SourceOriginDto.Paste
+                SourceOrigin.Paste => SourceOriginDto.Paste,
+                SourceOrigin.Notion => SourceOriginDto.Notion,
+                _ => throw new InvalidOperationException($"Unknown source origin {Origin}.")
             },
             Category switch
             {

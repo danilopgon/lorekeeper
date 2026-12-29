@@ -16,6 +16,11 @@ public sealed class SourceRepository(SourcesDbContext dbContext) : ISourceReposi
         AddVersion(version, job);
     }
 
+    public Task<NotionSourcePage?> FindNotionPageAsync(Source source, CancellationToken cancellationToken) =>
+        dbContext.NotionPages.SingleOrDefaultAsync(
+            page => page.CampaignId == source.CampaignId && page.SourceId == source.Id,
+            cancellationToken);
+
     public async Task BeginAsync(CancellationToken cancellationToken) =>
         _transaction ??= await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

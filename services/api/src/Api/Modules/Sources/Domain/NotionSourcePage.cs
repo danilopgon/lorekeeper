@@ -67,6 +67,20 @@ public sealed class NotionSourcePage
         SourceId = sourceId;
     }
 
+    /// <summary>
+    /// The operator changed these fields of the source in Lorekeeper; syncs stop writing them (`03`). Only the operator's
+    /// edit calls this, never a sync, and a flag once set is never cleared.
+    /// </summary>
+    public void MarkEdited(bool title, bool knowledgeStatus, bool sessionNumber)
+    {
+        TitleEdited |= title;
+        KnowledgeStatusEdited |= knowledgeStatus;
+        SessionNumberEdited |= sessionNumber;
+    }
+
+    /// <summary>The operator removed the source: the page is not imported again while it stays under the root (`03`).</summary>
+    public void Exclude(DateTimeOffset now) => ExcludedAt ??= now.ToUniversalTime();
+
     /// <summary>Records where a run found the page and its title then.</summary>
     public void Read(string containerId, string parentPageId, string notionTitle)
     {

@@ -4030,7 +4030,8 @@
       "SourceOriginDto": {
         "enum": [
           "file",
-          "paste"
+          "paste",
+          "notion"
         ]
       },
       "SourceProcessingDto": {
