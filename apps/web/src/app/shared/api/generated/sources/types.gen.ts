@@ -43,6 +43,36 @@ export type ImportSourcesResultDto = {
 
 export type KnowledgeStatusDto = 'unknown' | 'preparation' | 'occurred' | 'canon';
 
+export type NotionSyncRunDto = {
+    id: string;
+    state: NotionSyncRunStateDto;
+    incomplete: boolean;
+    pagesFound: number | string;
+    pagesRead: number | string;
+    created: number | string;
+    updated: number | string;
+    unchanged: number | string;
+    removed: number | string;
+    excluded: number | string;
+    empty: number | string;
+    warnings: Array<NotionSyncWarningDto>;
+    errorCode: null | string;
+    attempts: number | string;
+    startedAt: null | string;
+    finishedAt: null | string;
+};
+
+export type NotionSyncRunStateDto = 'queued' | 'reading' | 'applying' | 'succeeded' | 'failed';
+
+export type NotionSyncWarningDto = {
+    notionPageId: string;
+    title: string;
+    kind: string;
+    detail: null | {
+        [key: string]: number | string;
+    };
+};
+
 export type PasteSourceRequest = {
     title: null | string;
     text: null | string;
@@ -359,7 +389,7 @@ export type StreamSourceEventsResponses = {
     /**
      * Server-sent events
      */
-    200: SourceDto | SourceRemovedEventDto;
+    200: SourceDto | SourceRemovedEventDto | NotionSyncRunDto;
 };
 
 export type StreamSourceEventsResponse = StreamSourceEventsResponses[keyof StreamSourceEventsResponses];

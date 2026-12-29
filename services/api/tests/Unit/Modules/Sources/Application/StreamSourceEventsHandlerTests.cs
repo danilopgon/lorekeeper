@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Api.Modules.Campaigns.Application;
 using Api.Modules.Sources.Application;
+using Api.Modules.Sources.Application.Notion;
 using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Application.StreamSourceEvents;
 using FluentAssertions;
@@ -14,7 +16,9 @@ public sealed class StreamSourceEventsHandlerTests
 
     private readonly ICampaignQueries _campaigns = Substitute.For<ICampaignQueries>();
     private readonly ISourceQueries _queries = Substitute.For<ISourceQueries>();
+    private readonly INotionQueries _notion = Substitute.For<INotionQueries>();
     private readonly List<SourceSignal> _signals = [];
+    private readonly Channel<NotionSyncSignal> _notionSignals = Channel.CreateUnbounded<NotionSyncSignal>();
 
     public StreamSourceEventsHandlerTests() =>
         _campaigns.GetByIdAsync(CampaignId, Arg.Any<CancellationToken>()).Returns(new CampaignDto(CampaignId.ToString("D"), "Ash Crown", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch));
@@ -68,6 +72,72 @@ public sealed class StreamSourceEventsHandlerTests
         await _queries.DidNotReceiveWithAnyArgs().GetAsync(default, default, default);
     }
 
+    [Fact]
+    public async Task ANotionRunSignalSendsTheCampaignsLatestRun()
+    {
+        var run = new NotionSyncRunDto(
+            Guid.NewGuid().ToString("D"), NotionSyncRunStateDto.Reading, false, 4, 2, 0, 0, 0, 0, 0, 0, [], null, 1, DateTimeOffset.UnixEpoch, null);
+        _notion.LastRunAsync(CampaignId, Arg.Any<CancellationToken>()).Returns(run);
+        var gate = new TaskCompletionSource();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var result = await Handler(gate.Task).Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), stop.Token);
+        await using var messages = result.Value!.GetAsyncEnumerator(stop.Token);
+        var first = messages.MoveNextAsync();
+
+        _notionSignals.Writer.TryWrite(new NotionSyncSignal(CampaignId));
+
+        (await first).Should().BeTrue();
+        messages.Current.Should().Be(SourceEventMessage.NotionSyncChanged(run));
+        messages.Current.EventName.Should().Be("notion-sync-changed");
+        gate.SetResult();
+        (await messages.MoveNextAsync()).Should().BeFalse("the stream ends with the source subscription");
+    }
+
+    [Fact]
+    public async Task ANotionSignalBeforeTheFirstRunSendsNothing()
+    {
+        var asked = new TaskCompletionSource();
+        _notion.LastRunAsync(CampaignId, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            asked.TrySetResult();
+            return Task.FromResult<NotionSyncRunDto?>(null);
+        });
+        var gate = new TaskCompletionSource();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var result = await Handler(gate.Task).Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), stop.Token);
+        await using var messages = result.Value!.GetAsyncEnumerator(stop.Token);
+        var next = messages.MoveNextAsync();
+
+        _notionSignals.Writer.TryWrite(new NotionSyncSignal(CampaignId));
+        await asked.Task.WaitAsync(stop.Token);
+        gate.SetResult();
+
+        (await next).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DisconnectingReleasesBothSubscriptions()
+    {
+        var sourceHub = new Api.Modules.Sources.Infrastructure.Events.SourceEventHub();
+        var notionHub = new Api.Modules.Sources.Infrastructure.Events.NotionSyncEventHub();
+        var handler = new StreamSourceEventsHandler(new SourceLookup(_campaigns), sourceHub, _queries, notionHub, _notion);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var result = await handler.Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), stop.Token);
+        var messages = result.Value!.GetAsyncEnumerator(stop.Token);
+        var next = messages.MoveNextAsync();
+        while (sourceHub.SubscriberCount(CampaignId) == 0 || notionHub.SubscriberCount(CampaignId) == 0)
+        {
+            await Task.Delay(10, stop.Token);
+        }
+
+        await stop.CancelAsync();
+        await FluentActions.Awaiting(async () => await next).Should().ThrowAsync<OperationCanceledException>();
+        await messages.DisposeAsync();
+
+        sourceHub.SubscriberCount(CampaignId).Should().Be(0);
+        notionHub.SubscriberCount(CampaignId).Should().Be(0);
+    }
+
     private async Task<List<SourceEventMessage>> ReadAllAsync()
     {
         var result = await Handler().Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), CancellationToken.None);
@@ -80,7 +150,12 @@ public sealed class StreamSourceEventsHandlerTests
         return messages;
     }
 
-    private StreamSourceEventsHandler Handler() => new(new SourceLookup(_campaigns), new ReplayedSignals(_signals), _queries);
+    private StreamSourceEventsHandler Handler(Task? sourcesEnd = null) => new(
+        new SourceLookup(_campaigns),
+        new ReplayedSignals(_signals, sourcesEnd ?? Task.CompletedTask),
+        _queries,
+        new ChannelNotionSignals(_notionSignals.Reader),
+        _notion);
 
     private static SourceDto SourceDtoFor(SourceKey source) => new(
         source.SourceId.ToString("D"),
@@ -97,8 +172,8 @@ public sealed class StreamSourceEventsHandlerTests
         DateTimeOffset.UnixEpoch,
         DateTimeOffset.UnixEpoch);
 
-    /// <summary>Plays a fixed list of signals for the requested campaign, then ends the stream.</summary>
-    private sealed class ReplayedSignals(IReadOnlyList<SourceSignal> signals) : ISourceEventStream
+    /// <summary>Plays a fixed list of signals for the requested campaign, then ends the stream once <paramref name="end"/> completes.</summary>
+    private sealed class ReplayedSignals(IReadOnlyList<SourceSignal> signals, Task end) : ISourceEventStream
     {
         public async IAsyncEnumerable<SourceSignal> SubscribeAsync(Guid campaignId, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
@@ -107,6 +182,14 @@ public sealed class StreamSourceEventsHandlerTests
                 await Task.Yield();
                 yield return signal;
             }
+
+            await end.WaitAsync(cancellationToken);
         }
+    }
+
+    private sealed class ChannelNotionSignals(ChannelReader<NotionSyncSignal> signals) : INotionSyncEventStream
+    {
+        public IAsyncEnumerable<NotionSyncSignal> SubscribeAsync(Guid campaignId, CancellationToken cancellationToken) =>
+            signals.ReadAllAsync(cancellationToken);
     }
 }
