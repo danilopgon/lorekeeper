@@ -1,4 +1,5 @@
 using Api.Modules.Sources.Application.Notion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.SharedKernel;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ public sealed class SyncNotionRootHandler(
     NotionTreeReader reader,
     INotionSyncRepository runs,
     NotionSyncApplier applier,
+    INotionSyncEvents events,
     IOptions<NotionSyncOptions> options,
     TimeProvider timeProvider) : IRequestHandler<SyncNotionRootCommand, Result<NotionSyncOutcome>>
 {
@@ -25,6 +27,7 @@ public sealed class SyncNotionRootHandler(
             return NotionSyncOutcome.LostClaim;
         }
 
+        events.Changed(run.CampaignId);
         Result<NotionTree> tree;
         try
         {
@@ -36,6 +39,8 @@ public sealed class SyncNotionRootHandler(
                 {
                     throw new NotionClaimLostException();
                 }
+
+                events.Changed(run.CampaignId);
             }, cancellationToken);
         }
         catch (NotionClaimLostException)
@@ -55,6 +60,8 @@ public sealed class SyncNotionRootHandler(
         {
             return NotionSyncOutcome.LostClaim;
         }
+
+        events.Changed(run.CampaignId);
 
         if (!await applier.ApplyAsync(run, tree.Value, rootWarnings, cancellationToken))
         {

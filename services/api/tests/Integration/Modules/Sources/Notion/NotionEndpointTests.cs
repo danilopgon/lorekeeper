@@ -6,6 +6,7 @@ using Api.Modules.Sources.Domain;
 using Api.Modules.Sources.Infrastructure.Notion;
 using Api.Modules.Sources.Infrastructure.Persistence;
 using FluentAssertions;
+using Integration.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -34,6 +35,7 @@ public sealed class NotionEndpointTests : IAsyncLifetime
 
     private Task<SourcesApi> StartAsync(string token) => SourcesApi.StartAsync(
         runWorker: false,
+        useKestrel: true,
         configureServices: services =>
         {
             services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(NotionSyncWorker)));
@@ -197,6 +199,28 @@ public sealed class NotionEndpointTests : IAsyncLifetime
         (await WithDbAsync(db => db.NotionConnections.AsNoTracking().SingleAsync())).RootPageId.Should().Be(OtherRoot);
         (await WithDbAsync(db => db.NotionSyncRuns.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(
             new { RootPageId = OtherRoot, State = NotionSyncRunState.Succeeded }, "the stale request queued no run of the old root");
+    }
+
+    [Fact]
+    public async Task TheSourceStreamFollowsARunFromQueuedToSucceededWithItsSources()
+    {
+        var city = Id(2);
+        _notion.Blocks[Root] = [ChildPage(city, "Ciudad de Varn")];
+        _notion.Blocks[city] = [Paragraph("El puerto")];
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await using var events = await SseStream.OpenAsync(_api.Client, $"/api/campaigns/{_campaignId}/sources/events", timeout.Token);
+
+        (await PutRootAsync(Root)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+
+        var queued = await events.ReadUntilAsync(message => message.Name == "notion-sync-changed", timeout.Token);
+        queued.Data["state"]!.GetValue<string>().Should().Be("queued");
+        (await SyncNextAsync()).Should().BeTrue();
+        var succeeded = await events.ReadUntilAsync(
+            message => message.Name == "notion-sync-changed" && message.Data["state"]!.GetValue<string>() == "succeeded",
+            timeout.Token);
+        succeeded.Data["id"]!.GetValue<string>().Should().Be(queued.Data["id"]!.GetValue<string>());
+        succeeded.Data["created"]!.GetValue<int>().Should().Be(1);
+        events.Received.Should().Contain(message => message.Name == "source-changed" && message.Data["origin"]!.GetValue<string>() == "notion");
     }
 
     [Fact]

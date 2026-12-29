@@ -51,6 +51,9 @@ public static class SourcesModule
         services.AddSingleton<ISourceEvents>(provider => provider.GetRequiredService<SourceEventHub>());
         services.AddSingleton<ISourceEventStream>(provider => provider.GetRequiredService<SourceEventHub>());
         services.AddSingleton<ISourceChanges>(provider => provider.GetRequiredService<SourceEventHub>());
+        services.AddSingleton<NotionSyncEventHub>();
+        services.AddSingleton<INotionSyncEvents>(provider => provider.GetRequiredService<NotionSyncEventHub>());
+        services.AddSingleton<INotionSyncEventStream>(provider => provider.GetRequiredService<NotionSyncEventHub>());
 
         services.Configure<SourceIngestionOptions>(configuration.GetSection(SourceIngestionOptions.SectionName));
         services.AddScoped<IngestionJobQueue>();

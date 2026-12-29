@@ -1,5 +1,6 @@
 using Api.Common;
 using Api.Modules.Sources.Application.Notion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Application.SyncNotion;
 using Api.Modules.Sources.Domain;
 using MediatR;
@@ -11,6 +12,7 @@ namespace Api.Modules.Sources.Infrastructure.Notion;
 public sealed class NotionSyncRunner(
     IServiceScopeFactory scopeFactory,
     IOptions<NotionSyncOptions> options,
+    INotionSyncEvents events,
     TimeProvider timeProvider,
     ILogger<NotionSyncRunner> logger)
 {
@@ -28,12 +30,15 @@ public sealed class NotionSyncRunner(
         foreach (var campaignId in claim.Exhausted)
         {
             logger.LogWarning("A Notion sync run of campaign {CampaignId} crashed on its last attempt and failed.", campaignId);
+            events.Changed(campaignId);
         }
 
         if (claim.Run is not { } run)
         {
             return false;
         }
+
+        events.Changed(run.CampaignId);
 
         try
         {
@@ -54,6 +59,11 @@ public sealed class NotionSyncRunner(
         {
             // A database failure is retried, but it is not Notion's: once the retries run out it is notion_sync_failed (`06`).
             await RecordFailureAsync(run, TransientFailure.Is(exception), NotionSyncRun.FailedCode, exception.GetType().FullName!, cancellationToken);
+        }
+        finally
+        {
+            // Succeeded, failed, queued again or taken over: whatever the attempt committed last is announced.
+            events.Changed(run.CampaignId);
         }
 
         return true;

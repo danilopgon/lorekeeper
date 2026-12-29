@@ -8,7 +8,11 @@ namespace Api.Common.Events;
 /// (ADR-010). A subscriber that falls behind by more than <see cref="SubscriberCapacity"/> signals has its stream closed
 /// instead of silently losing changes, so it reconnects and reloads the state.
 /// </summary>
-public sealed class CampaignSignalHub<TSignal>
+/// <param name="coalesce">
+/// Keep at most one pending signal per subscriber and drop the rest, for signals that only say «read the current state
+/// again»: one pending signal stands for any number of them, so a subscriber never falls behind.
+/// </param>
+public sealed class CampaignSignalHub<TSignal>(bool coalesce = false)
 {
     public const int SubscriberCapacity = 256;
 
@@ -35,7 +39,7 @@ public sealed class CampaignSignalHub<TSignal>
     /// <param name="campaignId">The campaign to follow, or null for all of them.</param>
     public ISignalSubscription<TSignal> Subscribe(Guid? campaignId)
     {
-        var subscription = new Subscription(this, campaignId);
+        var subscription = new Subscription(this, campaignId, coalesce);
         lock (_gate)
         {
             _subscriptions.Add(subscription);
@@ -69,12 +73,13 @@ public sealed class CampaignSignalHub<TSignal>
         }
     }
 
-    private sealed class Subscription(CampaignSignalHub<TSignal> hub, Guid? campaignId) : ISignalSubscription<TSignal>
+    private sealed class Subscription(CampaignSignalHub<TSignal> hub, Guid? campaignId, bool coalesce) : ISignalSubscription<TSignal>
     {
-        private readonly Channel<TSignal> _channel = Channel.CreateBounded<TSignal>(new BoundedChannelOptions(SubscriberCapacity)
+        // DropWrite still answers true to TryWrite, so a coalescing subscriber is never closed.
+        private readonly Channel<TSignal> _channel = Channel.CreateBounded<TSignal>(new BoundedChannelOptions(coalesce ? 1 : SubscriberCapacity)
         {
             SingleReader = true,
-            FullMode = BoundedChannelFullMode.Wait
+            FullMode = coalesce ? BoundedChannelFullMode.DropWrite : BoundedChannelFullMode.Wait
         });
 
         public Guid? CampaignId => campaignId;

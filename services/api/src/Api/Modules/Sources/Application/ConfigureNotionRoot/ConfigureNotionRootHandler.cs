@@ -1,4 +1,5 @@
 using Api.Modules.Sources.Application.Notion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using FluentValidation;
@@ -17,6 +18,7 @@ public sealed class ConfigureNotionRootHandler(
     INotionRepository notion,
     INotionReader reader,
     INotionQueries queries,
+    INotionSyncEvents events,
     TimeProvider timeProvider) : IRequestHandler<ConfigureNotionRootCommand, Result<NotionDto>>
 {
     public async Task<Result<NotionDto>> Handle(ConfigureNotionRootCommand command, CancellationToken cancellationToken)
@@ -82,6 +84,7 @@ public sealed class ConfigureNotionRootHandler(
             return NotionConnectionErrors.SyncInProgress;
         }
 
+        events.Changed(campaignId.Value);
         return NotionDto.From(settings.IsConfigured, await queries.GetAsync(campaignId.Value, cancellationToken));
     }
 

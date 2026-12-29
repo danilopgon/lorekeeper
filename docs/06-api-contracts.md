@@ -396,7 +396,7 @@ Includes an excluded page again: its `NotionPage` keeps its place in the tree bu
 - `PUT /sources/{sourceId}/content` answers `409 source_content_from_notion` for a `notion` source, checked after `404 source_not_found` and before the content checks.
 - `PATCH /sources/{sourceId}` on a `notion` source sets the `…Edited` flag of each of `title`, `knowledgeStatus` and `sessionNumber` whose value it changes (`03`).
 - `DELETE /sources/{sourceId}` on a `notion` source excludes its page (`03`).
-- `GET /sources/events` adds `notion-sync-changed` with `NotionSyncRunDto` whenever a run changes state or its counts move. A client loads `GET /notion` on reconnection, as it loads `GET /sources`. Sources created, updated and removed by a run arrive as the usual `source-changed` and `source-removed`.
+- `GET /sources/events` adds `notion-sync-changed` with `NotionSyncRunDto` whenever a run changes state or its counts move, and when a run is queued. The payload is the campaign's latest run when the event is written, so a burst of changes is sent as fewer events, never as stale ones. A client ignores event names it does not know, and loads `GET /notion` on reconnection, as it loads `GET /sources`. Sources created, updated and removed by a run arrive as the usual `source-changed` and `source-removed`.
 
 ## Chat (block 06)
 

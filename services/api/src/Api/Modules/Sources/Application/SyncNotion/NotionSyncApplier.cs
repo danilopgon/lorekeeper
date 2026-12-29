@@ -15,6 +15,7 @@ public sealed class NotionSyncApplier(
     INotionSyncRepository runs,
     ISourceRepository sources,
     ISourceEvents events,
+    INotionSyncEvents runEvents,
     IOptions<NotionSyncOptions> options,
     TimeProvider timeProvider)
 {
@@ -101,7 +102,7 @@ public sealed class NotionSyncApplier(
         if (link is { IsExcluded: true })
         {
             progress.Excluded++;
-            return await RecordAsync(run, progress, cancellationToken);
+            return await RecordCommittedAsync(run, progress, cancellationToken);
         }
 
         foreach (var kind in NotionStaging.Warnings(page))
@@ -362,13 +363,26 @@ public sealed class NotionSyncApplier(
         await sources.ReleaseAsync(cancellationToken);
         if (outcome == SourceSaveOutcome.Saved)
         {
+            runEvents.Changed(run.CampaignId);
             return true;
         }
 
         progress.Restore(before);
         progress.Warn(pageId, title, NotionWarningKinds.SourceProcessing);
-        await RecordAsync(run, progress, cancellationToken);
+        await RecordCommittedAsync(run, progress, cancellationToken);
         return false;
+    }
+
+    /// <summary>Records the counts outside any page's transaction, so they are committed and announced at once.</summary>
+    private async Task<bool> RecordCommittedAsync(ClaimedNotionSyncRun run, Progress progress, CancellationToken cancellationToken)
+    {
+        var recorded = await RecordAsync(run, progress, cancellationToken);
+        if (recorded)
+        {
+            runEvents.Changed(run.CampaignId);
+        }
+
+        return recorded;
     }
 
     private Task<bool> RecordAsync(ClaimedNotionSyncRun run, Progress progress, CancellationToken cancellationToken)

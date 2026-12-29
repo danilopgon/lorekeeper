@@ -1,4 +1,5 @@
 using Api.Modules.Sources.Application.Notion;
+using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Domain;
 using Api.SharedKernel;
 using MediatR;
@@ -11,6 +12,7 @@ public sealed class QueueNotionSyncHandler(
     INotionSettings settings,
     INotionRepository notion,
     INotionQueries queries,
+    INotionSyncEvents events,
     TimeProvider timeProvider) : IRequestHandler<QueueNotionSyncCommand, Result<NotionSyncRunDto>>
 {
     public async Task<Result<NotionSyncRunDto>> Handle(QueueNotionSyncCommand command, CancellationToken cancellationToken)
@@ -37,6 +39,7 @@ public sealed class QueueNotionSyncHandler(
             return NotionConnectionErrors.SyncInProgress;
         }
 
+        events.Changed(campaignId.Value);
         return await queries.LastRunAsync(campaignId.Value, cancellationToken)
             ?? throw new InvalidOperationException("A queued Notion sync run must be readable after it is saved.");
     }

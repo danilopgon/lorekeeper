@@ -27,3 +27,23 @@ public interface ISourceChanges
 }
 
 public sealed record SourceSignal(SourceKey Source, bool IsRemoval);
+
+/// <summary>
+/// Announces that a campaign's Notion sync run changed: its state, its counts or which run is the latest (`06`,
+/// <c>notion-sync-changed</c>). Call it only after the change is committed.
+/// </summary>
+public interface INotionSyncEvents
+{
+    void Changed(Guid campaignId);
+}
+
+/// <summary>
+/// Live Notion run signals of one campaign. Pending signals coalesce into one, since a subscriber reads the latest run
+/// when it handles a signal.
+/// </summary>
+public interface INotionSyncEventStream
+{
+    IAsyncEnumerable<NotionSyncSignal> SubscribeAsync(Guid campaignId, CancellationToken cancellationToken);
+}
+
+public sealed record NotionSyncSignal(Guid CampaignId);
