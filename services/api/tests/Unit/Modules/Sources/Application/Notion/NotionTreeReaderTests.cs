@@ -42,8 +42,25 @@ public sealed class NotionTreeReaderTests
 
     private static NotionBlock Toggle(params NotionBlock[] children) => new("toggle", "toggle", [new NotionText("Más")], children);
 
-    private static Task<Result<NotionTree>> Read(FakeNotion notion, int maxPages = 500) =>
-        new NotionTreeReader(notion).ReadAsync(Root, maxPages, null, CancellationToken.None);
+    /// <summary>A read tree with the pages the reader handed over, in order.</summary>
+    private sealed record ReadTree(NotionTree Tree, IReadOnlyList<NotionReadPage> Pages)
+    {
+        public bool Incomplete => Tree.Incomplete;
+        public IReadOnlySet<string> UnreadableContainers => Tree.UnreadableContainers;
+        public IReadOnlyList<string> RootWarnings => Tree.RootWarnings;
+        public string RootTitle => Tree.RootTitle;
+    }
+
+    private static async Task<Result<ReadTree>> Read(FakeNotion notion, int maxPages = 500)
+    {
+        var pages = new List<NotionReadPage>();
+        var tree = await new NotionTreeReader(notion).ReadAsync(Root, maxPages, (page, _, _) =>
+        {
+            pages.Add(page);
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+        return tree.IsSuccess ? new ReadTree(tree.Value, pages) : tree.Error!;
+    }
 
     [Fact]
     public async Task ChildPagesAnywhereInTheBlocksAndDatabaseRowsAreReadButNotTheRoot()
@@ -237,12 +254,13 @@ public sealed class NotionTreeReaderTests
         notion.Has("a", Page("c", "C"));
         var progress = new List<NotionReadProgress>();
 
-        await new NotionTreeReader(notion).ReadAsync(Root, 500, (step, _) =>
+        var tree = await new NotionTreeReader(notion).ReadAsync(Root, 500, (_, step, _) =>
         {
             progress.Add(step);
             return Task.CompletedTask;
         }, CancellationToken.None);
 
         progress.Should().Equal(new NotionReadProgress(3, 1), new NotionReadProgress(3, 2), new NotionReadProgress(3, 3));
+        tree.Value.PagesRead.Should().Be(3);
     }
 }

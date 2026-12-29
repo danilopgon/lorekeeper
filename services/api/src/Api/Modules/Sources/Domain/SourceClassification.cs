@@ -5,7 +5,10 @@ namespace Api.Modules.Sources.Domain;
 public enum SourceOrigin
 {
     File,
-    Paste
+    Paste,
+
+    /// <summary>Created by a Notion sync, which alone changes its text (`03`, Notion).</summary>
+    Notion
 }
 
 public enum SourceCategory

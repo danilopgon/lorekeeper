@@ -28,15 +28,28 @@ public static partial class NotionPageRenderer
         IReadOnlyList<NotionBlock> blocks,
         Func<string, string?> relatedTitle)
     {
-        var state = new RenderState();
-        var propertyLines = RenderProperties(properties, relatedTitle);
-        var body = JoinUnits(RenderBlocks(blocks, state));
+        var body = RenderBody(blocks);
+        return body with { Text = Compose(properties, body.Text, relatedTitle) };
+    }
 
-        var text = propertyLines.Count == 0
+    /// <summary>
+    /// The blocks alone, which need nothing from other pages: a sync renders them as each page is read and keeps
+    /// the properties for <see cref="Compose"/>, once every related title is known (`03`).
+    /// </summary>
+    public static RenderedNotionPage RenderBody(IReadOnlyList<NotionBlock> blocks)
+    {
+        var state = new RenderState();
+        return new RenderedNotionPage(JoinUnits(RenderBlocks(blocks, state)), state.Unsupported, state.UnreadableSyncedBlock);
+    }
+
+    /// <summary>The source text: the property lines, a blank line, then the body from <see cref="RenderBody"/>.</summary>
+    /// <param name="relatedTitle">The title of a related page, or null when the relation must leave it out (`03`).</param>
+    public static string Compose(IReadOnlyList<NotionProperty> properties, string body, Func<string, string?> relatedTitle)
+    {
+        var propertyLines = RenderProperties(properties, relatedTitle);
+        return propertyLines.Count == 0
             ? body
             : string.Join('\n', propertyLines) + (body.Length == 0 ? "" : "\n\n" + body);
-
-        return new RenderedNotionPage(text, state.Unsupported, state.UnreadableSyncedBlock);
     }
 
     private static List<string> RenderProperties(IReadOnlyList<NotionProperty> properties, Func<string, string?> relatedTitle) =>

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Api.SharedKernel;
 
 namespace Api.Modules.Sources.Application.Notion;
@@ -60,7 +61,20 @@ public sealed record NotionPage(string Id, string Title, bool InTrash, IReadOnly
 
 public sealed record NotionProperty(string Name, NotionPropertyValue Value);
 
-/// <summary>A property's value as Lorekeeper reads it (`03`, Rendering); every other type is <see cref="NotionIgnoredValue"/>.</summary>
+/// <summary>
+/// A property's value as Lorekeeper reads it (`03`, Rendering); every other type is <see cref="NotionIgnoredValue"/>.
+/// A sync stages it as JSON until every related title is known, so each kind has a fixed discriminator.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(NotionTextValue), "text")]
+[JsonDerivedType(typeof(NotionChoiceValue), "choice")]
+[JsonDerivedType(typeof(NotionChoicesValue), "choices")]
+[JsonDerivedType(typeof(NotionNumberValue), "number")]
+[JsonDerivedType(typeof(NotionDateValue), "date")]
+[JsonDerivedType(typeof(NotionCheckboxValue), "checkbox")]
+[JsonDerivedType(typeof(NotionPlainValue), "plain")]
+[JsonDerivedType(typeof(NotionRelationValue), "relation")]
+[JsonDerivedType(typeof(NotionIgnoredValue), "ignored")]
 public abstract record NotionPropertyValue;
 
 /// <summary>A text or title property.</summary>
