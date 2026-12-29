@@ -34,7 +34,8 @@ public static class ProposableSource
             ? new ProposalSource(source.CampaignId, source.SourceId, source.VersionId, session, status)
             : null;
 
-    public static bool ProposesAutomatically(PublishedSource source) => source.Bytes <= MaxAutomaticBytes && From(source) is not null;
+    public static bool ProposesAutomatically(PublishedSource source) =>
+        source.ProposesAutomatically && source.Bytes <= MaxAutomaticBytes && From(source) is not null;
 
     private static StateKnowledgeStatus? Status(KnowledgeStatusDto status) => status switch
     {

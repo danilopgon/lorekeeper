@@ -27,6 +27,7 @@ public static class NotionStaging
             ordinal,
             page.Id,
             page.ContainerId,
+            page.ParentPageId,
             page.Title,
             body?.Text,
             JsonSerializer.Serialize(page.Properties, Json),

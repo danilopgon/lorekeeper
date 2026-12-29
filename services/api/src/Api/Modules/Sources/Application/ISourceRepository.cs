@@ -10,6 +10,12 @@ public interface ISourceRepository
 {
     void Add(Source source, SourceVersion version, SourceIngestionJob job);
 
+    /// <summary>
+    /// Opens the unit of work's transaction without locking a source, so that writes to other Sources tables made in the
+    /// meantime commit or roll back with <see cref="SaveChangesAsync"/> (a Notion sync's page, `03`).
+    /// </summary>
+    Task BeginAsync(CancellationToken cancellationToken);
+
     /// <summary>Locks a non-removed source and loads its pending version and published content hash; null when it does not exist.</summary>
     Task<LockedSource?> LockAsync(Guid campaignId, Guid sourceId, CancellationToken cancellationToken);
 

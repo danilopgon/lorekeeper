@@ -7,11 +7,13 @@ namespace Api.Modules.Sources.Application.SyncNotion;
 
 /// <summary>
 /// One attempt of a claimed sync run (`03`, NotionSyncRun): reads the root's tree, staging each page as it is read, then
-/// finishes. Applying the staged pages to Sources comes in slice 3b of #105; until then a run changes no source.
+/// applies the staged pages to Sources (<see cref="NotionSyncApplier"/>) in the same attempt, since the containers it
+/// could not list are known only while it runs.
 /// </summary>
 public sealed class SyncNotionRootHandler(
     NotionTreeReader reader,
     INotionSyncRepository runs,
+    NotionSyncApplier applier,
     IOptions<NotionSyncOptions> options,
     TimeProvider timeProvider) : IRequestHandler<SyncNotionRootCommand, Result<NotionSyncOutcome>>
 {
@@ -47,9 +49,14 @@ public sealed class SyncNotionRootHandler(
         }
 
         var finished = timeProvider.GetUtcNow();
-        var rootWarnings = tree.Value.RootWarnings.Select(kind => new NotionSyncWarning(run.RootPageId, tree.Value.RootTitle, kind));
+        var rootWarnings = tree.Value.RootWarnings.Select(kind => new NotionSyncWarning(run.RootPageId, tree.Value.RootTitle, kind)).ToList();
         var summary = new NotionReadSummary(tree.Value.PagesRead, tree.Value.PagesRead, tree.Value.Incomplete, NotionStaging.SerializeWarnings(rootWarnings));
         if (!await runs.FinishReadingAsync(run, summary, finished + options.Value.Sync.Lease, finished, cancellationToken))
+        {
+            return NotionSyncOutcome.LostClaim;
+        }
+
+        if (!await applier.ApplyAsync(run, tree.Value, rootWarnings, cancellationToken))
         {
             return NotionSyncOutcome.LostClaim;
         }

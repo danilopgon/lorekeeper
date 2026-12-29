@@ -1,0 +1,72 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
+{
+    /// <inheritdoc />
+    public partial class NotionApply : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            // Staged pages have no parent before this version; no release wrote notion_pages yet, so it is empty.
+            migrationBuilder.Sql("DELETE FROM notion_staged_pages;");
+
+            migrationBuilder.AddColumn<bool>(
+                name: "proposes_automatically",
+                table: "source_versions",
+                type: "boolean",
+                nullable: false,
+                defaultValue: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "parent_page_id",
+                table: "notion_staged_pages",
+                type: "char(36)",
+                nullable: false,
+                defaultValue: "");
+
+            migrationBuilder.AddColumn<string>(
+                name: "parent_page_id",
+                table: "notion_pages",
+                type: "char(36)",
+                nullable: false,
+                defaultValue: "");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_notion_staged_pages_parent_page_id",
+                table: "notion_staged_pages",
+                sql: "parent_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_notion_pages_parent_page_id",
+                table: "notion_pages",
+                sql: "parent_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_notion_staged_pages_parent_page_id",
+                table: "notion_staged_pages");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_notion_pages_parent_page_id",
+                table: "notion_pages");
+
+            migrationBuilder.DropColumn(
+                name: "proposes_automatically",
+                table: "source_versions");
+
+            migrationBuilder.DropColumn(
+                name: "parent_page_id",
+                table: "notion_staged_pages");
+
+            migrationBuilder.DropColumn(
+                name: "parent_page_id",
+                table: "notion_pages");
+        }
+    }
+}

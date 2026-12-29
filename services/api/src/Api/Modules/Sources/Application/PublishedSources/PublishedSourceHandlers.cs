@@ -6,6 +6,9 @@ namespace Api.Modules.Sources.Application.PublishedSources;
 
 /// <summary>A non-removed source's published version with the metadata the source has now.</summary>
 /// <param name="Bytes">The published text's size in UTF-8.</param>
+/// <param name="ProposesAutomatically">
+/// False for the first version of a <c>notion</c> source, which a sync created: State never runs it on its own (`03`).
+/// </param>
 public sealed record PublishedSource(
     Guid CampaignId,
     Guid SourceId,
@@ -13,7 +16,8 @@ public sealed record PublishedSource(
     DateTimeOffset PublishedAt,
     KnowledgeStatusDto KnowledgeStatus,
     int? SessionNumber,
-    int Bytes);
+    int Bytes,
+    bool ProposesAutomatically);
 
 public sealed class GetPublishedSourceHandler(ISourceQueries sources) : IRequestHandler<GetPublishedSourceQuery, Result<PublishedSource?>>
 {

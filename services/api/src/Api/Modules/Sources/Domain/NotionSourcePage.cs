@@ -7,6 +7,7 @@ public sealed class NotionSourcePage
     {
         NotionPageId = null!;
         ContainerId = null!;
+        ParentPageId = null!;
         NotionTitle = null!;
     }
 
@@ -20,6 +21,9 @@ public sealed class NotionSourcePage
     /// <summary>The page or database whose listing contained the page at the last run that read it.</summary>
     public string ContainerId { get; private set; }
 
+    /// <summary>The page whose blocks held the page or its database at that run; a row's container is its database.</summary>
+    public string ParentPageId { get; private set; }
+
     /// <summary>The page's Notion title at the last run that read it; relations fall back to it.</summary>
     public string NotionTitle { get; private set; }
 
@@ -32,12 +36,27 @@ public sealed class NotionSourcePage
 
     public bool IsExcluded => ExcludedAt is not null;
 
-    public static NotionSourcePage Create(Guid campaignId, string notionPageId, Guid sourceId, string containerId, string notionTitle) => new()
+    public static NotionSourcePage Create(
+        Guid campaignId,
+        string notionPageId,
+        Guid sourceId,
+        string containerId,
+        string parentPageId,
+        string notionTitle) => new()
+        {
+            CampaignId = campaignId,
+            NotionPageId = notionPageId,
+            SourceId = sourceId,
+            ContainerId = containerId,
+            ParentPageId = parentPageId,
+            NotionTitle = notionTitle
+        };
+
+    /// <summary>Records where a run found the page and its title then.</summary>
+    public void Read(string containerId, string parentPageId, string notionTitle)
     {
-        CampaignId = campaignId,
-        NotionPageId = notionPageId,
-        SourceId = sourceId,
-        ContainerId = containerId,
-        NotionTitle = notionTitle
-    };
+        ContainerId = containerId;
+        ParentPageId = parentPageId;
+        NotionTitle = notionTitle;
+    }
 }

@@ -27,9 +27,17 @@ public static class SourceFormats
     /// <summary>A client-supplied file name is stored as text, which in PostgreSQL cannot hold U+0000.</summary>
     public static bool IsStorableFileName(string fileName) => !fileName.Contains((char)0);
 
-    /// <summary>Pasted text and .txt files are plain text; only Markdown file names enable heading-aware chunking.</summary>
-    public static SourceFormat ForVersion(SourceVersion version)
+    /// <summary>
+    /// Pasted text and .txt files are plain text; Markdown file names and Notion pages, which Lorekeeper renders as
+    /// Markdown (`03`, Notion), enable heading-aware chunking.
+    /// </summary>
+    public static SourceFormat ForVersion(SourceVersion version, SourceOrigin origin)
     {
+        if (origin == SourceOrigin.Notion)
+        {
+            return SourceFormat.Markdown;
+        }
+
         var format = FromFileName(version.FileName);
         return format.IsSuccess ? format.Value : SourceFormat.Text;
     }

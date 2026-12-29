@@ -1,6 +1,7 @@
 using Api.Modules.Sources.Application.Notion;
 using Api.Modules.Sources.Application.SyncNotion;
 using Api.Modules.Sources.Domain;
+using Api.Modules.Sources.Infrastructure.Ingestion;
 using Api.Modules.Sources.Infrastructure.Notion;
 using Api.Modules.Sources.Infrastructure.Persistence;
 using Api.SharedKernel;
@@ -23,7 +24,7 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _api = await SourcesApi.StartAsync(configureServices: services =>
+        _api = await SourcesApi.StartAsync(runWorker: false, configureServices: services =>
         {
             services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(NotionSyncWorker)));
             services.Replace(ServiceDescriptor.Scoped<INotionReader>(_ => _notion));
@@ -83,7 +84,7 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         run.FinishedAt.Should().NotBeNull();
         (await WithDbAsync(db => db.NotionStagedPages.CountAsync())).Should().Be(0, "a finished run keeps nothing staged");
         (await WithDbAsync(db => db.NotionConnections.SingleAsync())).RootTitle.Should().Be("Campaña");
-        (await _api.ListAsync(_campaignId.ToString())).Should().BeEmpty("applying comes in slice 3b");
+        (await _api.ListAsync(_campaignId.ToString())).Should().HaveCount(2);
     }
 
     [Fact]
@@ -220,6 +221,245 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
             .Which.ConstraintName.Should().Be("ix_notion_sync_runs_active_campaign");
     }
 
+    [Fact]
+    public async Task AFirstSyncCreatesNotionSourcesWhoseFirstVersionNeverProposesOnItsOwn()
+    {
+        var city = Id(2);
+        var database = Id(3);
+        var row = Id(4);
+        var emptyRow = Id(5);
+        var linkedView = Id(8);
+        _notion.Blocks[Root] =
+        [
+            ChildPage(city, "Ciudad de Varn"),
+            new NotionBlock(database, "child_database", [], [], ChildTitle: "Sesiones"),
+            new NotionBlock(linkedView, "child_database", [], [], ChildTitle: "Vista")
+        ];
+        _notion.Blocks[city] = [new NotionBlock("h", "heading_1", [new NotionText("Puerto")], []), Paragraph("Barcos")];
+        _notion.DataSources[database] = ["ds"];
+        _notion.Rows["ds"] =
+        [
+            new NotionPage(row, "Sesión 3", false, [
+                new NotionProperty("Estado", new NotionChoiceValue("Ocurrido")),
+                new NotionProperty("Sesión", new NotionNumberValue(3))
+            ]),
+            new NotionPage(emptyRow, "Vacía", false, [])
+        ];
+        _notion.Blocks[row] = [Paragraph("Llegada"), new NotionBlock("v", "video", [], [])];
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Created = 2, Empty = 1, Updated = 0, Unchanged = 0 });
+        (await WarningsAsync(run)).Should().BeEquivalentTo(new[]
+        {
+            (Root, NotionWarningKinds.DatabaseUnreadable, (string?)null),
+            (row, NotionWarningKinds.UnsupportedBlocks, (string?)"""{"video":1}""")
+        });
+        var sources = await WithDbAsync(db => db.Sources.AsNoTracking().ToListAsync());
+        sources.Should().OnlyContain(source => source.Origin == SourceOrigin.Notion);
+        var session = sources.Single(source => source.Title.Value == "Sesión 3");
+        session.KnowledgeStatus.Should().Be(KnowledgeStatus.Occurred);
+        session.SessionNumber.Should().Be(3);
+        (await LinksAsync()).Select(link => (link.NotionPageId, link.ContainerId, link.ParentPageId, link.NotionTitle))
+            .Should().BeEquivalentTo(new[] { (city, Root, Root, "Ciudad de Varn"), (row, database, Root, "Sesión 3") });
+        (await ProposesAutomaticallyAsync()).Should().Equal(false, false);
+
+        await PublishAsync();
+
+        var citySource = sources.Single(source => source.Title.Value == "Ciudad de Varn").Id;
+        (await WithDbAsync(db => db.Chunks.AsNoTracking()
+                .Where(chunk => db.Versions.Any(version => version.Id == chunk.SourceVersionId && version.SourceId == citySource))
+                .Select(chunk => chunk.HeadingPath)
+                .ToListAsync()))
+            .Should().ContainSingle().Which.Should().Equal("Puerto");
+    }
+
+    [Fact]
+    public async Task ALaterSyncQueuesOnlyWhatChangedAndKeepsTheFieldsTheOperatorEdited()
+    {
+        var city = Id(2);
+        var tavern = Id(3);
+        _notion.Blocks[Root] = [ChildPage(city, "Ciudad de Varn"), ChildPage(tavern, "Taberna")];
+        _notion.Blocks[city] = [Paragraph("El puerto")];
+        _notion.Blocks[tavern] = [Paragraph("Cerveza")];
+        await SyncAsync();
+        await PublishAsync();
+        await WithDbAsync(db => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE notion_pages SET title_edited = TRUE WHERE notion_page_id = {tavern}"));
+        await WithDbAsync(db => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE sources SET title = 'Mi taberna' WHERE id = (SELECT source_id FROM notion_pages WHERE notion_page_id = {tavern})"));
+        _notion.Blocks[Root] = [ChildPage(city, "Ciudad de Varn"), ChildPage(tavern, "Taberna del Faro")];
+        _notion.Blocks[city] = [Paragraph("El puerto nuevo")];
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { Created = 0, Updated = 1, Unchanged = 1 });
+        (await WarningsAsync(run)).Should().BeEmpty();
+        (await WithDbAsync(db => db.Sources.AsNoTracking().ToListAsync())).Select(source => source.Title.Value)
+            .Should().BeEquivalentTo("Ciudad de Varn", "Mi taberna");
+        (await LinksAsync()).Single(link => link.NotionPageId == tavern).NotionTitle.Should().Be("Taberna del Faro");
+        (await ProposesAutomaticallyAsync()).Should().Equal(
+            [false, false, true],
+            "only the city got a new version, and its source had already published one");
+    }
+
+    [Fact]
+    public async Task AGonePageIsRemovedOnlyByACompleteRunAndAnExcludedPageIsSkipped()
+    {
+        var kept = Id(2);
+        var gone = Id(3);
+        var excluded = Id(4);
+        _notion.Blocks[Root] = [ChildPage(kept, "A"), ChildPage(gone, "B"), ChildPage(excluded, "C")];
+        foreach (var page in new[] { kept, gone, excluded })
+        {
+            _notion.Blocks[page] = [Paragraph(page)];
+        }
+
+        await SyncAsync();
+        await WithDbAsync(db => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE notion_pages SET excluded_at = now() WHERE notion_page_id = {excluded}"));
+        _notion.Blocks[Root] = [ChildPage(kept, "A"), ChildPage(excluded, "C")];
+        _notion.BlockErrors[kept] = NotionErrors.Unavailable;
+
+        var incomplete = await SyncAsync();
+
+        incomplete.Should().BeEquivalentTo(new { Incomplete = true, Removed = 0, Excluded = 1, Unchanged = 1 });
+        (await LinksAsync()).Should().HaveCount(3, "an incomplete run removes nothing");
+
+        _notion.BlockErrors.Clear();
+        var complete = await SyncAsync();
+
+        complete.Should().BeEquivalentTo(new { Incomplete = false, Removed = 1, Excluded = 1, Unchanged = 1 });
+        (await LinksAsync()).Select(link => link.NotionPageId).Should().BeEquivalentTo(kept, excluded);
+        var removed = await WithDbAsync(db => db.Sources.AsNoTracking().Where(source => source.RemovedAt != null).ToListAsync());
+        removed.Should().ContainSingle().Which.Title.Value.Should().Be("B");
+        (await WithDbAsync(db => db.Versions.CountAsync(version => version.SourceId == removed[0].Id))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task PagesUnderAPageThatCannotBeListedKeepTheirSourcesDownTheWholeChain()
+    {
+        var page = Id(2);
+        var child = Id(3);
+        var database = Id(4);
+        var row = Id(5);
+        _notion.Blocks[Root] = [ChildPage(page, "P")];
+        _notion.Blocks[page] = [Paragraph("p"), ChildPage(child, "C")];
+        _notion.Blocks[child] = [Paragraph("c"), new NotionBlock(database, "child_database", [], [], ChildTitle: "D")];
+        _notion.DataSources[database] = ["ds"];
+        _notion.Rows["ds"] = [new NotionPage(row, "R", false, [])];
+        _notion.Blocks[row] = [Paragraph("r")];
+        (await SyncAsync()).Created.Should().Be(3);
+        _notion.BlockErrors[page] = NotionErrors.NotAccessible;
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Incomplete = false, Removed = 0, Unchanged = 1 });
+        (await WarningsAsync(run)).Select(warning => (warning.PageId, warning.Kind)).Should().BeEquivalentTo(new[]
+        {
+            (page, NotionWarningKinds.Unreadable),
+            (child, NotionWarningKinds.Unreadable),
+            (row, NotionWarningKinds.Unreadable)
+        });
+        (await LinksAsync()).Should().HaveCount(3);
+        (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task APageThatCannotBeWrittenKeepsItsPreviousVersionWithAWarning()
+    {
+        var changed = Id(2);
+        var emptied = Id(3);
+        var huge = Id(4);
+        var hugeNew = Id(5);
+        _notion.Blocks[Root] = [ChildPage(changed, "X"), ChildPage(emptied, "Y"), ChildPage(huge, "Z")];
+        _notion.Blocks[changed] = [Paragraph("x1")];
+        _notion.Blocks[emptied] = [Paragraph("y")];
+        _notion.Blocks[huge] = [Paragraph("z")];
+        await SyncAsync();
+        await PublishAsync();
+        var tooLarge = new NotionBlock("big", "paragraph", [new NotionText(new string('a', SourceText.MaxBytes + 1))], []);
+        _notion.Blocks[Root] = [ChildPage(changed, "X"), ChildPage(emptied, "Y"), ChildPage(huge, "Z"), ChildPage(hugeNew, "W")];
+        _notion.Blocks[changed] = [Paragraph("x2")];
+        _notion.Blocks[emptied] = [];
+        _notion.Blocks[huge] = [tooLarge];
+        _notion.Blocks[hugeNew] = [tooLarge];
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { Created = 0, Updated = 1, Empty = 1, Unchanged = 1 });
+        (await WarningsAsync(run)).Select(warning => (warning.PageId, warning.Kind)).Should().BeEquivalentTo(new[]
+        {
+            (emptied, NotionWarningKinds.BecameEmpty),
+            (huge, NotionWarningKinds.TooLarge),
+            (hugeNew, NotionWarningKinds.TooLarge)
+        });
+        (await WithDbAsync(db => db.Sources.CountAsync())).Should().Be(3, "a new page over 1 MiB is not written");
+
+        _notion.Blocks[changed] = [Paragraph("x3")];
+        var processing = await SyncAsync();
+
+        (await WarningsAsync(processing)).Should().Contain(warning => warning.PageId == changed && warning.Kind == NotionWarningKinds.SourceProcessing);
+
+        _notion.Blocks[changed] = [Paragraph("x2")];
+        var queuedAlready = await SyncAsync();
+
+        (await WarningsAsync(queuedAlready)).Should().NotContain(warning => warning.PageId == changed, "the waiting version already has that text");
+    }
+
+    [Fact]
+    public async Task ARetriedAttemptFindsTheSourcesItAlreadyCreatedAndCountsAgainFromZero()
+    {
+        _notion.Blocks[Root] = [ChildPage(Id(2), "A"), ChildPage(Id(3), "B")];
+        _notion.Blocks[Id(2)] = [Paragraph("a")];
+        _notion.Blocks[Id(3)] = [Paragraph("b")];
+        (await SyncAsync()).Created.Should().Be(2);
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync(
+            "UPDATE notion_sync_runs SET state = 'applying', lease_expires_at = now() - interval '1 minute', claim_id = gen_random_uuid()"));
+
+        (await RunNextAsync()).Should().BeTrue();
+
+        var run = await RunAsync();
+        run.Should().BeEquivalentTo(new { State = NotionSyncRunState.Succeeded, Attempts = 2, Created = 0, Unchanged = 2 });
+        (await WarningsAsync(run)).Should().BeEmpty();
+        (await WithDbAsync(db => db.Sources.CountAsync())).Should().Be(2);
+    }
+
+    /// <summary>Queues and runs one sync; only the latest run of a campaign is kept (`03`).</summary>
+    private async Task<NotionSyncRun> SyncAsync()
+    {
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync("DELETE FROM notion_sync_runs"));
+        await QueueAsync();
+        (await RunNextAsync()).Should().BeTrue();
+        return await RunAsync();
+    }
+
+    /// <summary>Processes every queued version, which publishes it.</summary>
+    private async Task PublishAsync()
+    {
+        var ingestion = _api.Services.GetRequiredService<SourceIngestionRunner>();
+        while (await ingestion.RunNextAsync(IngestionJobKind.Process, CancellationToken.None))
+        {
+        }
+    }
+
+    private Task<List<NotionSourcePage>> LinksAsync() => WithDbAsync(db => db.NotionPages.AsNoTracking().ToListAsync());
+
+    private Task<List<bool>> ProposesAutomaticallyAsync() => WithDbAsync(db => db.Database
+        .SqlQueryRaw<bool>("""SELECT proposes_automatically AS "Value" FROM source_versions ORDER BY created_at, id""")
+        .ToListAsync());
+
+    private static Task<List<(string PageId, string Kind, string? Detail)>> WarningsAsync(NotionSyncRun run)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse(run.Warnings);
+        return Task.FromResult(json.RootElement.EnumerateArray()
+            .Select(warning => (
+                warning.GetProperty("notionPageId").GetString()!,
+                warning.GetProperty("kind").GetString()!,
+                warning.GetProperty("detail").ValueKind == System.Text.Json.JsonValueKind.Null ? null : warning.GetProperty("detail").GetRawText().Replace(" ", "", StringComparison.Ordinal)))
+            .ToList());
+    }
+
     private Task QueueAsync() => WithDbAsync(db =>
     {
         db.NotionSyncRuns.Add(NotionSyncRun.Create(_campaignId, Root, DateTimeOffset.UtcNow.AddSeconds(-1)));
@@ -253,6 +493,8 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
 
         public Dictionary<string, IReadOnlyList<NotionPage>> Rows { get; } = [];
 
+        public Dictionary<string, Error> BlockErrors { get; } = [];
+
         public Func<string, Task> BeforeBlocks { get; set; } = _ => Task.CompletedTask;
 
         public Task<Result<NotionPage>> GetPageAsync(string pageId, CancellationToken cancellationToken) =>
@@ -261,6 +503,11 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         public async Task<Result<IReadOnlyList<NotionBlock>>> GetBlocksAsync(string pageId, CancellationToken cancellationToken)
         {
             await BeforeBlocks(pageId);
+            if (BlockErrors.TryGetValue(pageId, out var error))
+            {
+                return error;
+            }
+
             return Result<IReadOnlyList<NotionBlock>>.Success(Blocks.TryGetValue(pageId, out var blocks) ? blocks : []);
         }
 

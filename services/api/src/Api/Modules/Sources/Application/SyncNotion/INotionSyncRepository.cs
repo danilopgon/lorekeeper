@@ -20,6 +20,27 @@ public interface INotionSyncRepository
     /// <summary>Ends the reading: the run moves to applying with what the reading learnt.</summary>
     Task<bool> FinishReadingAsync(ClaimedNotionSyncRun run, NotionReadSummary summary, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The pages the run staged, without their bodies, in the order read.</summary>
+    Task<IReadOnlyList<NotionStagedTitle>> StagedTitlesAsync(ClaimedNotionSyncRun run, CancellationToken cancellationToken);
+
+    /// <summary>One staged page, read without tracking; null when the run no longer has it.</summary>
+    Task<NotionStagedPage?> StagedPageAsync(ClaimedNotionSyncRun run, int ordinal, CancellationToken cancellationToken);
+
+    /// <summary>The campaign's links between Notion pages and sources, read without tracking.</summary>
+    Task<IReadOnlyList<NotionSourcePage>> LinksAsync(Guid campaignId, CancellationToken cancellationToken);
+
+    /// <summary>Adds or updates a link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
+    void SaveLink(NotionSourcePage link, bool isNew);
+
+    /// <summary>Deletes a link in the Sources unit of work; <see cref="Application.ISourceRepository.SaveChangesAsync"/> saves it.</summary>
+    void DeleteLink(NotionSourcePage link);
+
+    /// <summary>
+    /// Records the applying's counts and warnings so far and renews the lease. Run inside the Sources transaction of the
+    /// page it counts, it commits with that page's writes, so a run that lost its claim changes no source.
+    /// </summary>
+    Task<bool> RecordAppliedAsync(ClaimedNotionSyncRun run, NotionApplySummary summary, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Marks the run succeeded, deletes its staged pages and keeps the root's title for display.</summary>
     Task<bool> SucceedAsync(ClaimedNotionSyncRun run, string rootTitle, DateTimeOffset now, CancellationToken cancellationToken);
 
@@ -32,6 +53,11 @@ public interface INotionSyncRepository
 public sealed record NotionSyncClaim(ClaimedNotionSyncRun? Run, IReadOnlyList<Guid> Exhausted);
 
 public sealed record ClaimedNotionSyncRun(Guid RunId, Guid ClaimId, Guid CampaignId, string RootPageId, int Attempts);
+
+public sealed record NotionStagedTitle(string NotionPageId, int Ordinal, string NotionTitle);
+
+/// <param name="Warnings">The run's warnings so far, as JSON (`06`, <c>NotionSyncRunDto.warnings</c>).</param>
+public sealed record NotionApplySummary(int Created, int Updated, int Unchanged, int Removed, int Excluded, int Empty, string Warnings);
 
 /// <param name="Warnings">The run's warnings so far, as JSON (`06`, <c>NotionSyncRunDto.warnings</c>).</param>
 public sealed record NotionReadSummary(int PagesFound, int PagesRead, bool Incomplete, string Warnings);
