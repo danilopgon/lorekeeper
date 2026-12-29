@@ -164,7 +164,11 @@ public sealed class NotionTreeReader(INotionReader notion)
                 }
 
                 walk.Unreadable(databaseId, rows.Error!);
-                walk.Warn(pageId, NotionWarningKinds.DatabaseUnreadable);
+                if (rows.Error != NotionErrors.Unavailable)
+                {
+                    walk.Warn(pageId, NotionWarningKinds.DatabaseUnreadable);
+                }
+
                 continue;
             }
 

@@ -44,7 +44,7 @@ public static partial class NotionPageRenderer
             .Select(property => (property.Name, Value: PropertyText(property.Value, relatedTitle)))
             .Where(property => !string.IsNullOrWhiteSpace(property.Value))
             .OrderBy(property => property.Name, StringComparer.Ordinal)
-            .Select(property => $"{OneLine(property.Name)}: {property.Value}")];
+            .Select(property => $"{EscapeLineStart(OneLine(property.Name))}: {property.Value}")];
 
     private static string? PropertyText(NotionPropertyValue value, Func<string, string?> relatedTitle) => value switch
     {
@@ -60,6 +60,12 @@ public static partial class NotionPageRenderer
     };
 
     private static string OneLine(string? value) => (value ?? "").ReplaceLineEndings(" ").Trim();
+
+    private static string EscapeLineStart(string line)
+    {
+        var atLineStart = true;
+        return EscapeLineStarts(line, ref atLineStart);
+    }
 
     private static string JoinUnits(List<Unit> units)
     {

@@ -182,6 +182,18 @@ public sealed class NotionApiClient(
     /// <summary>Reads whole the properties Notion returned cut (<c>has_more</c>): long relations and texts with many mentions.</summary>
     private async Task<Result<NotionPage>> CompletePropertiesAsync(NotionJson.ParsedPage page, CancellationToken cancellationToken)
     {
+        var title = page.Page.Title;
+        if (page.CutTitleId is { } titleId)
+        {
+            var whole = await ReadWholeAsync(page.Page.Id, titleId, new NotionTextValue([]), cancellationToken);
+            if (!whole.IsSuccess)
+            {
+                return whole.Error!;
+            }
+
+            title = string.Concat(((NotionTextValue)whole.Value).Text.Select(text => text.PlainText));
+        }
+
         var properties = new List<NotionProperty>(page.Properties.Count);
         foreach (var property in page.Properties)
         {
@@ -191,46 +203,58 @@ public sealed class NotionApiClient(
                 continue;
             }
 
-            var items = new List<JsonElement>();
-            var documents = new List<JsonDocument>();
-            try
+            var whole = await ReadWholeAsync(page.Page.Id, propertyId, property.Property.Value, cancellationToken);
+            if (!whole.IsSuccess)
             {
-                string? cursor = null;
-                do
-                {
-                    var path = $"pages/{Escape(page.Page.Id)}/properties/{Uri.EscapeDataString(propertyId)}?page_size={PageSize}"
-                        + (cursor is null ? "" : $"&start_cursor={Uri.EscapeDataString(cursor)}");
-                    var response = await SendAsync(HttpMethod.Get, path, null, cancellationToken);
-                    if (!response.IsSuccess)
-                    {
-                        return response.Error!;
-                    }
-
-                    documents.Add(response.Value);
-                    var root = response.Value.RootElement;
-                    if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
-                    {
-                        return NotionErrors.Failed;
-                    }
-
-                    items.AddRange(results.EnumerateArray());
-                    cursor = NotionJson.NextCursor(root);
-                }
-                while (cursor is not null);
-
-                properties.Add(new NotionProperty(property.Property.Name, NotionJson.PropertyItems(property.Property.Value, items)));
+                return whole.Error!;
             }
-            catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
-            {
-                return NotionErrors.Failed;
-            }
-            finally
-            {
-                documents.ForEach(document => document.Dispose());
-            }
+
+            properties.Add(new NotionProperty(property.Property.Name, whole.Value));
         }
 
-        return page.Page with { Properties = properties };
+        return page.Page with { Title = title, Properties = properties };
+    }
+
+    private async Task<Result<NotionPropertyValue>> ReadWholeAsync(string pageId, string propertyId, NotionPropertyValue cut, CancellationToken cancellationToken)
+    {
+        var items = new List<JsonElement>();
+        var documents = new List<JsonDocument>();
+        try
+        {
+            string? cursor = null;
+            do
+            {
+                // Notion returns property ids already percent-encoded (`%3AUPp`), as they go in the path.
+                var path = $"pages/{Escape(pageId)}/properties/{propertyId}?page_size={PageSize}"
+                    + (cursor is null ? "" : $"&start_cursor={Uri.EscapeDataString(cursor)}");
+                var response = await SendAsync(HttpMethod.Get, path, null, cancellationToken);
+                if (!response.IsSuccess)
+                {
+                    return response.Error!;
+                }
+
+                documents.Add(response.Value);
+                var root = response.Value.RootElement;
+                if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+                {
+                    return NotionErrors.Failed;
+                }
+
+                items.AddRange(results.EnumerateArray());
+                cursor = NotionJson.NextCursor(root);
+            }
+            while (cursor is not null);
+
+            return NotionJson.PropertyItems(cut, items);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            return NotionErrors.Failed;
+        }
+        finally
+        {
+            documents.ForEach(document => document.Dispose());
+        }
     }
 
     private static async Task<Result<T>> ParseAsync<T>(JsonDocument document, Func<JsonDocument, T> parse, CancellationToken cancellationToken)
@@ -303,9 +327,9 @@ public sealed class NotionApiClient(
                             return NotionErrors.Failed;
                     }
                 }
-                catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+                catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
-                    // A timeout or a network failure: transient.
+                    // A timeout or a network failure, also one that cuts a body short: transient.
                 }
             }
 

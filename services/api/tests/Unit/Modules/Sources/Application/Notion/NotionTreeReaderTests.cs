@@ -142,6 +142,38 @@ public sealed class NotionTreeReaderTests
     }
 
     [Fact]
+    public async Task UnavailableRowsMakeTheRunIncompleteWithoutAWarning()
+    {
+        var notion = new FakeNotion();
+        notion.Has(Root, Database("db"));
+        notion.Databases["db"] = Result<IReadOnlyList<string>>.Success(["ds"]);
+        notion.Rows["ds"] = NotionErrors.Unavailable;
+
+        var tree = (await Read(notion)).Value;
+
+        tree.Incomplete.Should().BeTrue();
+        tree.UnreadableContainers.Should().BeEquivalentTo(["db"]);
+        tree.RootWarnings.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("notion_rejected")]
+    [InlineData("notion_not_accessible")]
+    public async Task RowsNotionRefusesAreSkippedWithAWarningAndKept(string code)
+    {
+        var notion = new FakeNotion();
+        notion.Has(Root, Database("db"));
+        notion.Databases["db"] = Result<IReadOnlyList<string>>.Success(["ds"]);
+        notion.Rows["ds"] = code == NotionErrors.Rejected.Code ? NotionErrors.Rejected : NotionErrors.NotAccessible;
+
+        var tree = (await Read(notion)).Value;
+
+        tree.Incomplete.Should().BeFalse();
+        tree.UnreadableContainers.Should().BeEquivalentTo(["db"]);
+        tree.RootWarnings.Should().Equal(NotionWarningKinds.DatabaseUnreadable);
+    }
+
+    [Fact]
     public async Task MoreThanTheLimitFailsBeforeReadingTheRest()
     {
         var notion = new FakeNotion();

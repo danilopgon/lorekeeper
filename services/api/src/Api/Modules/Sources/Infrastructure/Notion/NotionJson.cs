@@ -14,7 +14,8 @@ public static class NotionJson
     public sealed record ParsedProperty(NotionProperty Property, string? CutPropertyId);
 
     /// <param name="Properties">Without the title, which is <see cref="NotionPage.Title"/>.</param>
-    public sealed record ParsedPage(NotionPage Page, IReadOnlyList<ParsedProperty> Properties);
+    /// <param name="CutTitleId">Set when Notion returned the title cut (<c>has_more</c>) and it must be read whole.</param>
+    public sealed record ParsedPage(NotionPage Page, IReadOnlyList<ParsedProperty> Properties, string? CutTitleId = null);
 
     public sealed record Listing<T>(IReadOnlyList<T> Items, string? NextCursor);
 
@@ -61,6 +62,7 @@ public static class NotionJson
     {
         Expect(page, "object", "page");
         var title = "";
+        string? cutTitle = null;
         var properties = new List<ParsedProperty>();
         foreach (var property in page.GetProperty("properties").EnumerateObject())
         {
@@ -68,19 +70,20 @@ public static class NotionJson
             if (type == "title")
             {
                 title = string.Concat(RichText(property.Value.GetProperty("title")).Select(text => text.PlainText));
+                cutTitle = CutId(property.Value);
                 continue;
             }
 
-            var cut = property.Value.TryGetProperty("has_more", out var more) && more.GetBoolean()
-                ? property.Value.GetProperty("id").GetString()
-                : null;
-            properties.Add(new ParsedProperty(new NotionProperty(property.Name, Property(type, property.Value)), cut));
+            properties.Add(new ParsedProperty(new NotionProperty(property.Name, Property(type, property.Value)), CutId(property.Value)));
         }
 
         var inTrash = Flag(page, "in_trash") || Flag(page, "archived");
         var parsed = new NotionPage(Id(page), title, inTrash, [.. properties.Select(property => property.Property)]);
-        return new ParsedPage(parsed, properties);
+        return new ParsedPage(parsed, properties, cutTitle);
     }
+
+    private static string? CutId(JsonElement property) =>
+        property.TryGetProperty("has_more", out var more) && more.GetBoolean() ? property.GetProperty("id").GetString() : null;
 
     /// <summary>A property's value from the items of the property endpoint, read whole.</summary>
     public static NotionPropertyValue PropertyItems(NotionPropertyValue cut, IReadOnlyList<JsonElement> items) => cut switch

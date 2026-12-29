@@ -137,6 +137,14 @@ public sealed class NotionPageRendererTests
     }
 
     [Fact]
+    public void APropertyNameNeverStartsABlock()
+    {
+        NotionPageRenderer.Render(
+            [new NotionProperty("# PJ", new NotionChoiceValue("Varn")), new NotionProperty("- Notas", new NotionChoiceValue("faro"))], [], _ => null).Text
+            .Should().Be("\\# PJ: Varn\n\\- Notas: faro");
+    }
+
+    [Fact]
     public void PropertiesComeFirstInOrdinalOrderWithTheirValues()
     {
         IReadOnlyList<NotionProperty> properties =

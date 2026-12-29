@@ -159,13 +159,13 @@ public sealed class NotionApiClientTests
     {
         const string page = """
             {"object":"page","id":"row","in_trash":false,"properties":{
-              "Lugares":{"id":"rel id","type":"relation","relation":[{"id":"a"}],"has_more":true}}}
+              "Lugares":{"id":"a%3Fb","type":"relation","relation":[{"id":"a"}],"has_more":true}}}
             """;
         var (client, stub) = Client((request, _) => request.RequestUri!.PathAndQuery switch
         {
             "/v1/pages/row" => Json(page),
-            "/v1/pages/row/properties/rel%20id?page_size=100" => Json(ListJson("""{"object":"property_item","type":"relation","relation":{"id":"a"}}""", next: "n")),
-            "/v1/pages/row/properties/rel%20id?page_size=100&start_cursor=n" => Json(ListJson("""{"object":"property_item","type":"relation","relation":{"id":"b"}}""")),
+            "/v1/pages/row/properties/a%3Fb?page_size=100" => Json(ListJson("""{"object":"property_item","type":"relation","relation":{"id":"a"}}""", next: "n")),
+            "/v1/pages/row/properties/a%3Fb?page_size=100&start_cursor=n" => Json(ListJson("""{"object":"property_item","type":"relation","relation":{"id":"b"}}""")),
             var other => throw new InvalidOperationException(other)
         });
 
@@ -173,6 +173,75 @@ public sealed class NotionApiClientTests
 
         ((NotionRelationValue)parsed.Properties.Single().Value).PageIds.Should().Equal("a", "b");
         stub.Requests.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task ACutTitleIsReadWholeThroughThePropertyEndpoint()
+    {
+        const string page = """
+            {"object":"page","id":"row","in_trash":false,"properties":{
+              "Nombre":{"id":"title","type":"title","title":[{"type":"text","plain_text":"Varn y"}],"has_more":true}}}
+            """;
+        const string item = """{"object":"property_item","type":"title","title":{"type":"text","plain_text":"TEXT"}}""";
+        var (client, _) = Client((request, _) => request.RequestUri!.PathAndQuery switch
+        {
+            "/v1/pages/row" => Json(page),
+            "/v1/pages/row/properties/title?page_size=100" => Json(ListJson(item.Replace("TEXT", "Varn y ", StringComparison.Ordinal), next: "n")),
+            "/v1/pages/row/properties/title?page_size=100&start_cursor=n" => Json(ListJson(item.Replace("TEXT", "El faro", StringComparison.Ordinal))),
+            var other => throw new InvalidOperationException(other)
+        });
+
+        var parsed = (await client.GetPageAsync("row", CancellationToken.None)).Value;
+
+        parsed.Title.Should().Be("Varn y El faro");
+        parsed.Properties.Should().BeEmpty();
+    }
+
+    private sealed class CutShortContent : HttpContent
+    {
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync(Encoding.UTF8.GetBytes("""{"object":"list","res"""));
+            throw new IOException("The connection was reset.");
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new CutShortStream());
+    }
+
+    private sealed class CutShortStream : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("The connection was reset.");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException<int>(new IOException("The connection was reset."));
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.FromException<int>(new IOException("The connection was reset."));
+    }
+
+    [Fact]
+    public async Task ABodyCutShortIsTransient()
+    {
+        var (client, stub) = Client((_, call) => call == 1
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new CutShortContent() }
+            : Json(ListJson("")));
+
+        (await client.GetBlocksAsync("p", CancellationToken.None)).IsSuccess.Should().BeTrue();
+        stub.Requests.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ABodyCutShortBeyondTheRetriesIsUnavailable()
+    {
+        var (client, _) = Client((_, _) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new CutShortContent() }, Options(maxRetries: 0));
+
+        (await client.GetBlocksAsync("p", CancellationToken.None)).Error.Should().Be(NotionErrors.Unavailable);
     }
 
     [Fact]
