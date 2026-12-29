@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Api.Modules.Sources.Application.Notion;
 using Api.Modules.Sources.Application.SyncNotion;
 using Api.Modules.Sources.Domain;
@@ -19,6 +20,7 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
     private static readonly string Root = Id(1);
 
     private readonly FakeNotionReader _notion = new();
+    private readonly BeforeStagedPage _beforeStagedPage = new();
     private SourcesApi _api = null!;
     private Guid _campaignId;
 
@@ -28,6 +30,8 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         {
             services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(NotionSyncWorker)));
             services.Replace(ServiceDescriptor.Scoped<INotionReader>(_ => _notion));
+            services.Replace(ServiceDescriptor.Scoped<INotionSyncRepository>(provider =>
+                new HookedSyncRepository(new NotionSyncRepository(provider.GetRequiredService<SourcesDbContext>()), _beforeStagedPage)));
         });
         _api.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NotionSyncOptions>>().Value.Sync.RetryBaseDelay = TimeSpan.Zero;
         _campaignId = Guid.Parse(await _api.CreateCampaignAsync("Corona de Ceniza"));
@@ -469,6 +473,80 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         (await WithDbAsync(db => db.Sources.CountAsync())).Should().Be(2);
     }
 
+    [Fact]
+    public async Task TheOperatorsEditsOfANotionSourceStopTheSyncFromWritingThoseFields()
+    {
+        var page = Id(2);
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad de Varn")];
+        _notion.Blocks[page] = [Paragraph("El puerto")];
+        await SyncAsync();
+        var sourceId = await SourceIdAsync(page);
+        (await _api.ListAsync(_campaignId.ToString())).Single()!["origin"]!.GetValue<string>().Should().Be("notion");
+
+        await PatchAsync(sourceId, new { title = "Varn", knowledgeStatus = "canon", sessionNumber = (int?)null, category = "characters_places" });
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad de Varn sesión 4")];
+        await SyncAsync();
+
+        var link = (await LinksAsync()).Single();
+        link.Should().BeEquivalentTo(new { TitleEdited = true, KnowledgeStatusEdited = true, SessionNumberEdited = false });
+        var source = await WithDbAsync(db => db.Sources.AsNoTracking().SingleAsync());
+        source.Title.Value.Should().Be("Varn");
+        source.KnowledgeStatus.Should().Be(KnowledgeStatus.Canon);
+        source.SessionNumber.Should().Be(4, "the session number was not edited, so it follows Notion's title");
+        source.Category.Should().Be(SourceCategory.CharactersPlaces);
+    }
+
+    [Fact]
+    public async Task AnEditCommittedWhileTheRunAppliesIsNotOverwrittenByTheRunsSnapshot()
+    {
+        var page = Id(2);
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad de Varn")];
+        _notion.Blocks[page] = [Paragraph("El puerto")];
+        await SyncAsync();
+        var sourceId = await SourceIdAsync(page);
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad nueva")];
+        _beforeStagedPage.Hook = () => PatchAsync(sourceId, new { title = "Varn" });
+
+        await SyncAsync();
+
+        (await LinksAsync()).Single().Should().BeEquivalentTo(new { TitleEdited = true, NotionTitle = "Ciudad nueva" });
+        (await WithDbAsync(db => db.Sources.AsNoTracking().SingleAsync())).Title.Value.Should().Be("Varn");
+    }
+
+    [Fact]
+    public async Task RemovingANotionSourceExcludesItsPageAndItsContentChangesOnlyThroughASync()
+    {
+        var page = Id(2);
+        _notion.Blocks[Root] = [ChildPage(page, "Ciudad de Varn")];
+        _notion.Blocks[page] = [Paragraph("El puerto")];
+        await SyncAsync();
+        var sourceId = await SourceIdAsync(page);
+
+        using var form = new MultipartFormDataContent { { new StringContent("Otro texto"), "text" } };
+        using var update = await _api.Client.PutAsync($"/api/campaigns/{_campaignId}/sources/{sourceId}/content", form);
+        update.StatusCode.Should().Be(System.Net.HttpStatusCode.Conflict);
+        (await update.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>())!["code"]!.GetValue<string>()
+            .Should().Be("source_content_from_notion");
+
+        using var removal = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/sources/{sourceId}");
+        removal.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
+        (await LinksAsync()).Single().IsExcluded.Should().BeTrue();
+
+        var run = await SyncAsync();
+
+        run.Should().BeEquivalentTo(new { Created = 0, Excluded = 1, Removed = 0 });
+        (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(0);
+    }
+
+    private async Task<string> SourceIdAsync(string notionPageId) =>
+        (await LinksAsync()).Single(link => link.NotionPageId == notionPageId).SourceId!.Value.ToString();
+
+    private async Task PatchAsync(string sourceId, object body)
+    {
+        using var response = await _api.Client.PatchAsJsonAsync($"/api/campaigns/{_campaignId}/sources/{sourceId}", body);
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+    }
+
     /// <summary>Queues and runs one sync; only the latest run of a campaign is kept (`03`).</summary>
     private async Task<NotionSyncRun> SyncAsync()
     {
@@ -524,6 +602,68 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
     {
         await using var scope = _api.Services.CreateAsyncScope();
         await action(scope.ServiceProvider.GetRequiredService<SourcesDbContext>());
+    }
+
+    /// <summary>Something to do once, as the run reads its first staged page to apply it.</summary>
+    private sealed class BeforeStagedPage
+    {
+        public Func<Task>? Hook { get; set; }
+
+        public async Task RunOnceAsync()
+        {
+            if (Hook is { } hook)
+            {
+                Hook = null;
+                await hook();
+            }
+        }
+    }
+
+    private sealed class HookedSyncRepository(INotionSyncRepository inner, BeforeStagedPage before) : INotionSyncRepository
+    {
+        public Task<NotionSyncClaim> ClaimNextAsync(DateTimeOffset now, TimeSpan lease, int maxAttempts, CancellationToken cancellationToken) =>
+            inner.ClaimNextAsync(now, lease, maxAttempts, cancellationToken);
+
+        public Task<bool> StartReadingAsync(ClaimedNotionSyncRun run, CancellationToken cancellationToken) =>
+            inner.StartReadingAsync(run, cancellationToken);
+
+        public Task<bool> StageAsync(
+            ClaimedNotionSyncRun run, NotionStagedPage page, int pagesFound, int pagesRead, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.StageAsync(run, page, pagesFound, pagesRead, leaseExpiresAt, now, cancellationToken);
+
+        public Task<bool> FinishReadingAsync(
+            ClaimedNotionSyncRun run, NotionReadSummary summary, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.FinishReadingAsync(run, summary, leaseExpiresAt, now, cancellationToken);
+
+        public Task<IReadOnlyList<NotionStagedTitle>> StagedTitlesAsync(ClaimedNotionSyncRun run, CancellationToken cancellationToken) =>
+            inner.StagedTitlesAsync(run, cancellationToken);
+
+        public async Task<NotionStagedPage?> StagedPageAsync(ClaimedNotionSyncRun run, int ordinal, CancellationToken cancellationToken)
+        {
+            await before.RunOnceAsync();
+            return await inner.StagedPageAsync(run, ordinal, cancellationToken);
+        }
+
+        public Task<IReadOnlyList<NotionSourcePage>> LinksAsync(Guid campaignId, CancellationToken cancellationToken) =>
+            inner.LinksAsync(campaignId, cancellationToken);
+
+        public Task<NotionSourcePage?> LinkAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken) =>
+            inner.LinkAsync(campaignId, notionPageId, cancellationToken);
+
+        public void AddLink(NotionSourcePage link) => inner.AddLink(link);
+
+        public void DeleteLink(NotionSourcePage link) => inner.DeleteLink(link);
+
+        public Task<bool> RecordAppliedAsync(
+            ClaimedNotionSyncRun run, NotionApplySummary summary, DateTimeOffset leaseExpiresAt, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.RecordAppliedAsync(run, summary, leaseExpiresAt, now, cancellationToken);
+
+        public Task<bool> SucceedAsync(ClaimedNotionSyncRun run, string rootTitle, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.SucceedAsync(run, rootTitle, now, cancellationToken);
+
+        public Task RecordFailureAsync(
+            ClaimedNotionSyncRun run, DateTimeOffset? retryAt, string? errorCode, DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.RecordFailureAsync(run, retryAt, errorCode, now, cancellationToken);
     }
 
     /// <summary>A workspace each test describes, with a hook to look at the database while a run reads.</summary>

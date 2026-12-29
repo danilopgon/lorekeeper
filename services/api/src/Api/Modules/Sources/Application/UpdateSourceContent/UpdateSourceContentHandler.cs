@@ -15,8 +15,9 @@ public sealed class UpdateSourceContentHandler(
     TimeProvider timeProvider) : IRequestHandler<UpdateSourceContentCommand, Result<SourceContentUpdateDto>>
 {
     public const string ProcessingCode = "source_processing";
+    public const string FromNotionCode = "source_content_from_notion";
 
-    /// <summary>Checks in the order documented in `06`: route, shape, existence, content, overlap, then identical content.</summary>
+    /// <summary>Checks in the order documented in `06`: route, shape, existence, origin, content, overlap, then identical content.</summary>
     public async Task<Result<SourceContentUpdateDto>> Handle(UpdateSourceContentCommand command, CancellationToken cancellationToken)
     {
         var key = await lookup.FindSourceKeyAsync(command.CampaignId, command.SourceId, cancellationToken);
@@ -34,6 +35,12 @@ public sealed class UpdateSourceContentHandler(
         if (!locked.IsSuccess)
         {
             return locked.Error!;
+        }
+
+        if (locked.Value.Source.Origin == SourceOrigin.Notion)
+        {
+            await sources.ReleaseAsync(cancellationToken);
+            return Error.Conflict(FromNotionCode, "A Notion source's content changes only through a sync.");
         }
 
         var content = ReadContent(command);

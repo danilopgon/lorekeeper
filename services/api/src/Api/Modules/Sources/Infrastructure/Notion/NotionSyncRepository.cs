@@ -124,17 +124,10 @@ public sealed class NotionSyncRepository(SourcesDbContext dbContext) : INotionSy
     public async Task<IReadOnlyList<NotionSourcePage>> LinksAsync(Guid campaignId, CancellationToken cancellationToken) =>
         await dbContext.NotionPages.AsNoTracking().Where(page => page.CampaignId == campaignId).ToListAsync(cancellationToken);
 
-    public void SaveLink(NotionSourcePage link, bool isNew)
-    {
-        if (isNew)
-        {
-            dbContext.NotionPages.Add(link);
-        }
-        else
-        {
-            dbContext.NotionPages.Update(link);
-        }
-    }
+    public Task<NotionSourcePage?> LinkAsync(Guid campaignId, string notionPageId, CancellationToken cancellationToken) =>
+        dbContext.NotionPages.SingleOrDefaultAsync(page => page.CampaignId == campaignId && page.NotionPageId == notionPageId, cancellationToken);
+
+    public void AddLink(NotionSourcePage link) => dbContext.NotionPages.Add(link);
 
     public void DeleteLink(NotionSourcePage link) => dbContext.NotionPages.Remove(link);
 

@@ -50,6 +50,16 @@ public sealed class EditSourceHandler(
             knowledgeStatus?.Value ?? source.KnowledgeStatus,
             sessionNumber is null ? source.SessionNumber : sessionNumber.Value);
 
+        var titleChanged = edited.Title != source.Title;
+        var statusChanged = edited.KnowledgeStatus != source.KnowledgeStatus;
+        var sessionChanged = edited.SessionNumber != source.SessionNumber;
+        if (source.Origin == SourceOrigin.Notion && (titleChanged || statusChanged || sessionChanged)
+            && await sources.FindNotionPageAsync(source, cancellationToken) is { } page)
+        {
+            // From now on the sync leaves these fields as the operator set them (`03`, NotionPage).
+            page.MarkEdited(titleChanged, statusChanged, sessionChanged);
+        }
+
         if (source.Edit(edited, timeProvider.GetUtcNow()))
         {
             await sources.SaveChangesAsync(cancellationToken);

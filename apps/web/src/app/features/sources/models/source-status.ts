@@ -92,5 +92,12 @@ export function sessionLabel(sessionNumber: SourceDto['sessionNumber']): string 
 
 /** Spanish label of where a source came from. */
 export function originLabel(origin: SourceOriginDto): string {
-  return origin === 'file' ? 'Archivo' : 'Texto pegado';
+  switch (origin) {
+    case 'file':
+      return 'Archivo';
+    case 'paste':
+      return 'Texto pegado';
+    case 'notion':
+      return 'Notion';
+  }
 }

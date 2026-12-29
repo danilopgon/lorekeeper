@@ -26,7 +26,8 @@ public sealed record SourceSemanticIndexDto(SourceSemanticIndexStateDto State, s
 public enum SourceOriginDto
 {
     [JsonStringEnumMemberName("file")] File,
-    [JsonStringEnumMemberName("paste")] Paste
+    [JsonStringEnumMemberName("paste")] Paste,
+    [JsonStringEnumMemberName("notion")] Notion
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<SourceCategoryDto>))]
