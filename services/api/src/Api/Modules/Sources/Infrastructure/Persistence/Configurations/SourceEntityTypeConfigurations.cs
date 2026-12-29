@@ -295,7 +295,11 @@ internal sealed class NotionStagedPageEntityTypeConfiguration : IEntityTypeConfi
 {
     public void Configure(EntityTypeBuilder<NotionStagedPage> builder)
     {
-        builder.ToTable("notion_staged_pages");
+        builder.ToTable("notion_staged_pages", table =>
+        {
+            table.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", NotionIds.SqlCheck("notion_page_id"));
+            table.HasCheckConstraint("ck_notion_staged_pages_container_id", NotionIds.SqlCheck("container_id"));
+        });
 
         builder.HasKey(page => new { page.RunId, page.NotionPageId });
         builder.HasIndex(page => new { page.RunId, page.Ordinal }).IsUnique();

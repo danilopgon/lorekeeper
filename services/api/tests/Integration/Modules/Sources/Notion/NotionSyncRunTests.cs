@@ -96,7 +96,13 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         [
             new NotionProperty("Estado", new NotionChoiceValue("Ocurrido")),
             new NotionProperty("Lugares", new NotionRelationValue([Id(9)])),
-            new NotionProperty("Texto", new NotionTextValue([new NotionText("Varn", Bold: true)]))
+            new NotionProperty("Texto", new NotionTextValue([new NotionText("Varn", Bold: true)])),
+            new NotionProperty("Etiquetas", new NotionChoicesValue(["puerto", "faro"])),
+            new NotionProperty("Sesión", new NotionNumberValue(3.5m)),
+            new NotionProperty("Fecha", new NotionDateValue("2026-10-12", "2026-10-13")),
+            new NotionProperty("Hecho", new NotionCheckboxValue(true)),
+            new NotionProperty("Web", new NotionPlainValue("https://example.com")),
+            new NotionProperty("Doble", new NotionIgnoredValue("formula"))
         ];
         _notion.Blocks[Root] = [new NotionBlock(database, "child_database", [], [], ChildTitle: "Sesiones")];
         _notion.DataSources[database] = ["ds"];
@@ -118,7 +124,7 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         staged!.ContainerId.Should().Be(database);
         NotionPageRenderer.Compose(NotionStaging.Properties(staged), "", _ => "El faro")
             .Should().Be(NotionPageRenderer.Compose(properties, "", _ => "El faro"))
-            .And.Contain("Lugares: El faro").And.Contain("Texto: **Varn**");
+            .And.Contain("Lugares: El faro").And.Contain("Texto: **Varn**").And.Contain("Fecha: 2026-10-12 → 2026-10-13");
         NotionStaging.Unsupported(staged).Should().Equal(new Dictionary<string, int> { ["video"] = 1 });
         NotionStaging.Warnings(staged).Should().Equal(NotionWarningKinds.SyncedBlockUnreadable);
         (await RunAsync()).State.Should().Be(NotionSyncRunState.Succeeded);

@@ -52,8 +52,8 @@ public sealed class NotionSyncRunner(
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            var transient = TransientFailure.Is(exception);
-            await RecordFailureAsync(run, transient, transient ? NotionSyncRun.UnavailableCode : NotionSyncRun.FailedCode, exception.GetType().FullName!, cancellationToken);
+            // A database failure is retried, but it is not Notion's: once the retries run out it is notion_sync_failed (`06`).
+            await RecordFailureAsync(run, TransientFailure.Is(exception), NotionSyncRun.FailedCode, exception.GetType().FullName!, cancellationToken);
         }
 
         return true;

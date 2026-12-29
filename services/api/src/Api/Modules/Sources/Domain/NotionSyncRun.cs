@@ -15,8 +15,6 @@ public enum NotionSyncRunState
 /// </summary>
 public sealed class NotionSyncRun
 {
-    public const string UnavailableCode = "notion_unavailable";
-    public const string UnauthorizedCode = "notion_unauthorized";
     public const string FailedCode = "notion_sync_failed";
 
     private NotionSyncRun()

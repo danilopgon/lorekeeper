@@ -31,7 +31,10 @@ public sealed class NotionSyncRunOptions
 {
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
 
-    /// <summary>Renewed between pages, so it only has to outlast the reading of one page with its retries.</summary>
+    /// <summary>
+    /// Renewed each time a page is staged, so it has to outlast the reading of one page with its retries, including the
+    /// rows of every database that page shows.
+    /// </summary>
     public TimeSpan Lease { get; set; } = TimeSpan.FromMinutes(5);
 
     public int MaxAttempts { get; set; } = 3;

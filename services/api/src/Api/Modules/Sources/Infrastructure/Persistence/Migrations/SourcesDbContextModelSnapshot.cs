@@ -162,7 +162,12 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                     b.HasIndex("RunId", "Ordinal")
                         .IsUnique();
 
-                    b.ToTable("notion_staged_pages", (string)null);
+                    b.ToTable("notion_staged_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_notion_staged_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+
+                            t.HasCheckConstraint("ck_notion_staged_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+                        });
                 });
 
             modelBuilder.Entity("Api.Modules.Sources.Domain.NotionSyncRun", b =>

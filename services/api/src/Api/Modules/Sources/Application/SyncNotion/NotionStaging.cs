@@ -11,7 +11,8 @@ public sealed record NotionSyncWarning(string NotionPageId, string Title, string
 /// <summary>How a page read by a sync is staged until the whole tree is known (`03`, NotionSyncRun).</summary>
 public static class NotionStaging
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // jsonb stores an object's keys shortest first, so a value's "kind" may come back after its other keys.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { AllowOutOfOrderMetadataProperties = true };
 
     public static NotionStagedPage Stage(Guid runId, Guid campaignId, int ordinal, NotionReadPage page)
     {

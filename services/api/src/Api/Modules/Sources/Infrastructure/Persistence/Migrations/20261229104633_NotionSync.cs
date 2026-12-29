@@ -111,6 +111,8 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_notion_staged_pages", x => new { x.run_id, x.notion_page_id });
+                    table.CheckConstraint("ck_notion_staged_pages_container_id", "container_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
+                    table.CheckConstraint("ck_notion_staged_pages_notion_page_id", "notion_page_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'");
                     table.ForeignKey(
                         name: "fk_notion_staged_pages_run",
                         column: x => x.run_id,

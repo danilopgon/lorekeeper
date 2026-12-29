@@ -37,7 +37,7 @@ public sealed class NotionSyncRepository(SourcesDbContext dbContext) : INotionSy
                 SELECT id
                 FROM notion_sync_runs
                 WHERE (state = 'queued' AND next_attempt_at <= {now})
-                    OR (state IN ('reading', 'applying') AND lease_expires_at < {now})
+                    OR (state IN ('reading', 'applying') AND lease_expires_at < {now} AND attempts < {maxAttempts})
                 ORDER BY next_attempt_at
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED)
