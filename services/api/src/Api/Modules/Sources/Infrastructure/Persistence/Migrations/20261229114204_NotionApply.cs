@@ -57,6 +57,9 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Links of pages that never became a source cannot keep a required source_id.
+            migrationBuilder.Sql("DELETE FROM notion_pages WHERE source_id IS NULL;");
+
             migrationBuilder.DropCheckConstraint(
                 name: "ck_notion_staged_pages_parent_page_id",
                 table: "notion_staged_pages");
