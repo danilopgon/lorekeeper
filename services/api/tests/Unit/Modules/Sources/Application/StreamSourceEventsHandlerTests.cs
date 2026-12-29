@@ -115,6 +115,29 @@ public sealed class StreamSourceEventsHandlerTests
         (await next).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task DisconnectingReleasesBothSubscriptions()
+    {
+        var sourceHub = new Api.Modules.Sources.Infrastructure.Events.SourceEventHub();
+        var notionHub = new Api.Modules.Sources.Infrastructure.Events.NotionSyncEventHub();
+        var handler = new StreamSourceEventsHandler(new SourceLookup(_campaigns), sourceHub, _queries, notionHub, _notion);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var result = await handler.Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), stop.Token);
+        var messages = result.Value!.GetAsyncEnumerator(stop.Token);
+        var next = messages.MoveNextAsync();
+        while (sourceHub.SubscriberCount(CampaignId) == 0 || notionHub.SubscriberCount(CampaignId) == 0)
+        {
+            await Task.Delay(10, stop.Token);
+        }
+
+        await stop.CancelAsync();
+        await FluentActions.Awaiting(async () => await next).Should().ThrowAsync<OperationCanceledException>();
+        await messages.DisposeAsync();
+
+        sourceHub.SubscriberCount(CampaignId).Should().Be(0);
+        notionHub.SubscriberCount(CampaignId).Should().Be(0);
+    }
+
     private async Task<List<SourceEventMessage>> ReadAllAsync()
     {
         var result = await Handler().Handle(new StreamSourceEventsQuery(CampaignId.ToString("D")), CancellationToken.None);
