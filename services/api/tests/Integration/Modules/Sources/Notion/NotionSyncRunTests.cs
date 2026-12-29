@@ -405,6 +405,13 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         var queuedAlready = await SyncAsync();
 
         (await WarningsAsync(queuedAlready)).Should().NotContain(warning => warning.PageId == changed, "the waiting version already has that text");
+
+        _notion.Blocks[changed] = [Paragraph("x1")];
+        var reverted = await SyncAsync();
+
+        (await WarningsAsync(reverted)).Should().Contain(
+            warning => warning.PageId == changed && warning.Kind == NotionWarningKinds.SourceProcessing,
+            "the waiting version would publish over the text Notion has again");
     }
 
     [Fact]

@@ -162,6 +162,7 @@ public sealed class NotionSyncApplier(
         var version = SourceVersion.FromNotion(source, text.Value, now);
 
         await sources.BeginAsync(cancellationToken);
+        var before = progress.Snapshot();
         progress.Created++;
         if (!await RecordAsync(run, progress, cancellationToken))
         {
@@ -173,8 +174,11 @@ public sealed class NotionSyncApplier(
         runs.SaveLink(
             NotionSourcePage.Create(run.CampaignId, page.NotionPageId, source.Id, page.ContainerId, page.ParentPageId, page.NotionTitle),
             isNew: true);
-        await sources.SaveChangesAsync(cancellationToken);
-        events.Changed(new SourceKey(run.CampaignId, source.Id));
+        if (await SaveAsync(run, page, progress, before, cancellationToken))
+        {
+            events.Changed(new SourceKey(run.CampaignId, source.Id));
+        }
+
         return true;
     }
 
@@ -197,6 +201,7 @@ public sealed class NotionSyncApplier(
 
         var source = locked.Source;
         var now = timeProvider.GetUtcNow();
+        var before = progress.Snapshot();
         var edited = source.Edit(
             new SourceMetadata(
                 link.TitleEdited ? source.Title : ToSourceMetadata(metadata, source.Category).Title,
@@ -212,7 +217,15 @@ public sealed class NotionSyncApplier(
             becameEmpty = text.Error!.Code == SourceText.EmptyCode;
             progress.Warn(page.NotionPageId, page.NotionTitle, becameEmpty ? NotionWarningKinds.BecameEmpty : NotionWarningKinds.TooLarge);
         }
-        else if (text.Value.ContentHash != locked.PublishedContentHash)
+        else if (text.Value.ContentHash == locked.PublishedContentHash)
+        {
+            // Back to the published text while another version waits: that version would publish over it.
+            if (locked.Pending is { Job.IsActive: true } waiting && waiting.Version.ContentHash != text.Value.ContentHash)
+            {
+                progress.Warn(page.NotionPageId, page.NotionTitle, NotionWarningKinds.SourceProcessing);
+            }
+        }
+        else
         {
             if (locked.Pending is { Job.IsActive: true } pending)
             {
@@ -257,7 +270,7 @@ public sealed class NotionSyncApplier(
 
         link.Read(page.ContainerId, page.ParentPageId, page.NotionTitle);
         runs.SaveLink(link, isNew: false);
-        if (await sources.SaveChangesAsync(cancellationToken) == SourceSaveOutcome.Saved && (edited || queued))
+        if (await SaveAsync(run, page, progress, before, cancellationToken) && (edited || queued))
         {
             events.Changed(new SourceKey(run.CampaignId, source.Id));
         }
@@ -270,6 +283,7 @@ public sealed class NotionSyncApplier(
     {
         var locked = link.IsExcluded ? null : await sources.LockAsync(run.CampaignId, link.SourceId, cancellationToken);
         await sources.BeginAsync(cancellationToken);
+        var before = progress.Snapshot();
         if (locked is not null)
         {
             locked.Source.Remove(timeProvider.GetUtcNow());
@@ -284,12 +298,35 @@ public sealed class NotionSyncApplier(
         }
 
         runs.DeleteLink(link);
-        if (await sources.SaveChangesAsync(cancellationToken) == SourceSaveOutcome.Saved && locked is not null)
+        if (await SaveAsync(run, link.NotionPageId, link.NotionTitle, progress, before, cancellationToken) && locked is not null)
         {
             events.Removed(new SourceKey(run.CampaignId, link.SourceId));
         }
 
         return true;
+    }
+
+    private Task<bool> SaveAsync(ClaimedNotionSyncRun run, NotionStagedPage page, Progress progress, Progress.Counts before, CancellationToken cancellationToken) =>
+        SaveAsync(run, page.NotionPageId, page.NotionTitle, progress, before, cancellationToken);
+
+    /// <summary>
+    /// Commits one page and forgets what it tracked, so a run never holds the pages it applied. A save discarded by a
+    /// concurrent change rolls the page back: its counts are undone and the next sync applies it.
+    /// </summary>
+    private async Task<bool> SaveAsync(
+        ClaimedNotionSyncRun run, string pageId, string title, Progress progress, Progress.Counts before, CancellationToken cancellationToken)
+    {
+        var outcome = await sources.SaveChangesAsync(cancellationToken);
+        await sources.ReleaseAsync(cancellationToken);
+        if (outcome == SourceSaveOutcome.Saved)
+        {
+            return true;
+        }
+
+        progress.Restore(before);
+        progress.Warn(pageId, title, NotionWarningKinds.SourceProcessing);
+        await RecordAsync(run, progress, cancellationToken);
+        return false;
     }
 
     private Task<bool> RecordAsync(ClaimedNotionSyncRun run, Progress progress, CancellationToken cancellationToken)
@@ -315,6 +352,17 @@ public sealed class NotionSyncApplier(
         public int Removed { get; set; }
         public int Excluded { get; set; }
         public int Empty { get; set; }
+
+        public readonly record struct Counts(int Created, int Updated, int Unchanged, int Removed, int Excluded, int Empty, int Warnings);
+
+        public Counts Snapshot() => new(Created, Updated, Unchanged, Removed, Excluded, Empty, _warnings.Count);
+
+        public void Restore(Counts counts)
+        {
+            (Created, Updated, Unchanged, Removed, Excluded, Empty) =
+                (counts.Created, counts.Updated, counts.Unchanged, counts.Removed, counts.Excluded, counts.Empty);
+            _warnings.RemoveRange(counts.Warnings, _warnings.Count - counts.Warnings);
+        }
 
         public void Warn(string pageId, string title, string kind, IReadOnlyDictionary<string, int>? detail = null) =>
             _warnings.Add(new NotionSyncWarning(pageId, title, kind, detail));
