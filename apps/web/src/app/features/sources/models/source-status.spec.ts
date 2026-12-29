@@ -26,6 +26,19 @@ describe('describeSourceStatus', () => {
     });
   });
 
+  it('never offers Actualizar contenido for a Notion source', () => {
+    expect(describeSourceStatus({ ...source(null, 'available'), origin: 'notion' })).toMatchObject({
+      label: 'Disponible',
+      canUpdate: false,
+    });
+    expect(
+      describeSourceStatus({
+        ...source({ state: 'failed', errorCode: 'source_processing_failed' }),
+        origin: 'notion',
+      }),
+    ).toMatchObject({ canRetry: true, canUpdate: false });
+  });
+
   it('shows an available source with nothing pending', () => {
     expect(describeSourceStatus(source(null, 'available'))).toMatchObject({
       label: 'Disponible',

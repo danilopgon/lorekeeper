@@ -423,6 +423,41 @@ describe('SourceWorkspaceComponent', () => {
     expect(document.activeElement?.id).toBe('workspace-section-heading');
   });
 
+  it('offers a Notion source no content update and says removing it excludes its page', async () => {
+    await flushList([{ ...source({ title: 'Ciudad de Varn' }), origin: 'notion' }]);
+
+    expect(rowText()).toContain('Notion ·');
+    expect(buttons()).not.toContain('Actualizar contenido');
+    click('Editar datos');
+    await settle();
+    expect(rowText()).toContain('Sincronizar dejará de escribirlos desde Notion.');
+    expect(element('app-source-row button[type="submit"]').getAttribute('aria-describedby')).toBe(
+      `edit-notion-note-${sourceId}`,
+    );
+    click('Cancelar');
+    await settle();
+    click('Quitar');
+    await settle();
+
+    expect(rowText()).toContain(
+      'La página no se volverá a importar hasta que la incluyas de nuevo desde la vista de Notion.',
+    );
+  });
+
+  it('shows neither Notion note for a pasted source', async () => {
+    await flushList([source({ title: 'Sesión 1' })]);
+
+    click('Editar datos');
+    await settle();
+    expect(rowText()).not.toContain('Notion');
+    click('Cancelar');
+    await settle();
+    click('Quitar');
+    await settle();
+
+    expect(rowText()).not.toContain('Notion');
+  });
+
   it('ignores events of another campaign', async () => {
     await flushList([]);
 

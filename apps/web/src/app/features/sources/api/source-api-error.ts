@@ -39,6 +39,8 @@ const messages: Readonly<Record<string, string>> = {
   source_file_name_invalid: 'El nombre del archivo no es válido.',
   source_file_type_unsupported: 'Solo se admiten archivos .md, .markdown y .txt.',
   source_content_part_invalid: 'Envía un archivo o un texto, no ambos.',
+  source_content_from_notion:
+    'El texto de una fuente de Notion solo cambia al sincronizar. Edita la página en Notion.',
   source_processing: 'Esta fuente aún se está procesando. Espera a que termine para actualizarla.',
   source_retry_unavailable: 'No hay nada que reintentar en esta fuente.',
   source_not_found: 'Esta fuente ya no existe.',
