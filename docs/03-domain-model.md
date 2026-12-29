@@ -177,7 +177,7 @@ Links a Notion page to a source, one per `(campaignId, notionPageId)`.
 | Field | Rule |
 | --- | --- |
 | `campaignId`, `notionPageId` | Required; unique together. The same page under two campaigns has two independent rows and sources (US-06). |
-| `sourceId` | The source it created, in the same campaign. |
+| `sourceId` | The source it created, in the same campaign; none while the page has no source (no text, over 1 MiB or blocks unreadable). Every page a run reads keeps its `NotionPage`, so the chain of containers stays known through pages that are not sources. |
 | `containerId` | The page or database whose listing contained the page at the last run that read it. |
 | `parentPageId` | The page whose blocks held the page, or held the database that listed it, at that run. For a child page it equals `containerId`; for a database row it keeps the chain to the page above the database (Unreadable containers). |
 | `notionTitle` | The page's Notion title at the last run that read it; relations fall back to it (Rendering). |

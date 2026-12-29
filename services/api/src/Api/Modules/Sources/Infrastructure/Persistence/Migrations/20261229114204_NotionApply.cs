@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -26,6 +27,14 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                 type: "char(36)",
                 nullable: false,
                 defaultValue: "");
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "source_id",
+                table: "notion_pages",
+                type: "uuid",
+                nullable: true,
+                oldClrType: typeof(Guid),
+                oldType: "uuid");
 
             migrationBuilder.AddColumn<string>(
                 name: "parent_page_id",
@@ -67,6 +76,16 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
             migrationBuilder.DropColumn(
                 name: "parent_page_id",
                 table: "notion_pages");
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "source_id",
+                table: "notion_pages",
+                type: "uuid",
+                nullable: false,
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
         }
     }
 }

@@ -16,7 +16,11 @@ public sealed class NotionSourcePage
     /// <summary>A lowercase dashed UUID; only meaningful together with <see cref="CampaignId"/>.</summary>
     public string NotionPageId { get; private set; }
 
-    public Guid SourceId { get; private set; }
+    /// <summary>
+    /// The source the page became; null while it has none (no text, over 1 MiB or blocks unreadable), so that the link
+    /// still keeps the chain of containers for the pages under it.
+    /// </summary>
+    public Guid? SourceId { get; private set; }
 
     /// <summary>The page or database whose listing contained the page at the last run that read it.</summary>
     public string ContainerId { get; private set; }
@@ -39,7 +43,7 @@ public sealed class NotionSourcePage
     public static NotionSourcePage Create(
         Guid campaignId,
         string notionPageId,
-        Guid sourceId,
+        Guid? sourceId,
         string containerId,
         string parentPageId,
         string notionTitle) => new()
@@ -51,6 +55,17 @@ public sealed class NotionSourcePage
             ParentPageId = parentPageId,
             NotionTitle = notionTitle
         };
+
+    /// <summary>The page got text: the source a sync created of it.</summary>
+    public void Attach(Guid sourceId)
+    {
+        if (SourceId is not null)
+        {
+            throw new InvalidOperationException("A Notion page already has its source.");
+        }
+
+        SourceId = sourceId;
+    }
 
     /// <summary>Records where a run found the page and its title then.</summary>
     public void Read(string containerId, string parentPageId, string notionTitle)

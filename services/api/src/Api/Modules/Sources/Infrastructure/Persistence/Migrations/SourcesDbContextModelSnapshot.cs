@@ -89,7 +89,7 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("session_number_edited");
 
-                    b.Property<Guid>("SourceId")
+                    b.Property<Guid?>("SourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_id");
 
@@ -596,7 +596,6 @@ namespace Api.Modules.Sources.Infrastructure.Persistence.Migrations
                         .HasForeignKey("Api.Modules.Sources.Domain.NotionSourcePage", "SourceId", "CampaignId")
                         .HasPrincipalKey("Api.Modules.Sources.Domain.Source", "Id", "CampaignId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_notion_pages_source");
                 });
 

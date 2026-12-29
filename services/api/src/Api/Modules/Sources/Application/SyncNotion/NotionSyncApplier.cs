@@ -44,7 +44,7 @@ public sealed class NotionSyncApplier(
 
         var unread = links.Values.Where(link => !stagedTitles.ContainsKey(link.NotionPageId)).ToList();
         var kept = UnderUnreadableContainers(unread, tree.UnreadableContainers);
-        foreach (var link in unread.Where(link => kept.Contains(link.NotionPageId) && !link.IsExcluded))
+        foreach (var link in unread.Where(link => kept.Contains(link.NotionPageId) && link is { IsExcluded: false, SourceId: not null }))
         {
             progress.Warn(link.NotionPageId, link.NotionTitle, NotionWarningKinds.Unreadable);
         }
@@ -118,26 +118,65 @@ public sealed class NotionSyncApplier(
         if (page.Body is null)
         {
             // Its blocks could not be read: its source, if any, is kept as it is, with the `unreadable` warning staged.
-            if (link is not null)
+            if (link is { SourceId: not null })
             {
                 progress.Unchanged++;
             }
 
-            return await RecordAsync(run, progress, cancellationToken);
+            return await SaveLinkOnlyAsync(run, page, link, progress, cancellationToken);
         }
 
         var properties = NotionStaging.Properties(page);
         var metadata = NotionSourceMetadata.From(new NotionPage(page.NotionPageId, page.NotionTitle, InTrash: false, properties));
         // PostgreSQL cannot store U+0000, which Notion text may hold; dropping it keeps the rendering deterministic.
         var text = SourceText.Create(NotionPageRenderer.Compose(properties, page.Body, relatedTitle).Replace("\0", "", StringComparison.Ordinal));
-        return link is null
-            ? await CreateAsync(run, page, metadata, text, progress, cancellationToken)
-            : await UpdateAsync(run, page, link, metadata, text, progress, cancellationToken);
+        return link is { SourceId: not null }
+            ? await UpdateAsync(run, page, link, metadata, text, progress, cancellationToken)
+            : await CreateAsync(run, page, link, metadata, text, progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// Keeps the link of a page that has no source, so the chain of containers stays known through it (`03`, NotionPage).
+    /// </summary>
+    private async Task<bool> SaveLinkOnlyAsync(
+        ClaimedNotionSyncRun run, NotionStagedPage page, NotionSourcePage? link, Progress progress, CancellationToken cancellationToken)
+    {
+        await sources.BeginAsync(cancellationToken);
+        var before = progress.Snapshot();
+        if (!await RecordAsync(run, progress, cancellationToken))
+        {
+            await sources.ReleaseAsync(cancellationToken);
+            return false;
+        }
+
+        SaveLink(run, page, link, sourceId: null);
+        await SaveAsync(run, page, progress, before, cancellationToken);
+        return true;
+    }
+
+    private void SaveLink(ClaimedNotionSyncRun run, NotionStagedPage page, NotionSourcePage? link, Guid? sourceId)
+    {
+        if (link is null)
+        {
+            runs.SaveLink(
+                NotionSourcePage.Create(run.CampaignId, page.NotionPageId, sourceId, page.ContainerId, page.ParentPageId, page.NotionTitle),
+                isNew: true);
+            return;
+        }
+
+        link.Read(page.ContainerId, page.ParentPageId, page.NotionTitle);
+        if (sourceId is { } created)
+        {
+            link.Attach(created);
+        }
+
+        runs.SaveLink(link, isNew: false);
     }
 
     private async Task<bool> CreateAsync(
         ClaimedNotionSyncRun run,
         NotionStagedPage page,
+        NotionSourcePage? link,
         NotionSourceMetadata metadata,
         Result<SourceText> text,
         Progress progress,
@@ -154,7 +193,7 @@ public sealed class NotionSyncApplier(
                 progress.Warn(page.NotionPageId, page.NotionTitle, NotionWarningKinds.TooLarge);
             }
 
-            return await RecordAsync(run, progress, cancellationToken);
+            return await SaveLinkOnlyAsync(run, page, link, progress, cancellationToken);
         }
 
         var now = timeProvider.GetUtcNow();
@@ -171,9 +210,7 @@ public sealed class NotionSyncApplier(
         }
 
         sources.Add(source, version, SourceIngestionJob.Create(version, now));
-        runs.SaveLink(
-            NotionSourcePage.Create(run.CampaignId, page.NotionPageId, source.Id, page.ContainerId, page.ParentPageId, page.NotionTitle),
-            isNew: true);
+        SaveLink(run, page, link, source.Id);
         if (await SaveAsync(run, page, progress, before, cancellationToken))
         {
             events.Changed(new SourceKey(run.CampaignId, source.Id));
@@ -191,7 +228,7 @@ public sealed class NotionSyncApplier(
         Progress progress,
         CancellationToken cancellationToken)
     {
-        var locked = await sources.LockAsync(run.CampaignId, link.SourceId, cancellationToken);
+        var locked = await sources.LockAsync(run.CampaignId, link.SourceId!.Value, cancellationToken);
         if (locked is null)
         {
             // The operator removed the source; from 3c of #105 that removal excludes the page too.
@@ -281,7 +318,7 @@ public sealed class NotionSyncApplier(
     /// <summary>Removes a gone page's source through the normal removal and deletes its link (`03`, Removal).</summary>
     private async Task<bool> RemoveAsync(ClaimedNotionSyncRun run, NotionSourcePage link, Progress progress, CancellationToken cancellationToken)
     {
-        var locked = link.IsExcluded ? null : await sources.LockAsync(run.CampaignId, link.SourceId, cancellationToken);
+        var locked = link is { IsExcluded: false, SourceId: { } sourceId } ? await sources.LockAsync(run.CampaignId, sourceId, cancellationToken) : null;
         await sources.BeginAsync(cancellationToken);
         var before = progress.Snapshot();
         if (locked is not null)
@@ -300,7 +337,7 @@ public sealed class NotionSyncApplier(
         runs.DeleteLink(link);
         if (await SaveAsync(run, link.NotionPageId, link.NotionTitle, progress, before, cancellationToken) && locked is not null)
         {
-            events.Removed(new SourceKey(run.CampaignId, link.SourceId));
+            events.Removed(new SourceKey(run.CampaignId, locked.Source.Id));
         }
 
         return true;

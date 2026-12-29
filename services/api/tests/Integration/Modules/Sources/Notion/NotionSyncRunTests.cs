@@ -261,7 +261,10 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         session.KnowledgeStatus.Should().Be(KnowledgeStatus.Occurred);
         session.SessionNumber.Should().Be(3);
         (await LinksAsync()).Select(link => (link.NotionPageId, link.ContainerId, link.ParentPageId, link.NotionTitle))
-            .Should().BeEquivalentTo(new[] { (city, Root, Root, "Ciudad de Varn"), (row, database, Root, "Sesión 3") });
+            .Should().BeEquivalentTo(new[]
+            {
+                (city, Root, Root, "Ciudad de Varn"), (row, database, Root, "Sesión 3"), (emptyRow, database, Root, "Vacía")
+            });
         (await ProposesAutomaticallyAsync()).Should().Equal(false, false);
 
         await PublishAsync();
@@ -363,6 +366,40 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         });
         (await LinksAsync()).Should().HaveCount(3);
         (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task AnEmptyPageKeepsTheChainToThePagesUnderItAndBecomesASourceOnceItHasText()
+    {
+        var page = Id(2);
+        var empty = Id(3);
+        var child = Id(4);
+        _notion.Blocks[Root] = [ChildPage(page, "A")];
+        _notion.Blocks[page] = [Paragraph("a"), ChildPage(empty, "B")];
+        _notion.Blocks[empty] = [ChildPage(child, "C")];
+        _notion.Blocks[child] = [Paragraph("c")];
+        (await SyncAsync()).Should().BeEquivalentTo(new { Created = 2, Empty = 1 });
+        (await LinksAsync()).Single(link => link.NotionPageId == empty).SourceId.Should().BeNull();
+        _notion.BlockErrors[page] = NotionErrors.NotAccessible;
+
+        var unreadable = await SyncAsync();
+
+        unreadable.Should().BeEquivalentTo(new { Removed = 0, Unchanged = 1 });
+        (await WarningsAsync(unreadable)).Select(warning => (warning.PageId, warning.Kind)).Should().BeEquivalentTo(new[]
+        {
+            (page, NotionWarningKinds.Unreadable),
+            (child, NotionWarningKinds.Unreadable)
+        });
+        (await WithDbAsync(db => db.Sources.CountAsync(source => source.RemovedAt == null))).Should().Be(2);
+
+        _notion.BlockErrors.Clear();
+        _notion.Blocks[empty] = [Paragraph("b"), ChildPage(child, "C")];
+        var withText = await SyncAsync();
+
+        withText.Should().BeEquivalentTo(new { Created = 1, Unchanged = 2, Empty = 0 });
+        var link = (await LinksAsync()).Single(link => link.NotionPageId == empty);
+        link.SourceId.Should().NotBeNull();
+        (await WithDbAsync(db => db.Sources.AsNoTracking().SingleAsync(source => source.Id == link.SourceId))).Title.Value.Should().Be("B");
     }
 
     [Fact]

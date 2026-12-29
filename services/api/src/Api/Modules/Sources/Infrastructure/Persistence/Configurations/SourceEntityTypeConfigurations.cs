@@ -238,6 +238,7 @@ internal sealed class NotionSourcePageEntityTypeConfiguration : IEntityTypeConfi
         builder.HasOne<Source>()
             .WithOne()
             .HasForeignKey<NotionSourcePage>(page => new { page.SourceId, page.CampaignId })
+            .IsRequired(false)
             .HasPrincipalKey<Source>(source => new { source.Id, source.CampaignId })
             .HasConstraintName("fk_notion_pages_source")
             .OnDelete(DeleteBehavior.Cascade);
