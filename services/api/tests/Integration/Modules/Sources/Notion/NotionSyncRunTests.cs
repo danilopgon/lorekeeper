@@ -576,6 +576,7 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
         _notion.Blocks[city] = [Paragraph("Puerto"), ChildPage(tavern, "Taberna")];
         _notion.Blocks[tavern] = [Paragraph("Cerveza")];
         await SyncAsync();
+        await PatchAsync(await SourceIdAsync(city), new { title = "Varn" });
         using (var removal = await _api.Client.DeleteAsync($"/api/campaigns/{_campaignId}/sources/{await SourceIdAsync(city)}"))
         {
             removal.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
@@ -586,6 +587,8 @@ public sealed class NotionSyncRunTests : IAsyncLifetime
             included.StatusCode.Should().Be(System.Net.HttpStatusCode.NoContent);
         }
 
+        (await LinksAsync()).Single(link => link.NotionPageId == city).Should().BeEquivalentTo(
+            new { SourceId = (Guid?)null, IsExcluded = false, TitleEdited = false }, "the edits belonged to the removed source");
         _notion.BlockErrors[region] = NotionErrors.NotAccessible;
 
         var run = await SyncAsync();

@@ -70,6 +70,11 @@ public sealed class NotionRepository(SourcesDbContext dbContext) : INotionReposi
         await dbContext.NotionPages
             .Where(page => page.CampaignId == campaignId && page.NotionPageId == notionPageId && page.ExcludedAt != null)
             .ExecuteUpdateAsync(
-                page => page.SetProperty(link => link.ExcludedAt, (DateTimeOffset?)null).SetProperty(link => link.SourceId, (Guid?)null),
+                page => page
+                    .SetProperty(link => link.ExcludedAt, (DateTimeOffset?)null)
+                    .SetProperty(link => link.SourceId, (Guid?)null)
+                    .SetProperty(link => link.TitleEdited, false)
+                    .SetProperty(link => link.KnowledgeStatusEdited, false)
+                    .SetProperty(link => link.SessionNumberEdited, false),
                 cancellationToken) > 0;
 }

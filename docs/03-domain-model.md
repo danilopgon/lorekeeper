@@ -182,7 +182,7 @@ Links a Notion page to a source, one per `(campaignId, notionPageId)`.
 | `parentPageId` | The page whose blocks held the page, or held the database that listed it, at that run. For a child page it equals `containerId`; for a database row it keeps the chain to the page above the database (Unreadable containers). |
 | `notionTitle` | The page's Notion title at the last run that read it; relations fall back to it (Rendering). |
 | `titleEdited`, `knowledgeStatusEdited`, `sessionNumberEdited` | Set once the GM changes that field of the source in Lorekeeper (`PATCH /sources/{sourceId}`, `06`), and never cleared. While a flag is unset, each sync writes that field from Notion. |
-| `excludedAt` | Set when the operator removes the source. An excluded page is not imported again while it stays under the root, until the operator includes it again (`06`): its `NotionPage` then loses `excludedAt` and `sourceId` but keeps its container, parent and title, so the next sync imports the page as a new source and the pages under it stay protected by the chain (Unreadable containers). A run that read the link as excluded before then still counts it as excluded. |
+| `excludedAt` | Set when the operator removes the source. An excluded page is not imported again while it stays under the root, until the operator includes it again (`06`): its `NotionPage` then loses `excludedAt`, `sourceId` and the `…Edited` flags, which belonged to the removed source, but keeps its container, parent and title, so the next sync imports the page as a new source and the pages under it stay protected by the chain (Unreadable containers). A run that read the link as excluded before then still counts it as excluded. |
 
 ### NotionSyncRun
 
