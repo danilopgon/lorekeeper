@@ -31,7 +31,12 @@ internal sealed class SourcesApi : IAsyncDisposable
 
     public IServiceProvider Services => _factory.Services;
 
-    public static async Task<SourcesApi> StartAsync(bool runWorker = true, Action<IServiceCollection>? configureServices = null, bool useKestrel = false, bool proposeState = false)
+    public static async Task<SourcesApi> StartAsync(
+        bool runWorker = true,
+        Action<IServiceCollection>? configureServices = null,
+        bool useKestrel = false,
+        bool proposeState = false,
+        IReadOnlyDictionary<string, string>? settings = null)
     {
         var api = new SourcesApi();
         await api._postgres.StartAsync();
@@ -51,6 +56,11 @@ internal sealed class SourcesApi : IAsyncDisposable
             }
 
             builder.UseSetting("Sources:Events:PingInterval", "00:00:00.100");
+            foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureTestServices(services =>
             {
                 // Embed jobs follow every publication; the fake keeps them off any real provider (`05`, Vector retrieval).

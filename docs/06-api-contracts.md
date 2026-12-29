@@ -380,15 +380,15 @@ Rules and invariants live in `03` (Notion). Every route below is under `/api/cam
 
 `{ "page": "https://www.notion.so/…", "confirm": false }`. `page` is a Notion link or page id: the id is the `p` query parameter of a peek link when there is one, otherwise the dashed UUID or 32 hexadecimal characters that end the link's last path segment (before `?` or `#`), compared case-insensitively. The server reads the root from Notion, saves it and queues a sync: `202` with `NotionDto`. Saving the same root again only queues a sync.
 
-Checks, in this order: `503 notion_not_configured` (no token); `400 notion_root_invalid` (no page id in `page`); `409 notion_sync_in_progress`; `409 notion_root_change_unconfirmed` when another root is configured, the campaign has Notion sources and `confirm` is not `true` (the UI shows `sourceCount` and asks); then Notion: `409 notion_root_not_accessible`, `409 notion_root_not_page` (the id is a database), `503 notion_unauthorized` or `503 notion_unavailable`.
+Checks, in this order: `503 notion_not_configured` (no token); `400 notion_root_invalid` (no page id in `page`); `409 notion_sync_in_progress`; `409 notion_root_change_unconfirmed` when another root is configured, the campaign has Notion sources and `confirm` is not `true` (the UI shows `sourceCount` and asks); then Notion: `409 notion_root_not_accessible` (also a page in the trash), `409 notion_root_not_page` (the id is a database), `503 notion_unauthorized`, `503 notion_unavailable`, or `503 notion_sync_failed` when Notion answers unexpectedly, as a run's `errorCode` says. `page` longer than 2000 characters is `400 notion_root_invalid` too. Nothing is saved until Notion has answered; the root and the queued run are then saved together, so a run queued in between, or a root saved by another request in between, makes it `409 notion_sync_in_progress` with nothing changed. `POST /notion/syncs` checks the same, so it never syncs a root that was just replaced.
 
 ### `POST /notion/syncs`
 
-Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Errors: `503 notion_not_configured`; `409 notion_root_not_configured`; `409 notion_sync_in_progress` (a run is `queued`, `reading` or `applying`).
+Queues a sync of the configured root. `202` with `NotionSyncRunDto`. Queuing a run, here or through `PUT /notion/root`, deletes the campaign's finished run, since only the latest is kept. Errors: `503 notion_not_configured`; `409 notion_root_not_configured`; `409 notion_sync_in_progress` (a run is `queued`, `reading` or `applying`).
 
 ### `DELETE /notion/exclusions/{notionPageId}`
 
-Includes an excluded page again: the next sync imports it as a new source. `204`. Errors: `400 notion_page_id_invalid`; `404 notion_exclusion_not_found`.
+Includes an excluded page again: its `NotionPage` keeps its place in the tree but no longer names a source (`03`), so the next sync imports the page as a new source, while the removed source's tombstone stays. `notionPageId` is dashed or not. `204`. Errors: `400 notion_page_id_invalid`; `404 notion_exclusion_not_found` (the campaign has no excluded `NotionPage` for it, including a page that is linked but not excluded).
 
 ### Changes to the Sources contract
 

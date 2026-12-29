@@ -1,5 +1,6 @@
 using Api.Common.Persistence;
 using Api.Modules.Sources.Application;
+using Api.Modules.Sources.Application.ConfigureNotionRoot;
 using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Application.ImportSources;
@@ -67,6 +68,10 @@ public static class SourcesModule
             client.Timeout = Timeout.InfiniteTimeSpan; // each attempt has Notion:Timeout
         });
         services.AddScoped<NotionTreeReader>();
+        services.AddSingleton<INotionSettings, NotionSettings>();
+        services.AddScoped<INotionRepository, NotionRepository>();
+        services.AddScoped<INotionQueries, NotionQueries>();
+        services.AddScoped<IValidator<ConfigureNotionRootCommand>, ConfigureNotionRootValidator>();
 
         services.AddOptions<NotionSyncOptions>()
             .Bind(configuration.GetSection(NotionSyncOptions.SectionName))

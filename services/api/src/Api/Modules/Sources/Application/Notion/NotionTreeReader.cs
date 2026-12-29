@@ -10,6 +10,10 @@ public static class NotionSyncErrors
 
     public static readonly Error RootTooLarge = Error.Conflict(
         "notion_root_too_large", "The Notion root has more pages than a campaign may import.");
+
+    /// <summary>How a failure to read the root is told, by a sync and by <c>PUT /notion/root</c> alike.</summary>
+    public static Error ForRoot(Error readError) =>
+        readError == NotionErrors.NotAccessible || readError == NotionErrors.Rejected ? RootNotAccessible : readError;
 }
 
 public static class NotionWarningKinds
@@ -66,7 +70,7 @@ public sealed class NotionTreeReader(INotionReader notion)
         var root = await notion.GetPageAsync(rootPageId, cancellationToken);
         if (!root.IsSuccess)
         {
-            return RootFailure(root.Error!);
+            return NotionSyncErrors.ForRoot(root.Error!);
         }
 
         if (root.Value.InTrash)
@@ -78,7 +82,7 @@ public sealed class NotionTreeReader(INotionReader notion)
         var rootBlocks = await notion.GetBlocksAsync(rootPageId, cancellationToken);
         if (!rootBlocks.IsSuccess)
         {
-            return RootFailure(rootBlocks.Error!);
+            return NotionSyncErrors.ForRoot(rootBlocks.Error!);
         }
 
         if (await DiscoverAsync(rootPageId, rootBlocks.Value, walk, cancellationToken) is { } rootFailure)
@@ -209,9 +213,6 @@ public sealed class NotionTreeReader(INotionReader notion)
     }
 
     private static bool Fatal(Error error) => error == NotionErrors.Unauthorized || error == NotionErrors.Failed || error == NotionErrors.NotConfigured;
-
-    private static Error RootFailure(Error error) =>
-        error == NotionErrors.NotAccessible || error == NotionErrors.Rejected ? NotionSyncErrors.RootNotAccessible : error;
 
     private sealed class Walk(int maxPages)
     {
