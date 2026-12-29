@@ -220,7 +220,12 @@ public sealed class NotionEndpointTests : IAsyncLifetime
             timeout.Token);
         succeeded.Data["id"]!.GetValue<string>().Should().Be(queued.Data["id"]!.GetValue<string>());
         succeeded.Data["created"]!.GetValue<int>().Should().Be(1);
-        events.Received.Should().Contain(message => message.Name == "source-changed" && message.Data["origin"]!.GetValue<string>() == "notion");
+        // The two subscriptions are forwarded independently, so the source event may come after the run's.
+        static bool NotionSource(SseMessage message) => message.Name == "source-changed" && message.Data["origin"]!.GetValue<string>() == "notion";
+        if (!events.Received.Any(NotionSource))
+        {
+            await events.ReadUntilAsync(NotionSource, timeout.Token);
+        }
     }
 
     [Fact]
