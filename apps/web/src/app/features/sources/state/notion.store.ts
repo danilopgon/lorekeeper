@@ -20,6 +20,8 @@ export class NotionStore {
 
   private campaignId: string | undefined;
   private inflight: symbol | undefined;
+  /** Settles when the running reload, and any it chains, has finished. */
+  private reloading: Promise<void> = Promise.resolve();
   private reloadAgain = false;
   /** Bumped by every command that changes the view, so a reload read before it is discarded. */
   private changes = 0;
@@ -57,14 +59,22 @@ export class NotionStore {
     void this.reload();
   }
 
-  /** Reloads the view; a request made while one is running reloads once more afterwards. */
-  async reload(): Promise<void> {
-    const campaignId = this.campaignId;
-    if (!campaignId) {
-      return;
-    }
+  /**
+   * Reloads the view; a request made while one is running reloads once more afterwards. The
+   * promise settles once the view holds data read after the call.
+   */
+  reload(): Promise<void> {
     if (this.inflight) {
       this.reloadAgain = true;
+      return this.reloading;
+    }
+    this.reloading = this.load();
+    return this.reloading;
+  }
+
+  private async load(): Promise<void> {
+    const campaignId = this.campaignId;
+    if (!campaignId) {
       return;
     }
     const request = Symbol('reload');
@@ -101,7 +111,7 @@ export class NotionStore {
     }
     if (this.inflight === undefined && this.reloadAgain) {
       this.reloadAgain = false;
-      await this.reload();
+      await this.load();
     }
   }
 

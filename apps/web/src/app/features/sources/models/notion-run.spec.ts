@@ -73,6 +73,31 @@ describe('notion run', () => {
     const other = run({ id: 'run-2', state: 'queued' });
     expect(latestRun(finished, other)).toBe(other);
     expect(latestRun(null, reading)).toBe(reading);
+    expect(latestRun(reading, run({ state: 'reading', pagesRead: 5 }))).toBe(reading);
+  });
+
+  it('follows a retried attempt that starts reading again', () => {
+    const applying = run({ state: 'applying', attempts: 1, created: 30 });
+    const retryQueued = run({ state: 'queued', attempts: 1 });
+    const retryReading = run({ state: 'reading', attempts: 2, pagesRead: 1 });
+
+    expect(latestRun(applying, retryQueued)).toBe(retryQueued);
+    expect(latestRun(applying, retryReading)).toBe(retryReading);
+    expect(latestRun(retryReading, applying)).toBe(retryReading);
+    expect(
+      latestRun(run({ state: 'reading', attempts: 1 }), run({ state: 'queued', attempts: 0 })),
+    ).toEqual(run({ state: 'reading', attempts: 1 }));
+  });
+
+  it('keeps the later of two different runs', () => {
+    const older = run({ id: 'run-1', startedAt: '2026-12-23T18:00:00+00:00' });
+    const newer = run({ id: 'run-2', startedAt: '2026-12-23T19:00:00+00:00' });
+    const queued = run({ id: 'run-3', state: 'queued', attempts: 0, startedAt: null });
+
+    expect(latestRun(newer, older)).toBe(newer);
+    expect(latestRun(older, newer)).toBe(newer);
+    expect(latestRun(older, queued)).toBe(queued);
+    expect(latestRun(queued, older)).toBe(queued);
   });
 });
 
@@ -91,7 +116,8 @@ function run(overrides: Record<string, unknown> = {}): NotionSyncRunDto {
     empty: 0,
     warnings: [],
     errorCode: null,
-    attempts: 1,
+    // A first attempt is queued with no attempts yet.
+    attempts: overrides['state'] === 'queued' ? 0 : 1,
     startedAt: null,
     finishedAt: null,
     ...overrides,

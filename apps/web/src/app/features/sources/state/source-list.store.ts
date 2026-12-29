@@ -87,7 +87,16 @@ export class SourceListStore {
       const sources = await this.commands.list(campaignId);
       if (campaignId === this.campaignId) {
         const previous = this.byId();
-        this.byId.set(new Map(sources.map((source) => [source.id, source])));
+        const next = new Map(sources.map((source) => [source.id, source]));
+        this.byId.set(next);
+        // A removal heard while this list was read only marked it for reloading.
+        if (
+          [...previous.values()].some(
+            (source) => source.origin === 'notion' && !next.has(source.id),
+          )
+        ) {
+          this.notionListeners.forEach((listener) => listener.notionSourceRemoved());
+        }
         this.loadState.set('ready');
         this.stale.set(false);
         for (const source of sources) {

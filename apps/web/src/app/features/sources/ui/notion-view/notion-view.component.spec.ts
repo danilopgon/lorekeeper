@@ -367,7 +367,9 @@ describe('NotionViewComponent', () => {
     await settle();
     http.expectOne(notionUrl).flush(notion({ lastRun: run({ id: 'run-2', created: 4 }) }));
     await settle();
-    http.expectOne(notionUrl + '/syncs').flush(run({ id: 'run-2', state: 'queued' }));
+    http
+      .expectOne(notionUrl + '/syncs')
+      .flush(run({ id: 'run-2', state: 'queued', attempts: 0, startedAt: null }));
     await settle();
 
     expect(text()).not.toContain('En cola.');
@@ -418,6 +420,72 @@ describe('NotionViewComponent', () => {
     await settle();
 
     expect(buttons()).toContain('Incluir de nuevo «Faro»');
+  });
+
+  it('follows a run that Notion made the server retry', async () => {
+    await flushNotion(notion({ lastRun: run({ state: 'applying', created: 30 }) }));
+
+    stream.emit(
+      'notion-sync-changed',
+      run({ state: 'queued', attempts: 1, created: 0, unchanged: 0 }),
+    );
+    await settle();
+    expect(text()).toContain('En cola.');
+
+    stream.emit(
+      'notion-sync-changed',
+      run({ state: 'reading', attempts: 2, pagesFound: 4, pagesRead: 1, created: 0, unchanged: 0 }),
+    );
+    await settle();
+    expect(text()).toContain('Leyendo páginas: 1 de 4');
+  });
+
+  it('waits for a running reload before asking to confirm a root change', async () => {
+    await flushNotion(notion({ sourceCount: 0 }));
+    click('Cambiar raíz');
+    await settle();
+    type('#notion-root-page', otherPageId);
+
+    stream.onopen?.(new Event('open'));
+    http.match(sourcesUrl).forEach((request) => request.flush([]));
+    const running = http.expectOne(notionUrl);
+    submit();
+    http
+      .expectOne(notionUrl + '/root')
+      .flush({ code: 'notion_root_change_unconfirmed' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    running.flush(notion({ sourceCount: 1 }));
+    await settle();
+    expect(text()).not.toContain('Hay ');
+    http.expectOne(notionUrl).flush(notion({ sourceCount: 8 }));
+    await settle();
+
+    expect(text()).toContain('Hay 8 fuentes de Notion.');
+  });
+
+  it('reloads the excluded pages when a list reload drops a Notion source', async () => {
+    await flushNotion(notion());
+    const sources = TestBed.inject(SourceListStore);
+    sources.upsert(notionSource);
+
+    void sources.reload();
+    http.expectOne(sourcesUrl).flush([]);
+    await settle();
+
+    http
+      .expectOne(notionUrl)
+      .flush(notion({ excluded: [{ notionPageId: pageId, title: 'Faro' }] }));
+    await settle();
+    expect(buttons()).toContain('Incluir de nuevo «Faro»');
+  });
+
+  it('does not reload again for a repeated finished run', async () => {
+    await flushNotion(notion());
+
+    stream.emit('notion-sync-changed', run());
+    await settle();
+
+    http.expectNone(notionUrl);
   });
 
   it('reloads the view when a sync is already in progress', async () => {
@@ -548,7 +616,8 @@ function run(overrides: Partial<NotionSyncRunDto> = {}): NotionSyncRunDto {
     empty: 0,
     warnings: [],
     errorCode: null,
-    attempts: 1,
+    // A first attempt is queued with no attempts yet.
+    attempts: overrides.state === 'queued' ? 0 : 1,
     startedAt: '2026-12-23T18:00:00+00:00',
     finishedAt: '2026-12-23T18:01:10+00:00',
     ...overrides,

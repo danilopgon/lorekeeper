@@ -33,23 +33,40 @@ function progressOf(run: NotionSyncRunDto): number {
   ].reduce<number>((sum, value) => sum + toCount(value), 0);
 }
 
+/** A queued run waits for its next attempt, so a retry queued after a failure sorts after it. */
+function attemptOf(run: NotionSyncRunDto): number {
+  return toCount(run.attempts) + (run.state === 'queued' ? 1 : 0);
+}
+
+/** The later of two different runs; one not started yet (`startedAt` null) is the newer. */
+function laterRun(current: NotionSyncRunDto, incoming: NotionSyncRunDto): NotionSyncRunDto {
+  if (incoming.startedAt === null || current.startedAt === null) {
+    return incoming.startedAt === null ? incoming : current;
+  }
+  return Date.parse(incoming.startedAt) >= Date.parse(current.startedAt) ? incoming : current;
+}
+
 /**
  * The run to show when `incoming` arrives over `current`. A snapshot of the same run never moves
- * it back: its state only advances and its counts only grow. Another run replaces it, since only
- * the campaign's latest run is kept.
+ * it back: within an attempt its state only advances and its counts only grow, and a retried
+ * attempt starts reading again (`03`). An identical snapshot keeps `current`.
  */
 export function latestRun(
   current: NotionSyncRunDto | null | undefined,
   incoming: NotionSyncRunDto,
 ): NotionSyncRunDto {
-  if (!current || current.id !== incoming.id) {
+  if (!current) {
     return incoming;
   }
-  const byState = stateOrder[incoming.state] - stateOrder[current.state];
-  if (byState !== 0) {
-    return byState > 0 ? incoming : current;
+  if (current.id !== incoming.id) {
+    return laterRun(current, incoming);
   }
-  return progressOf(incoming) >= progressOf(current) ? incoming : current;
+  const order = [
+    attemptOf(incoming) - attemptOf(current),
+    stateOrder[incoming.state] - stateOrder[current.state],
+    progressOf(incoming) - progressOf(current),
+  ].find((difference) => difference !== 0);
+  return order !== undefined && order > 0 ? incoming : current;
 }
 
 /** Progress of an active run in words, as `12` describes it. */
