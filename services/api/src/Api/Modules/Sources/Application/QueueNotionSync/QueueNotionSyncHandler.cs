@@ -32,7 +32,7 @@ public sealed class QueueNotionSyncHandler(
         }
 
         var run = NotionSyncRun.Create(campaignId.Value, connection.RootPageId, timeProvider.GetUtcNow());
-        if (!await notion.QueueRunAsync(run, cancellationToken))
+        if (!await notion.QueueRunAsync(run, connection.RootPageId, cancellationToken))
         {
             return NotionConnectionErrors.SyncInProgress;
         }

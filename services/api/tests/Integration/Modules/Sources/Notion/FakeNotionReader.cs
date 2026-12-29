@@ -18,8 +18,13 @@ internal sealed class FakeNotionReader : INotionReader
 
     public Func<string, Task> BeforeBlocks { get; set; } = _ => Task.CompletedTask;
 
-    public Task<Result<NotionPage>> GetPageAsync(string pageId, CancellationToken cancellationToken) =>
-        Task.FromResult(Pages.TryGetValue(pageId, out var page) ? page : NotionErrors.NotAccessible);
+    public Func<string, Task> BeforePage { get; set; } = _ => Task.CompletedTask;
+
+    public async Task<Result<NotionPage>> GetPageAsync(string pageId, CancellationToken cancellationToken)
+    {
+        await BeforePage(pageId);
+        return Pages.TryGetValue(pageId, out var page) ? page : NotionErrors.NotAccessible;
+    }
 
     public async Task<Result<IReadOnlyList<NotionBlock>>> GetBlocksAsync(string pageId, CancellationToken cancellationToken)
     {

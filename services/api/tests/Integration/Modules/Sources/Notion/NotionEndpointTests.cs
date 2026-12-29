@@ -175,6 +175,31 @@ public sealed class NotionEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARequestThatReadNotionWhileAnotherChangedTheRootQueuesNothing()
+    {
+        await ConfigureAndSyncAsync(Root);
+        var replaced = false;
+        _notion.BeforePage = async _ =>
+        {
+            if (replaced)
+            {
+                return;
+            }
+
+            replaced = true;
+            // Another request changes the root and its sync finishes while this one waits on Notion.
+            (await PutRootAsync(OtherRoot, confirm: true)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await SyncNextAsync()).Should().BeTrue();
+        };
+
+        (await CodeAsync(await PutRootAsync(Root))).Should().Be((HttpStatusCode.Conflict, "notion_sync_in_progress"));
+
+        (await WithDbAsync(db => db.NotionConnections.AsNoTracking().SingleAsync())).RootPageId.Should().Be(OtherRoot);
+        (await WithDbAsync(db => db.NotionSyncRuns.AsNoTracking().SingleAsync())).Should().BeEquivalentTo(
+            new { RootPageId = OtherRoot, State = NotionSyncRunState.Succeeded }, "the stale request queued no run of the old root");
+    }
+
+    [Fact]
     public async Task ASyncNeedsARootAndKeepsOnlyTheLatestRun()
     {
         (await CodeAsync(await PostSyncAsync())).Should().Be((HttpStatusCode.Conflict, "notion_root_not_configured"));

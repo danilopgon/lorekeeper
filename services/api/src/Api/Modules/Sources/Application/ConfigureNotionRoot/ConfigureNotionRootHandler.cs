@@ -66,6 +66,7 @@ public sealed class ConfigureNotionRootHandler(
             return NotionSyncErrors.RootNotAccessible;
         }
 
+        var seenRootPageId = connection?.RootPageId;
         var now = timeProvider.GetUtcNow();
         if (connection is null)
         {
@@ -76,7 +77,7 @@ public sealed class ConfigureNotionRootHandler(
             connection.ChangeRoot(rootPageId.Value, root.Value.Title, now);
         }
 
-        if (!await notion.QueueRunAsync(NotionSyncRun.Create(campaignId.Value, rootPageId.Value, now), cancellationToken))
+        if (!await notion.QueueRunAsync(NotionSyncRun.Create(campaignId.Value, rootPageId.Value, now), seenRootPageId, cancellationToken))
         {
             return NotionConnectionErrors.SyncInProgress;
         }

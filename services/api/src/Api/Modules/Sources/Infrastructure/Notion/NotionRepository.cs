@@ -29,9 +29,19 @@ public sealed class NotionRepository(SourcesDbContext dbContext) : INotionReposi
             source => source.CampaignId == campaignId && source.Origin == SourceOrigin.Notion && source.RemovedAt == null,
             cancellationToken);
 
-    public async Task<bool> QueueRunAsync(NotionSyncRun run, CancellationToken cancellationToken)
+    public async Task<bool> QueueRunAsync(NotionSyncRun run, string? seenRootPageId, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var storedRoot = await dbContext.Database
+            .SqlQuery<string>($"SELECT root_page_id AS \"Value\" FROM notion_connections WHERE campaign_id = {run.CampaignId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (storedRoot != seenRootPageId)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
+            return false;
+        }
+
         await dbContext.NotionSyncRuns
             .Where(finished => finished.CampaignId == run.CampaignId
                 && (finished.State == NotionSyncRunState.Succeeded || finished.State == NotionSyncRunState.Failed))

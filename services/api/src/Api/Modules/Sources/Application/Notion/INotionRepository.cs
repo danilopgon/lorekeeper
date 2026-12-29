@@ -19,9 +19,10 @@ public interface INotionRepository
     /// <summary>
     /// In one transaction, saves the tracked connection changes, deletes the campaign's finished runs, since only the
     /// latest run is kept, and inserts <paramref name="run"/>. False, with nothing saved, when another run of the campaign
-    /// is queued, reading or applying.
+    /// is queued, reading or applying, or when the stored root is no longer <paramref name="seenRootPageId"/>, the one the
+    /// caller read (null for none), so a delayed request never syncs a root another request has replaced.
     /// </summary>
-    Task<bool> QueueRunAsync(NotionSyncRun run, CancellationToken cancellationToken);
+    Task<bool> QueueRunAsync(NotionSyncRun run, string? seenRootPageId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Includes an excluded page again: its link loses the exclusion and the removed source, so the next sync imports the
