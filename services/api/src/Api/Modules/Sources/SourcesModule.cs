@@ -4,6 +4,7 @@ using Api.Modules.Sources.Application.FindContentMatches;
 using Api.Modules.Sources.Application.SearchSources;
 using Api.Modules.Sources.Application.ImportSources;
 using Api.Modules.Sources.Application.ListSources;
+using Api.Modules.Sources.Application.Notion;
 using Api.Modules.Sources.Application.PasteSource;
 using Api.Modules.Sources.Application.ProcessSourceVersion;
 using Api.Modules.Sources.Application.UpdateSourceContent;
@@ -11,6 +12,7 @@ using Api.Modules.Sources.Infrastructure.Persistence;
 using Api.Modules.Sources.Application.SourceEvents;
 using Api.Modules.Sources.Infrastructure.Events;
 using Api.Modules.Sources.Infrastructure.Ingestion;
+using Api.Modules.Sources.Infrastructure.Notion;
 using Api.Modules.Sources.Presentation;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +54,18 @@ public static class SourcesModule
         services.AddScoped<IngestionJobQueue>();
         services.AddSingleton<SourceIngestionRunner>();
         services.AddHostedService<SourceIngestionWorker>();
+
+        services.AddOptions<NotionOptions>()
+            .Bind(configuration.GetSection(NotionOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<NotionRateGate>();
+        services.AddHttpClient<INotionReader, NotionApiClient>(client =>
+        {
+            client.BaseAddress = NotionApiClient.BaseAddress;
+            client.Timeout = Timeout.InfiniteTimeSpan; // each attempt has Notion:Timeout
+        });
+        services.AddScoped<NotionTreeReader>();
 
         return services;
     }
