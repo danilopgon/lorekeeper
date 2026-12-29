@@ -18,7 +18,10 @@ export interface SourceStatus {
    */
   error: string | null;
   canRetry: boolean;
-  /** Content can be replaced only while nothing is queued or processing. */
+  /**
+   * Content can be replaced only while nothing is queued or processing, and never for a Notion
+   * source, whose text changes only through Sincronizar (`12`).
+   */
   canUpdate: boolean;
 }
 
@@ -28,6 +31,7 @@ export function describeSourceStatus(source: SourceDto): SourceStatus {
   const failed = processing?.state === 'failed';
   const busy = processing?.state === 'queued' || processing?.state === 'processing';
   const error = failed ? sourceErrorMessage(processing.errorCode) : null;
+  const canUpdate = !busy && source.origin !== 'notion';
 
   if (source.availability === 'available') {
     const embeddingFailed = source.semanticIndex?.state === 'failed';
@@ -37,7 +41,7 @@ export function describeSourceStatus(source: SourceDto): SourceStatus {
       error:
         error ?? (embeddingFailed ? sourceErrorMessage(source.semanticIndex?.errorCode) : null),
       canRetry: failed || embeddingFailed,
-      canUpdate: !busy,
+      canUpdate,
     };
   }
 
@@ -46,7 +50,7 @@ export function describeSourceStatus(source: SourceDto): SourceStatus {
     pendingUpdate: null,
     error,
     canRetry: failed,
-    canUpdate: !busy,
+    canUpdate,
   };
 }
 

@@ -47,6 +47,7 @@ export class SourceRowComponent {
   private readonly injector = inject(Injector);
 
   protected readonly status = computed(() => describeSourceStatus(this.source()));
+  protected readonly fromNotion = computed(() => this.source().origin === 'notion');
   protected readonly mode = signal<Mode>('view');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

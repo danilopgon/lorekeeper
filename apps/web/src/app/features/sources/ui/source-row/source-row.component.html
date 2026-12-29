@@ -127,6 +127,12 @@
             }
           </div>
         </div>
+        @if (fromNotion()) {
+          <p class="text-ink-secondary">
+            El título, el estado y la sesión que cambies aquí se mantienen: Sincronizar deja de
+            escribirlos desde Notion.
+          </p>
+        }
         <div class="flex gap-6">
           <button
             type="submit"
@@ -186,6 +192,10 @@
       <div class="flex flex-col gap-3 bg-surface-sunken p-4" role="group" aria-label="Confirmar">
         <p data-autofocus tabindex="-1">
           ¿Quitar «{{ source().title }}»? Dejará de usarse en búsquedas y respuestas.
+          @if (fromNotion()) {
+            La página no se volverá a importar hasta que la incluyas de nuevo desde la vista de
+            Notion.
+          }
         </p>
         <div class="flex gap-6">
           <button
