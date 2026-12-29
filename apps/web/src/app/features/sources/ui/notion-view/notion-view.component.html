@@ -1,0 +1,314 @@
+<p class="sr-only" aria-live="polite" role="status">{{ store.announcement() }}</p>
+
+@switch (store.loadState()) {
+  @case ('loading') {
+    <p class="text-ink-secondary" role="status">Cargando Notion…</p>
+  }
+  @case ('error') {
+    <p class="mb-2 font-semibold text-pimenton-deep" role="alert">
+      No se pudo cargar la conexión con Notion. Comprueba la conexión y vuelve a intentarlo.
+    </p>
+    <button type="button" class="action-link py-2" (click)="store.reload()">Volver a cargar</button>
+  }
+  @default {
+    @if (store.notion(); as notion) {
+      @if (store.stale()) {
+        <div class="mb-6" role="alert">
+          <p class="font-semibold text-pimenton-deep">
+            No se pudo actualizar Notion; puede no estar al día.
+          </p>
+          <button type="button" class="action-link py-2" (click)="store.reload()">
+            Volver a cargar
+          </button>
+        </div>
+      }
+      @if (!notion.tokenConfigured) {
+        <p class="max-w-prose">
+          Esta instalación no tiene integración con Notion. Quien mantiene la instalación la
+          configura.
+        </p>
+      } @else {
+        <section aria-labelledby="notion-root-heading">
+          <h3 id="notion-root-heading" class="text-xl font-semibold">Página raíz</h3>
+          @if (notion.root; as root) {
+            <p class="mt-2 text-lg">
+              <a class="action-link" [href]="root.url" target="_blank" rel="noopener noreferrer"
+                >{{ root.title }}<span class="sr-only"> (se abre en Notion)</span></a
+              >
+            </p>
+            <button
+              id="notion-change-root"
+              type="button"
+              class="action-link py-2"
+              [attr.aria-expanded]="changing()"
+              (click)="toggleChange()"
+            >
+              Cambiar raíz
+            </button>
+          } @else {
+            <p class="mt-2 max-w-prose text-ink-secondary">
+              Se importan la página raíz y todas sus subpáginas, cada una como una fuente.
+            </p>
+          }
+
+          @if (!notion.root || changing()) {
+            <form class="mt-4 flex max-w-prose flex-col gap-4" (ngSubmit)="saveRoot()" novalidate>
+              <div>
+                <label for="notion-root-page" class="mb-2 block text-lg">
+                  {{ notion.root ? 'Enlace de la nueva raíz' : 'Enlace de la página raíz' }}
+                </label>
+                <input
+                  id="notion-root-page"
+                  name="page"
+                  type="url"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="field-input w-full font-mono"
+                  [(ngModel)]="rootPage"
+                  [attr.aria-invalid]="rootError()?.field ? 'true' : null"
+                  [attr.aria-describedby]="
+                    rootError()?.field ? 'notion-root-hint notion-root-error' : 'notion-root-hint'
+                  "
+                />
+                <p id="notion-root-hint" class="mt-2 text-ink-secondary">
+                  En Notion, comparte la página con la integración «Lorekeeper» desde «•••» →
+                  Conexiones; sus subpáginas quedan compartidas con ella.
+                </p>
+                @if (rootError(); as error) {
+                  @if (error.field) {
+                    <p id="notion-root-error" class="mt-2 font-semibold text-pimenton-deep">
+                      {{ error.message }}
+                    </p>
+                  }
+                }
+              </div>
+
+              @if (confirming(); as count) {
+                <div class="flex flex-col gap-3">
+                  <p class="font-semibold">{{ confirmText(count) }}</p>
+                  <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <button
+                      id="notion-confirm-change"
+                      type="button"
+                      class="action-primary"
+                      [attr.aria-disabled]="saving() ? 'true' : null"
+                      (click)="saveRoot(true)"
+                    >
+                      {{ saving() ? 'Cambiando…' : 'Cambiar y sincronizar' }}
+                    </button>
+                    <button type="button" class="action-link py-2" (click)="cancelConfirm()">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <button
+                    id="notion-root-submit"
+                    type="submit"
+                    class="action-primary"
+                    [attr.aria-disabled]="saving() ? 'true' : null"
+                  >
+                    {{ saving() ? 'Comprobando…' : 'Guardar y sincronizar' }}
+                  </button>
+                  @if (notion.root) {
+                    <button type="button" class="action-link py-2" (click)="closeChange()">
+                      Cancelar
+                    </button>
+                  }
+                </div>
+              }
+              @if (rootError(); as error) {
+                @if (!error.field) {
+                  <p class="font-semibold text-pimenton-deep" role="alert">{{ error.message }}</p>
+                }
+              }
+            </form>
+          }
+        </section>
+
+        @if (notion.root) {
+          <section class="codex-rule mt-6" aria-labelledby="notion-sync-heading">
+            <h3 id="notion-sync-heading" class="text-xl font-semibold" tabindex="-1">
+              Sincronización
+            </h3>
+            @if (run(); as run) {
+              @if (active()) {
+                <p class="mt-2 font-mono text-ink-primary">{{ progress() }}</p>
+                <p class="mt-1 max-w-prose text-ink-secondary">
+                  Puedes salir de esta pantalla; la sincronización sigue.
+                </p>
+              } @else {
+                @if (finishedAt(); as at) {
+                  <p class="mt-2">
+                    Última sincronización:
+                    <time class="font-mono text-pimenton-deep" [attr.datetime]="at.iso">{{
+                      at.text
+                    }}</time>
+                  </p>
+                }
+                @if (run.state === 'failed') {
+                  <p class="mt-2 max-w-prose font-semibold text-pimenton-deep">
+                    La sincronización falló. {{ errorMessage(run.errorCode) }}
+                  </p>
+                } @else {
+                  <p class="mt-2 max-w-prose">
+                    @for (item of summary(); track item.label) {
+                      <span class="font-mono text-pimenton-deep">{{ item.count }}</span>
+                      {{ item.label + item.after }}
+                    } @empty {
+                      Sin páginas que importar.
+                    }
+                  </p>
+                  @if (run.incomplete) {
+                    <p class="mt-2 max-w-prose font-semibold text-pimenton-deep">
+                      Algunas páginas no se pudieron leer, así que no se quitó ninguna fuente.
+                    </p>
+                  }
+                }
+              }
+            } @else {
+              <p class="mt-2 text-ink-secondary">Aún no se ha sincronizado.</p>
+            }
+            <div class="mt-4">
+              <button
+                type="button"
+                class="action-primary"
+                [attr.aria-disabled]="active() || requesting() ? 'true' : null"
+                (click)="sync()"
+              >
+                {{ active() ? 'Sincronizando…' : 'Sincronizar' }}
+              </button>
+            </div>
+            @if (syncError(); as message) {
+              <p class="mt-2 font-semibold text-pimenton-deep" role="alert">{{ message }}</p>
+            }
+          </section>
+        }
+
+        @if (warnings().length > 0) {
+          <section class="codex-rule mt-6" aria-labelledby="notion-warnings-heading">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h3 id="notion-warnings-heading" class="text-xl font-semibold">Avisos</h3>
+              <p class="folio">{{ folio(warnings().length, 'aviso', 'avisos') }}</p>
+            </div>
+            <ul class="m-0 mt-3 list-none p-0">
+              @for (warning of warnings(); track $index) {
+                <li class="border-b border-dotted border-border-strong py-3 last:border-b-0">
+                  <p class="font-semibold">{{ warning.title }}</p>
+                  <p class="max-w-prose text-ink-secondary">{{ warning.text }}</p>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (notion.excluded.length > 0) {
+          <section class="codex-rule mt-6" aria-labelledby="notion-excluded-heading">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h3 id="notion-excluded-heading" class="text-xl font-semibold" tabindex="-1">
+                Páginas excluidas
+              </h3>
+              <p class="folio">{{ folio(notion.excluded.length, 'página', 'páginas') }}</p>
+            </div>
+            <p class="mt-2 max-w-prose text-ink-secondary">
+              Las quitaste de Fuentes y no se importan. Incluye una para importarla en la próxima
+              sincronización.
+            </p>
+            <ul class="m-0 mt-3 list-none p-0">
+              @for (page of notion.excluded; track page.notionPageId) {
+                <li
+                  class="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-dotted border-border-strong py-3 last:border-b-0"
+                >
+                  <p class="font-semibold">{{ page.title }}</p>
+                  <button
+                    [id]="'notion-include-' + page.notionPageId"
+                    type="button"
+                    class="action-link py-2"
+                    [attr.aria-disabled]="including().has(page.notionPageId) ? 'true' : null"
+                    (click)="include(page.notionPageId)"
+                  >
+                    {{ including().has(page.notionPageId) ? 'Incluyendo…' : 'Incluir de nuevo'
+                    }}<span class="sr-only"> «{{ page.title }}»</span>
+                  </button>
+                  @if (includeErrors()[page.notionPageId]; as message) {
+                    <p class="w-full font-semibold text-pimenton-deep" role="alert">
+                      {{ message }}
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <details class="codex-rule mt-6">
+          <summary class="action-link cursor-pointer text-lg">
+            Cómo organizar la campaña en Notion
+          </summary>
+          <div class="mt-4 max-w-prose">
+            <p>
+              Lorekeeper lee cualquier organización; estas pautas mejoran las respuestas y las
+              citas.
+            </p>
+            <ul class="mt-3 flex list-disc flex-col gap-2 pl-6">
+              <li>
+                <strong>Una página raíz por campaña</strong>, compartida con la integración
+                «Lorekeeper». Se importa todo lo que cuelga de ella y nada de fuera.
+              </li>
+              <li>
+                <strong>Una página por tema.</strong> Cada página es una fuente y su texto no
+                incluye sus subpáginas: una sesión, un lugar o un personaje funcionan mejor en su
+                propia página. Menos de 1 MiB de texto por página.
+              </li>
+              <li>
+                <strong>Encabezados</strong> para escenas, lugares y temas: separan los fragmentos
+                que citan las respuestas.
+              </li>
+              <li>
+                <strong>Sesiones:</strong> en el título («Sesión 12: El puente») o en una propiedad
+                numérica <code class="font-mono">Sesión</code>. Una base de datos de sesiones
+                funciona bien: cada fila se lee como una página.
+              </li>
+              <li>
+                <strong>Preparación y sesiones jugadas:</strong> una propiedad de selección
+                <code class="font-mono">Estado</code> con Preparación u Ocurrido. El canon se marca
+                solo en Lorekeeper.
+              </li>
+              <li>
+                <strong>Texto antes que imágenes:</strong> de una imagen se importa solo su pie, y
+                los archivos, contenidos incrustados, marcadores y ecuaciones no se importan.
+              </li>
+              <li>
+                <strong>Relaciones</strong> entre bases de datos se escriben con los títulos de las
+                páginas relacionadas. Fórmulas, rollups y personas no se leen.
+              </li>
+              <li>
+                <strong>Menciones y enlaces</strong> conservan su texto, pero no se siguen: una
+                página fuera de la raíz no se importa porque otra la mencione.
+              </li>
+              <li>Como mucho <strong>500 páginas</strong> por raíz; divide una campaña mayor.</li>
+            </ul>
+            <h4 class="mt-6 text-lg font-semibold">Revisar la campaña con tu agente</h4>
+            <p class="mt-1 text-ink-secondary">
+              Pásale este mensaje a tu agente con acceso a Notion; propone cambios sin aplicarlos.
+            </p>
+            <blockquote
+              id="notion-review-prompt"
+              class="mt-3 border-l border-border-strong pl-4 font-serif italic"
+            >
+              {{ reviewPrompt }}
+            </blockquote>
+            <div class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <button type="button" class="action-link py-2" (click)="copyPrompt()">
+                Copiar mensaje
+              </button>
+              <p class="text-ink-secondary" role="status">{{ copyStatus() }}</p>
+            </div>
+          </div>
+        </details>
+      }
+    }
+  }
+}

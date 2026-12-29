@@ -1,7 +1,11 @@
 import { InjectionToken } from '@angular/core';
 import { EventSourceLike, openEventStream } from '../../../shared/api/event-stream';
-import { SourceDto } from '../../../shared/api/generated/sources';
-import { zSourceDto, zSourceRemovedEventDto } from '../../../shared/api/generated/sources/zod.gen';
+import { NotionSyncRunDto, SourceDto } from '../../../shared/api/generated/sources';
+import {
+  zNotionSyncRunDto,
+  zSourceDto,
+  zSourceRemovedEventDto,
+} from '../../../shared/api/generated/sources/zod.gen';
 import { sourcesUrl } from './source-commands.service';
 
 /** A validated source event, or a (re)opened stream after which the list must be reloaded. */
@@ -9,6 +13,7 @@ export type SourceStreamMessage =
   | { kind: 'opened' }
   | { kind: 'changed'; source: SourceDto }
   | { kind: 'removed'; id: string; campaignId: string }
+  | { kind: 'notion'; run: NotionSyncRunDto }
   | { kind: 'disconnected' };
 
 /** The stream of source events; tests supply a fake one. */
@@ -42,6 +47,12 @@ export function connectSourceEvents(
         const removed = zSourceRemovedEventDto.safeParse(data).data;
         if (removed) {
           onMessage({ kind: 'removed', id: removed.id, campaignId: removed.campaignId });
+        }
+      },
+      'notion-sync-changed': (data) => {
+        const run = zNotionSyncRunDto.safeParse(data).data;
+        if (run) {
+          onMessage({ kind: 'notion', run });
         }
       },
     },

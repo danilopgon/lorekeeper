@@ -1,5 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { SourceDto } from '../../../shared/api/generated/sources';
+import { NotionSyncRunDto, SourceDto } from '../../../shared/api/generated/sources';
 import { SourceCommands } from '../api/source-commands.service';
 import {
   connectSourceEvents,
@@ -7,6 +7,12 @@ import {
   SourceStreamMessage,
 } from '../api/source-events';
 import { describeSourceStatus } from '../models/source-status';
+
+/** What the Notion view hears from the source stream: each (re)connection and each run change. */
+export interface NotionStreamListener {
+  opened(): void;
+  run(run: NotionSyncRunDto): void;
+}
 
 /**
  * The live source list of one campaign: loaded over HTTP, kept current by source events and
@@ -22,6 +28,7 @@ export class SourceListStore {
   /** The running list request; `start` drops it so a new campaign loads at once. */
   private inflight: symbol | undefined;
   private reloadAgain = false;
+  private readonly notionListeners = new Set<NotionStreamListener>();
   private readonly byId = signal<ReadonlyMap<string, SourceDto>>(new Map());
 
   /** Sources, newest first. */
@@ -53,6 +60,12 @@ export class SourceListStore {
     this.disconnect = connectSourceEvents(this.eventSourceFactory, campaignId, (message) =>
       this.receive(message),
     );
+  }
+
+  /** Shares the campaign's stream with the Notion view; returns a function that stops sharing. */
+  followNotion(listener: NotionStreamListener): () => void {
+    this.notionListeners.add(listener);
+    return () => this.notionListeners.delete(listener);
   }
 
   /** Reloads the list; a request made while one is running reloads once more afterwards. */
@@ -131,6 +144,10 @@ export class SourceListStore {
       case 'opened':
         this.live.set('live');
         void this.reload();
+        this.notionListeners.forEach((listener) => listener.opened());
+        return;
+      case 'notion':
+        this.notionListeners.forEach((listener) => listener.run(message.run));
         return;
       case 'disconnected':
         this.live.set('offline');
