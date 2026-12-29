@@ -12,6 +12,8 @@ import { describeSourceStatus } from '../models/source-status';
 export interface NotionStreamListener {
   opened(): void;
   run(run: NotionSyncRunDto): void;
+  /** A Notion source left the list, so its page became excluded. */
+  notionSourceRemoved(): void;
 }
 
 /**
@@ -137,6 +139,9 @@ export class SourceListStore {
       return next;
     });
     this.announcement.set(`«${removed.title}» quitada.`);
+    if (removed.origin === 'notion') {
+      this.notionListeners.forEach((listener) => listener.notionSourceRemoved());
+    }
   }
 
   private receive(message: SourceStreamMessage): void {

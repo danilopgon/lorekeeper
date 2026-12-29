@@ -13,6 +13,45 @@ export function isActiveRun(run: NotionSyncRunDto | null | undefined): boolean {
   return run?.state === 'queued' || run?.state === 'reading' || run?.state === 'applying';
 }
 
+const stateOrder: Readonly<Record<NotionSyncRunDto['state'], number>> = {
+  queued: 0,
+  reading: 1,
+  applying: 2,
+  succeeded: 3,
+  failed: 3,
+};
+
+function progressOf(run: NotionSyncRunDto): number {
+  return [
+    run.pagesRead,
+    run.created,
+    run.updated,
+    run.unchanged,
+    run.removed,
+    run.excluded,
+    run.empty,
+  ].reduce<number>((sum, value) => sum + toCount(value), 0);
+}
+
+/**
+ * The run to show when `incoming` arrives over `current`. A snapshot of the same run never moves
+ * it back: its state only advances and its counts only grow. Another run replaces it, since only
+ * the campaign's latest run is kept.
+ */
+export function latestRun(
+  current: NotionSyncRunDto | null | undefined,
+  incoming: NotionSyncRunDto,
+): NotionSyncRunDto {
+  if (!current || current.id !== incoming.id) {
+    return incoming;
+  }
+  const byState = stateOrder[incoming.state] - stateOrder[current.state];
+  if (byState !== 0) {
+    return byState > 0 ? incoming : current;
+  }
+  return progressOf(incoming) >= progressOf(current) ? incoming : current;
+}
+
 /** Progress of an active run in words, as `12` describes it. */
 export function describeRunProgress(run: NotionSyncRunDto): string {
   switch (run.state) {

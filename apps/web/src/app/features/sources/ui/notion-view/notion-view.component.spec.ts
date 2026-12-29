@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NotionDto, NotionSyncRunDto } from '../../../../shared/api/generated/notion';
+import { SourceDto } from '../../../../shared/api/generated/sources';
 import { SOURCE_EVENT_SOURCE_FACTORY, SourceEventSource } from '../../api/source-events';
 import { SourceListStore } from '../../state/source-list.store';
 import { NotionViewComponent, notionReviewPrompt } from './notion-view.component';
@@ -126,6 +127,8 @@ describe('NotionViewComponent', () => {
       .expectOne(notionUrl + '/root')
       .flush({ code: 'notion_root_change_unconfirmed' }, { status: 409, statusText: 'Conflict' });
     await settle();
+    http.expectOne(notionUrl).flush(notion({ sourceCount: 42 }));
+    await settle();
 
     expect(text()).toContain(
       'Hay 42 fuentes de Notion. Las que no estén bajo la nueva raíz se quitarán al sincronizar.',
@@ -140,6 +143,8 @@ describe('NotionViewComponent', () => {
     http
       .expectOne(notionUrl + '/root')
       .flush({ code: 'notion_root_change_unconfirmed' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne(notionUrl).flush(notion({ sourceCount: 42 }));
     await settle();
     click('Cambiar y sincronizar');
     const confirmed = http.expectOne(notionUrl + '/root');
@@ -238,6 +243,8 @@ describe('NotionViewComponent', () => {
     await settle();
 
     expect(element('[role="alert"]')?.textContent).toContain('Ya hay una sincronización en curso.');
+    http.expectOne(notionUrl).flush(notion());
+    await settle();
   });
 
   it('reloads the view when a run finishes and on every reconnection', async () => {
@@ -291,9 +298,140 @@ describe('NotionViewComponent', () => {
     click('Incluir de nuevo «Puerto»');
     http
       .expectOne(`${notionUrl}/exclusions/${otherPageId}`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    expect(text()).not.toContain('Páginas excluidas');
+    expect(document.activeElement?.id).toBe('notion-sync-heading');
+  });
+
+  it('drops a page that was no longer excluded instead of showing an error', async () => {
+    await flushNotion(notion({ excluded: [{ notionPageId: pageId, title: 'Faro' }] }));
+
+    click('Incluir de nuevo «Faro»');
+    http
+      .expectOne(`${notionUrl}/exclusions/${pageId}`)
       .flush({ code: 'notion_exclusion_not_found' }, { status: 404, statusText: 'Not Found' });
     await settle();
-    expect(text()).toContain('Esa página ya no está excluida.');
+
+    expect(buttons()).not.toContain('Incluir de nuevo «Faro»');
+    expect(announcement()).toBe('«Faro» ya no estaba excluida.');
+    expect(element('[role="alert"]')).toBeNull();
+    http.expectOne(notionUrl).flush(notion());
+    await settle();
+  });
+
+  it('asks with the current count even when the shown one is out of date', async () => {
+    await flushNotion(notion({ sourceCount: 0 }));
+
+    click('Cambiar raíz');
+    await settle();
+    type('#notion-root-page', otherPageId);
+    submit();
+    http
+      .expectOne(notionUrl + '/root')
+      .flush({ code: 'notion_root_change_unconfirmed' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne(notionUrl).flush(notion({ sourceCount: 5 }));
+    await settle();
+
+    expect(text()).toContain('Hay 5 fuentes de Notion.');
+
+    type('#notion-root-page', pageId);
+    expect(text()).not.toContain('Hay 5 fuentes de Notion.');
+    expect(buttons()).toContain('Guardar y sincronizar');
+  });
+
+  it('confirms without a count when the campaign reports none', async () => {
+    await flushNotion(notion());
+
+    click('Cambiar raíz');
+    await settle();
+    type('#notion-root-page', otherPageId);
+    submit();
+    http
+      .expectOne(notionUrl + '/root')
+      .flush({ code: 'notion_root_change_unconfirmed' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne(notionUrl).flush(notion({ sourceCount: 0 }));
+    await settle();
+
+    expect(text()).toContain('Las fuentes de Notion que no estén bajo la nueva raíz se quitarán');
+    expect(buttons()).toContain('Cambiar y sincronizar');
+  });
+
+  it('keeps a finished run when the queue response arrives after its events', async () => {
+    await flushNotion(notion());
+
+    click('Sincronizar');
+    stream.emit('notion-sync-changed', run({ id: 'run-2', state: 'succeeded', created: 4 }));
+    await settle();
+    http.expectOne(notionUrl).flush(notion({ lastRun: run({ id: 'run-2', created: 4 }) }));
+    await settle();
+    http.expectOne(notionUrl + '/syncs').flush(run({ id: 'run-2', state: 'queued' }));
+    await settle();
+
+    expect(text()).not.toContain('En cola.');
+    expect(syncButton().getAttribute('aria-disabled')).toBeNull();
+    expect(squash(text())).toContain('4 nuevas');
+  });
+
+  it('keeps a run heard during a reload over the older one it read', async () => {
+    await flushNotion(notion({ lastRun: run({ state: 'reading', pagesRead: 1 }) }));
+
+    stream.onopen?.(new Event('open'));
+    http.match(sourcesUrl).forEach((request) => request.flush([]));
+    stream.emit('notion-sync-changed', run({ state: 'reading', pagesFound: 9, pagesRead: 6 }));
+    http.expectOne(notionUrl).flush(notion({ lastRun: run({ state: 'reading', pagesRead: 2 }) }));
+    await settle();
+
+    expect(text()).toContain('Leyendo páginas: 6 de 9');
+  });
+
+  it('discards a reload read before a page was included, and reads again', async () => {
+    await flushNotion(notion({ excluded: [{ notionPageId: pageId, title: 'Faro' }] }));
+
+    stream.onopen?.(new Event('open'));
+    http.match(sourcesUrl).forEach((request) => request.flush([]));
+    const stale = http.expectOne(notionUrl);
+    click('Incluir de nuevo «Faro»');
+    http
+      .expectOne(`${notionUrl}/exclusions/${pageId}`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    stale.flush(notion({ excluded: [{ notionPageId: pageId, title: 'Faro' }] }));
+    await settle();
+
+    expect(buttons()).not.toContain('Incluir de nuevo «Faro»');
+    http.expectOne(notionUrl).flush(notion());
+    await settle();
+  });
+
+  it('reloads the excluded pages when a Notion source is removed', async () => {
+    await flushNotion(notion());
+    const sources = TestBed.inject(SourceListStore);
+    sources.upsert(notionSource);
+
+    sources.delete(notionSource.id);
+    http
+      .expectOne(notionUrl)
+      .flush(notion({ excluded: [{ notionPageId: pageId, title: 'Faro' }] }));
+    await settle();
+
+    expect(buttons()).toContain('Incluir de nuevo «Faro»');
+  });
+
+  it('reloads the view when a sync is already in progress', async () => {
+    await flushNotion(notion());
+
+    click('Sincronizar');
+    http
+      .expectOne(notionUrl + '/syncs')
+      .flush({ code: 'notion_sync_in_progress' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne(notionUrl).flush(notion({ lastRun: run({ state: 'applying' }) }));
+    await settle();
+
+    expect(text()).toContain('Aplicando cambios');
   });
 
   it('offers the guide with the review message to copy', async () => {
@@ -378,6 +516,22 @@ describe('NotionViewComponent', () => {
     fixture.detectChanges();
   }
 });
+
+const notionSource: SourceDto = {
+  id: '33333333-3333-3333-3333-333333333333',
+  campaignId,
+  title: 'Faro',
+  origin: 'notion',
+  category: null,
+  knowledgeStatus: 'unknown',
+  sessionNumber: null,
+  availability: 'available',
+  lastPublishedAt: '2026-12-23T18:00:00+00:00',
+  processing: null,
+  semanticIndex: null,
+  createdAt: '2026-12-23T18:00:00+00:00',
+  updatedAt: '2026-12-23T18:00:00+00:00',
+};
 
 function run(overrides: Partial<NotionSyncRunDto> = {}): NotionSyncRunDto {
   return {

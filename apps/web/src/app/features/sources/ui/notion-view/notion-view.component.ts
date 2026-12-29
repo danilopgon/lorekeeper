@@ -96,6 +96,9 @@ export class NotionViewComponent {
   }
 
   protected confirmText(count: number): string {
+    if (count === 0) {
+      return 'Las fuentes de Notion que no estén bajo la nueva raíz se quitarán al sincronizar.';
+    }
     return count === 1
       ? 'Hay 1 fuente de Notion. Si no está bajo la nueva raíz, se quitará al sincronizar.'
       : `Hay ${count} fuentes de Notion. Las que no estén bajo la nueva raíz se quitarán al sincronizar.`;
@@ -107,7 +110,7 @@ export class NotionViewComponent {
       return;
     }
     this.changing.set(true);
-    this.focusAfterRender('#notion-root-page');
+    this.focusAfterRender('notion-root-page');
   }
 
   protected closeChange(): void {
@@ -115,7 +118,7 @@ export class NotionViewComponent {
       return;
     }
     this.resetForm();
-    this.focusAfterRender('#notion-change-root');
+    this.focusAfterRender('notion-change-root');
   }
 
   protected cancelConfirm(): void {
@@ -123,7 +126,7 @@ export class NotionViewComponent {
       return;
     }
     this.confirming.set(null);
-    this.focusAfterRender('#notion-root-submit');
+    this.focusAfterRender('notion-root-submit');
   }
 
   /** Saves the root and starts a sync; another root with Notion sources asks first. */
@@ -136,12 +139,14 @@ export class NotionViewComponent {
     try {
       await this.store.saveRoot(this.rootPage, confirm);
       this.resetForm();
-      this.focusAfterRender('#notion-sync-heading');
+      this.focusAfterRender('notion-sync-heading');
     } catch (error) {
       const code = (error as NotionApiError).code;
       if (code === 'notion_root_change_unconfirmed') {
+        // The count shown may predate the last sync; ask with the current one.
+        await this.store.reload();
         this.confirming.set(toCount(this.store.notion()?.sourceCount ?? 0));
-        this.focusAfterRender('#notion-confirm-change');
+        this.focusAfterRender('notion-confirm-change');
       } else {
         this.confirming.set(null);
         this.rootError.set({ message: notionErrorMessage(code), field: rootFieldCodes.has(code) });
@@ -163,7 +168,12 @@ export class NotionViewComponent {
     try {
       await this.store.sync();
     } catch (error) {
-      this.syncError.set(notionErrorMessage((error as NotionApiError).code));
+      const code = (error as NotionApiError).code;
+      this.syncError.set(notionErrorMessage(code));
+      if (code === 'notion_sync_in_progress') {
+        // Its events may have been missed; show the run that is in progress.
+        void this.store.reload();
+      }
     } finally {
       this.requesting.set(false);
     }
@@ -186,7 +196,7 @@ export class NotionViewComponent {
     try {
       await this.store.include(notionPageId);
       this.focusAfterRender(
-        neighbour ? `#notion-include-${neighbour.notionPageId}` : '#notion-excluded-heading',
+        neighbour ? `notion-include-${neighbour.notionPageId}` : 'notion-sync-heading',
       );
     } catch (error) {
       const message = notionErrorMessage((error as NotionApiError).code);
@@ -216,9 +226,14 @@ export class NotionViewComponent {
     this.rootError.set(null);
   }
 
-  /** Focuses an element once the change has rendered, since it may not exist yet. */
-  private focusAfterRender(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+  /** Editing the link after a confirmation request asks again for the new link. */
+  protected linkChanged(): void {
+    this.confirming.set(null);
+  }
+
+  /** Focuses an element by id once the change has rendered, since it may not exist yet. */
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => this.host.nativeElement.ownerDocument.getElementById(id)?.focus(), {
       injector: this.injector,
     });
   }

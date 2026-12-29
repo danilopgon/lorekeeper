@@ -66,6 +66,7 @@
                   spellcheck="false"
                   class="field-input w-full font-mono"
                   [(ngModel)]="rootPage"
+                  (ngModelChange)="linkChanged()"
                   [attr.aria-invalid]="rootError()?.field ? 'true' : null"
                   [attr.aria-describedby]="
                     rootError()?.field ? 'notion-root-hint notion-root-error' : 'notion-root-hint'
@@ -84,9 +85,9 @@
                 }
               </div>
 
-              @if (confirming(); as count) {
+              @if (confirming() !== null) {
                 <div class="flex flex-col gap-3">
-                  <p class="font-semibold">{{ confirmText(count) }}</p>
+                  <p class="font-semibold">{{ confirmText(confirming() ?? 0) }}</p>
                   <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
                     <button
                       id="notion-confirm-change"
@@ -142,7 +143,7 @@
               } @else {
                 @if (finishedAt(); as at) {
                   <p class="mt-2">
-                    Última sincronización:
+                    {{ run.state === 'failed' ? 'Último intento:' : 'Última sincronización:' }}
                     <time class="font-mono text-pimenton-deep" [attr.datetime]="at.iso">{{
                       at.text
                     }}</time>
@@ -154,6 +155,9 @@
                   </p>
                 } @else {
                   <p class="mt-2 max-w-prose">
+                    @if (summary().length > 0) {
+                      Páginas:
+                    }
                     @for (item of summary(); track item.label) {
                       <span class="font-mono text-pimenton-deep">{{ item.count }}</span>
                       {{ item.label + item.after }}
